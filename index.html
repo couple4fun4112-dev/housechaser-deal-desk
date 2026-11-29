@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#101410">
+<link rel="manifest" href="manifest.json">
+<title>HouseChaser Deal Desk</title>
+<style>
+:root{--bg:#0d110e;--panel:#171e19;--panel2:#202a22;--green:#9cff35;--muted:#aab6aa;--line:#344238}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:#f4f7f3;font:15px/1.5 Arial,sans-serif}
+header{padding:22px max(18px,calc((100% - 1100px)/2));background:#111812;border-bottom:1px solid var(--line)}
+.brand{color:var(--green);font-weight:900;letter-spacing:2px;font-size:13px}h1{margin:4px 0;font-size:28px}header p{margin:0;color:var(--muted)}
+main{max-width:1100px;margin:auto;padding:20px}
+nav{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:18px}
+button,.tab{background:var(--panel2);color:#fff;border:1px solid var(--line);border-radius:9px;padding:10px 14px;cursor:pointer}
+button.primary{background:var(--green);color:#101410;border-color:var(--green);font-weight:800}
+.tab.active{border-color:var(--green);color:var(--green)}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:12px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:13px;padding:16px;margin-bottom:12px}
+.metric{font-size:27px;font-weight:800;color:var(--green)}.muted{color:var(--muted)}.tag{display:inline-block;border:1px solid var(--line);padding:3px 8px;border-radius:30px;color:var(--green);font-size:12px}
+h2{font-size:20px;margin:0 0 12px}h3{margin:0 0 6px;font-size:17px}
+table{width:100%;border-collapse:collapse}td,th{text-align:left;padding:9px;border-bottom:1px solid var(--line);vertical-align:top}
+input,select,textarea{width:100%;padding:10px;background:#0d130f;color:white;border:1px solid var(--line);border-radius:8px;margin:4px 0 12px}
+label{display:block;color:var(--muted);font-size:13px}
+.row{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px}
+.hidden{display:none}.notice{background:#24271b;border-left:4px solid var(--green);padding:12px;border-radius:8px;color:#e8efdf}
+.small{font-size:12px;color:var(--muted)}a{color:var(--green)}
+</style>
+</head>
+<body>
+<header><div class="brand">HOUSECHASER</div><h1>Deal Desk</h1><p>Find the deal. Prove the numbers. Match the buyer.</p></header>
+<main>
+<nav>
+<button class="tab active" data-page="dashboard">Dashboard</button>
+<button class="tab" data-page="deals">Deal Inventory</button>
+<button class="tab" data-page="calculator">Wholesale Calculator</button>
+<button class="tab" data-page="buyers">Buyer Vault</button>
+</nav>
+<section id="dashboard">
+<div class="grid">
+<div class="card"><div class="muted">Properties tracked</div><div class="metric" id="dealCount">4</div></div>
+<div class="card"><div class="muted">Buyer profiles</div><div class="metric" id="buyerCount">0</div></div>
+<div class="card"><div class="muted">Priority to investigate</div><div class="metric">1</div><div>Hurricane Creek, TN</div></div>
+</div>
+<div class="card"><h2>HouseChaser workflow</h2><div class="grid">
+<div><span class="tag">01 FIND</span><p>Collect public leads and record their sources.</p></div>
+<div><span class="tag">02 UNDERWRITE</span><p>Check comparable sales, repairs and MAO.</p></div>
+<div><span class="tag">03 MATCH</span><p>Compare deals with verified buyer criteria.</p></div>
+<div><span class="tag">04 APPROVE</span><p>Human review before any offer or outreach.</p></div>
+</div></div>
+<div class="notice"><b>Demo data only.</b> Listing status, values, repairs and buyer details must be independently verified. Sample properties are not confirmed opportunities. Buyer profiles entered here are stored only in this browser.</div>
+</section>
+<section id="deals" class="hidden">
+<div class="card"><h2>Deal inventory</h2><p class="muted">Starter records for testing. Confirm all listing details and sources before relying on them.</p>
+<table><thead><tr><th>Property</th><th>Ask</th><th>Notes / diligence</th></tr></thead><tbody>
+<tr><td>203 Hurricane Creek Dr<br>Tennessee Ridge, TN</td><td>$110,000</td><td>5.12 acres; foundation, well, septic and power need verification.</td></tr>
+<tr><td>3342 Lower Big Sandy Rd<br>Big Sandy, TN</td><td>$299,500</td><td>26 acres; roof, HVAC, well and siding concerns reported.</td></tr>
+<tr><td>220 Henley Park Ln<br>Big Sandy, TN</td><td>$13,500</td><td>Manufactured home; water, sewer and title must be verified.</td></tr>
+<tr><td>3560 Cedar Grove Rd<br>Big Sandy, TN</td><td>$85,900 historical</td><td>Prior listing; do not treat as active without rechecking.</td></tr>
+</tbody></table></div>
+<div class="card"><h2>Add a lead</h2><form id="dealForm"><div class="row"><div><label>Property address</label><input name="address" required></div><div><label>City / State</label><input name="location" required></div><div><label>Asking price ($)</label><input name="ask" type="number" min="0"></div></div><label>Source URL</label><input name="source" type="url" placeholder="https://..."><label>Notes and unknowns</label><textarea name="notes" rows="3"></textarea><button class="primary">Save lead</button></form><div id="customDeals"></div></div>
+</section>
+<section id="calculator" class="hidden">
+<div class="card"><h2>Wholesale calculator</h2><p class="muted">Illustrative screening math only. Not an appraisal or offer recommendation.</p>
+<div class="row">
+<div><label>Estimated ARV ($)</label><input id="arv" type="number" value="200000"></div>
+<div><label>Estimated repairs ($)</label><input id="repairs" type="number" value="60000"></div>
+<div><label>Other costs ($)</label><input id="costs" type="number" value="10000"></div>
+<div><label>Assignment fee target ($)</label><input id="fee" type="number" value="15000"></div>
+</div><div class="grid" id="results"></div><button class="primary" onclick="calc()">Recalculate</button></div>
+</section>
+<section id="buyers" class="hidden">
+<div class="card"><h2>Buyer Vault</h2><p class="muted">Only enter real buyer information after verifying identity and criteria. No buyer is preloaded.</p>
+<form id="buyerForm"><div class="row"><div><label>Buyer / business name</label><input name="name" required></div><div><label>Market / counties</label><input name="market"></div><div><label>Property type</label><select name="type"><option>Single-family</option><option>Land / acreage</option><option>Multifamily</option><option>Manufactured home</option><option>RV park</option><option>Other</option></select></div><div><label>Max purchase price ($)</label><input name="max" type="number"></div></div><label>Verified buying criteria / source notes</label><textarea name="criteria" rows="3"></textarea><button class="primary">Save buyer profile</button></form><div id="buyerList"></div></div>
+</section>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+document.querySelectorAll('.tab').forEach(b=>b.addEventListener('click',()=>{document.querySelectorAll('main section').forEach(s=>s.classList.add('hidden'));$(b.dataset.page).classList.remove('hidden');document.querySelectorAll('.tab').forEach(x=>x.classList.remove('active'));b.classList.add('active')}));
+function calc(){let a=+$('arv').value||0,r=+$('repairs').value||0,c=+$('costs').value||0,f=+$('fee').value||0;$('results').innerHTML=[65,70,75].map(p=>{let mao=a*p/100-r-c-f;return `<div class="card"><div class="muted">${p}% investor scenario</div><div class="metric">${mao.toLocaleString('en-US',{style:'currency',currency:'USD',maximumFractionDigits:0})}</div><div class="small">Maximum acquisition price after costs and assignment fee</div></div>`}).join('')}
+calc();
+let buyers=JSON.parse(localStorage.getItem('hcBuyers')||'[]');
+function renderBuyers(){$('buyerCount').textContent=buyers.length;$('buyerList').innerHTML=buyers.map((b,i)=>`<div class="card"><b>${esc(b.name)}</b><div>${esc(b.market||'Market not entered')} · ${esc(b.type)}</div><div>Max: ${b.max?('$'+Number(b.max).toLocaleString()):'Not entered'}</div><p class="small">${esc(b.criteria||'No criteria notes')}</p><button onclick="removeBuyer(${i})">Remove</button></div>`).join('')}
+function removeBuyer(i){buyers.splice(i,1);localStorage.setItem('hcBuyers',JSON.stringify(buyers));renderBuyers()}
+function esc(s){return String(s||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+$('buyerForm').addEventListener('submit',e=>{e.preventDefault();let d=Object.fromEntries(new FormData(e.target));buyers.push(d);localStorage.setItem('hcBuyers',JSON.stringify(buyers));e.target.reset();renderBuyers()});
+renderBuyers();
+let custom=JSON.parse(localStorage.getItem('hcDeals')||'[]');
+$('dealForm').addEventListener('submit',e=>{e.preventDefault();custom.push(Object.fromEntries(new FormData(e.target)));localStorage.setItem('hcDeals',JSON.stringify(custom));e.target.reset();renderCustom()});
+function renderCustom(){$('customDeals').innerHTML=custom.map(d=>`<div class="card"><b>${esc(d.address)}</b> · ${esc(d.location)}<div>Ask: ${d.ask?'$'+Number(d.ask).toLocaleString():'Not entered'}</div>${d.source?`<a href="${esc(d.source)}" target="_blank" rel="noopener">Open source</a>`:''}<p class="small">${esc(d.notes)}</p></div>`).join('')}
+renderCustom();
+if('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('./sw.js').catch(()=>{});
+</script>
+</body></html>

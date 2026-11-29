@@ -1,0 +1,8 @@
+{
+  "name": "HouseChaser Deal Desk",
+  "short_name": "HouseChaser",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#0d110e",
+  "theme_color": "#101410"
+}

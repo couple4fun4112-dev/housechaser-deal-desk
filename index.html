@@ -183,13 +183,41 @@ details summary{cursor:pointer;color:var(--green);padding:6px 0}
 <div><label for="fee">Assignment fee target ($)</label><input id="fee" type="number" min="0" step="any" inputmode="decimal" value="15000"></div>
 </div>
 <label for="arvSource">ARV source / comps notes (your own verified comps - link or note)</label><input id="arvSource" maxlength="500" autocomplete="off">
+<div id="compsSection" class="card" style="margin-top:12px">
+<h3>Comparable sales (comps)</h3>
+<p class="muted">Enter your own verified comparable sales. This app does not pull external listings or fabricate data. Comps help support your ARV estimate.</p>
+<div id="compsList"></div>
+<div class="actions" style="margin-top:8px">
+<button class="sm" data-action="add-comp">+ Add comparable</button>
+<button class="sm" data-action="use-comps-arv" id="useCompsArv" disabled>Set ARV from comps average</button>
+</div>
+<div id="compsSummary" class="small" style="margin-top:10px"></div>
+<div id="compForm" class="hidden" style="margin-top:12px;border-top:1px solid var(--line);padding-top:12px">
+<h4 id="compFormTitle">Add comparable</h4>
+<div id="compErr"></div>
+<div class="row">
+<div><label for="c_address">Address / description *</label><input id="c_address" maxlength="200" autocomplete="off"></div>
+<div><label for="c_price">Sale price ($) *</label><input id="c_price" type="number" min="0" step="any" inputmode="decimal"></div>
+<div><label for="c_distance">Distance (miles)</label><input id="c_distance" type="number" min="0" step="any" inputmode="decimal"></div>
+<div><label for="c_sqft">Square footage</label><input id="c_sqft" type="number" min="0" step="any" inputmode="decimal"></div>
+</div>
+<div class="row">
+<div><label for="c_beds">Bedrooms</label><input id="c_beds" type="number" min="0" step="1" inputmode="numeric"></div>
+<div><label for="c_baths">Bathrooms</label><input id="c_baths" type="number" min="0" step="0.5" inputmode="decimal"></div>
+<div><label for="c_date">Sale date</label><input id="c_date" type="date" max=""></div>
+<div><label for="c_notes">Notes</label><input id="c_notes" maxlength="300" autocomplete="off"></div>
+</div>
+<div class="actions"><button class="primary sm" data-action="save-comp">Save comp</button><button class="sm" data-action="cancel-comp">Cancel</button></div>
+</div>
+</div>
 <div id="uwErr"></div>
 <div class="grid" id="results"></div>
 <div class="actions"><button class="primary" data-action="calc-now">Recalculate</button><button data-action="uw-save" id="uwSave">Save to lead</button><button data-action="uw-reset">Reset</button></div>
 <details><summary>How these numbers are calculated</summary>
 <div class="small"><p><b>Investor MAO</b> = ARV &times; (65%, 70% or 75%) &minus; estimated repairs &minus; closing &amp; other costs. This is the most your end buyer can pay under that rule of thumb.</p>
 <p><b>Max acquisition price</b> = Investor MAO &minus; your assignment fee. This is the most you should put under contract for if you want to keep your fee.</p>
-<p>These are rules of thumb, not guarantees. A negative number means the deal does not work at that percentage.</p></div></details>
+<p>These are rules of thumb, not guarantees. A negative number means the deal does not work at that percentage.</p>
+<p><b>Comps average</b> is a simple arithmetic mean of entered sale prices (and optional $/sqft when square footage is provided). Use it only as a reference for your own ARV judgment.</p></div></details>
 </div>
 </section>
 
@@ -317,10 +345,26 @@ let deals=[],buyers=[],interest=[],meta={};
 const saveDeals=()=>writeKey(K.deals,deals),saveBuyers=()=>writeKey(K.buyers,buyers),saveInterest=()=>writeKey(K.interest,interest),saveMeta=()=>writeKey(K.meta,meta);
 
 /* ---------- normalizers (keep legacy fields, add new ones) ---------- */
+function normComp(c){
+ if(!c||typeof c!=='object')return null;
+ const price=num(c.salePrice);if(price===null||price<0)return null;
+ return {
+  id:(typeof c.id==='string'&&c.id)?c.id:uid(),
+  address:str(c.address).trim()||'Comparable',
+  salePrice:price,
+  distance:num(c.distance),
+  sqft:num(c.sqft),
+  beds:num(c.beds),
+  baths:num(c.baths),
+  saleDate:str(c.saleDate),
+  notes:str(c.notes)
+ };
+}
 function normUW(u){
  if(!u||typeof u!=='object')return null;
  const a=num(u.arv);if(a===null)return null;
- return Object.assign({},u,{arv:a,repairs:num(u.repairs)||0,costs:num(u.costs)||0,fee:num(u.fee)||0,arvSource:str(u.arvSource),savedAt:num(u.savedAt)});
+ const comps=Array.isArray(u.comps)?u.comps.map(normComp).filter(Boolean):[];
+ return Object.assign({},u,{arv:a,repairs:num(u.repairs)||0,costs:num(u.costs)||0,fee:num(u.fee)||0,arvSource:str(u.arvSource),savedAt:num(u.savedAt),comps:comps});
 }
 function normReview(r){
  const o={items:{},decision:'',reviewer:'',notes:'',ack:false,decidedAt:null};
@@ -545,7 +589,112 @@ function submitDeal(e){
 
 /* ---------- UNDERWRITE ---------- */
 const UW_DEFAULT={arv:'200000',repairs:'60000',costs:'10000',fee:'15000',arvSource:''};
+let currentComps=[];
+let editingCompId='';
 function setUWFields(o){$('arv').value=o.arv;$('repairs').value=o.repairs;$('costs').value=o.costs;$('fee').value=o.fee;$('arvSource').value=o.arvSource||''}
+function resetCompForm(){
+ editingCompId='';
+ $('c_address').value='';$('c_price').value='';$('c_distance').value='';$('c_sqft').value='';
+ $('c_beds').value='';$('c_baths').value='';$('c_date').value='';$('c_notes').value='';
+ $('compFormTitle').textContent='Add comparable';
+ showErrors('compErr',[]);
+ $('compForm').classList.add('hidden');
+ document.querySelectorAll('#compForm [aria-invalid]').forEach(x=>x.removeAttribute('aria-invalid'));
+}
+function openCompForm(id){
+ const c=id?currentComps.find(x=>x.id===id):null;
+ editingCompId=c?c.id:'';
+ $('c_address').value=c?c.address:'';
+ $('c_price').value=c&&c.salePrice!=null?c.salePrice:'';
+ $('c_distance').value=c&&c.distance!=null?c.distance:'';
+ $('c_sqft').value=c&&c.sqft!=null?c.sqft:'';
+ $('c_beds').value=c&&c.beds!=null?c.beds:'';
+ $('c_baths').value=c&&c.baths!=null?c.baths:'';
+ $('c_date').value=c?c.saleDate:'';
+ $('c_notes').value=c?c.notes:'';
+ $('compFormTitle').textContent=c?'Edit comparable':'Add comparable';
+ showErrors('compErr',[]);
+ $('compForm').classList.remove('hidden');
+ $('c_date').max=todayStr();
+ $('c_address').focus();
+}
+function renderComps(){
+ const list=$('compsList');
+ if(!currentComps.length){
+  list.innerHTML='<div class="small muted">No comps entered yet. Add verified sales you researched yourself.</div>';
+  $('compsSummary').innerHTML='';
+  $('useCompsArv').disabled=true;
+  return;
+ }
+ list.innerHTML=currentComps.map(c=>{
+  const ppa=c.sqft&&c.sqft>0?(c.salePrice/c.sqft):null;
+  return '<div class="card" style="margin-bottom:8px;padding:12px"><div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap"><div><b>'+esc(c.address)+'</b>'
+   +(c.saleDate?' <span class="small">('+esc(fmtDay(c.saleDate))+')</span>':'')+'</div>'
+   +'<div class="actions"><button class="sm" data-action="edit-comp" data-id="'+esc(c.id)+'">Edit</button><button class="sm danger" data-action="delete-comp" data-id="'+esc(c.id)+'">Remove</button></div></div>'
+   +'<div class="facts" style="margin:6px 0 0"><div><b>'+esc(money(c.salePrice))+'</b><span>Sale price</span></div>'
+   +(c.distance!=null?'<div><b>'+esc(fmtNum(c.distance))+' mi</b><span>Distance</span></div>':'')
+   +(c.sqft!=null?'<div><b>'+esc(fmtNum(c.sqft))+'</b><span>Sq ft</span></div>':'')
+   +(ppa!=null?'<div><b>'+esc(money(ppa))+'</b><span>$ / sq ft</span></div>':'')
+   +(c.beds!=null||c.baths!=null?'<div><b>'+(c.beds!=null?esc(fmtNum(c.beds)):'—')+' / '+(c.baths!=null?esc(fmtNum(c.baths)):'—')+'</b><span>Beds / baths</span></div>':'')
+   +'</div>'+(c.notes?'<div class="small" style="margin-top:4px">'+esc(c.notes)+'</div>':'')+'</div>';
+ }).join('');
+ const prices=currentComps.map(c=>c.salePrice).filter(n=>n!=null&&n>=0);
+ const avg=prices.length?prices.reduce((a,b)=>a+b,0)/prices.length:null;
+ const withSqft=currentComps.filter(c=>c.sqft&&c.sqft>0&&c.salePrice!=null);
+ const avgPsf=withSqft.length?withSqft.reduce((a,c)=>a+(c.salePrice/c.sqft),0)/withSqft.length:null;
+ let sumHtml='<b>Comps analysis ('+currentComps.length+' sale'+(currentComps.length===1?'':'s')+')</b><br>';
+ if(avg!=null)sumHtml+='Average sale price: <b>'+esc(money(avg))+'</b>';
+ if(avgPsf!=null)sumHtml+=(avg!=null?' &middot; ':'')+'Average $ / sq ft: <b>'+esc(money(avgPsf))+'</b> (from '+withSqft.length+' with size)';
+ if(avg!=null)sumHtml+='<br><span class="muted">This average is only a reference. Adjust for condition, location and time before using it as ARV.</span>';
+ $('compsSummary').innerHTML=sumHtml;
+ $('useCompsArv').disabled=avg==null;
+}
+function saveComp(){
+ const errs=[],bad=[];
+ const address=$('c_address').value.trim();
+ if(!address){errs.push('Address or description is required.');bad.push('c_address')}
+ const priceRaw=$('c_price').value.trim();
+ let salePrice=null;
+ if(priceRaw===''){errs.push('Sale price is required.');bad.push('c_price')}
+ else{salePrice=num(priceRaw);if(salePrice===null||salePrice<0||salePrice>1e10){errs.push('Sale price must be a number from 0 to 10,000,000,000.');bad.push('c_price')}}
+ const distRaw=$('c_distance').value.trim(),sqftRaw=$('c_sqft').value.trim(),bedsRaw=$('c_beds').value.trim(),bathsRaw=$('c_baths').value.trim();
+ let distance=null,sqft=null,beds=null,baths=null;
+ if(distRaw!==''){distance=num(distRaw);if(distance===null||distance<0){errs.push('Distance must be a non-negative number.');bad.push('c_distance')}}
+ if(sqftRaw!==''){sqft=num(sqftRaw);if(sqft===null||sqft<0){errs.push('Square footage must be a non-negative number.');bad.push('c_sqft')}}
+ if(bedsRaw!==''){beds=num(bedsRaw);if(beds===null||beds<0){errs.push('Bedrooms must be a non-negative number.');bad.push('c_beds')}}
+ if(bathsRaw!==''){baths=num(bathsRaw);if(baths===null||baths<0){errs.push('Bathrooms must be a non-negative number.');bad.push('c_baths')}}
+ const saleDate=$('c_date').value;
+ if(saleDate&&saleDate>todayStr()){errs.push('Sale date cannot be in the future.');bad.push('c_date')}
+ ['c_address','c_price','c_distance','c_sqft','c_beds','c_baths','c_date'].forEach(id=>markInvalid(id,bad.includes(id)));
+ showErrors('compErr',errs);
+ if(errs.length){if(bad[0])$(bad[0]).focus();return}
+ const rec={address,salePrice,distance,sqft,beds,baths,saleDate,notes:$('c_notes').value.trim()};
+ if(editingCompId){
+  const idx=currentComps.findIndex(x=>x.id===editingCompId);
+  if(idx>=0)currentComps[idx]=Object.assign({},currentComps[idx],rec);
+ }else{
+  currentComps.push(normComp(Object.assign({id:uid()},rec)));
+ }
+ resetCompForm();
+ renderComps();
+ toast(editingCompId?'Comp updated':'Comp added');
+}
+function deleteComp(id){
+ if(!confirm('Remove this comparable?'))return;
+ currentComps=currentComps.filter(c=>c.id!==id);
+ if(editingCompId===id)resetCompForm();
+ renderComps();
+ toast('Comp removed');
+}
+function useCompsForArv(){
+ const prices=currentComps.map(c=>c.salePrice).filter(n=>n!=null&&n>=0);
+ if(!prices.length){toast('Add at least one comp with a sale price first.',true);return}
+ const avg=prices.reduce((a,b)=>a+b,0)/prices.length;
+ if(!confirm('Set Estimated ARV to the simple average of '+prices.length+' comps ('+money(avg)+')? You can still edit the field afterward.'))return;
+ $('arv').value=Math.round(avg);
+ calcAndRender();
+ toast('ARV set from comps average');
+}
 function readUW(){
  const errs=[];const out={};
  [['arv','Estimated ARV',true],['repairs','Estimated repairs',false],['costs','Closing & other costs',false],['fee','Assignment fee',false]].forEach(([id,label,req])=>{
@@ -581,26 +730,39 @@ function calcAndRender(){
 }
 function loadUWFor(id){
  ctx.uw=id;const d=deals.find(x=>x.id===id);
+ resetCompForm();
  if(d){
-  if(d.uw)setUWFields(d.uw);else setUWFields({arv:'',repairs:'',costs:'',fee:'',arvSource:''});
-  $('uwSummary').innerHTML='<div class="card"><b>'+esc(d.address)+'</b> <span class="muted">'+esc(d.location)+'</span><div class="small">Ask: '+esc(money(d.ask))+(d.askNote?' ('+esc(d.askNote)+')':'')+' &middot; Acres: '+esc(fmtNum(d.acres))+'</div>'
-   +(d.uw?'<div class="small">Saved underwriting loaded'+(d.uw.savedAt?' ('+esc(fmtDate(d.uw.savedAt))+')':'')+'.</div>':'<div class="small">No saved underwriting yet. Enter your own ARV, repairs, closing costs and fee, then Save to lead.</div>')+'</div>';
- }else{setUWFields(UW_DEFAULT);$('uwSummary').innerHTML='<div class="small" style="margin-bottom:8px">Standalone mode: the starting numbers are illustrative placeholders. Replace them with your own.</div>'}
+  if(d.uw){
+   setUWFields(d.uw);
+   currentComps=Array.isArray(d.uw.comps)?d.uw.comps.map(normComp).filter(Boolean):[];
+  }else{
+   setUWFields({arv:'',repairs:'',costs:'',fee:'',arvSource:''});
+   currentComps=[];
+  }
+  $('uwSummary').innerHTML='<div class="card"><b>'+esc(d.address)+'</b> <span class="muted">'+esc(d.location)+(d.county?' &middot; '+esc(d.county):'')+'</span><div class="small">Ask: '+esc(money(d.ask))+(d.askNote?' ('+esc(d.askNote)+')':'')+' &middot; Acres: '+esc(fmtNum(d.acres))+(d.type?' &middot; '+esc(d.type):'')+'</div>'
+   +(d.uw?'<div class="small">Saved underwriting loaded'+(d.uw.savedAt?' ('+esc(fmtDate(d.uw.savedAt))+')':'')+' · '+(currentComps.length?currentComps.length+' comps':'no comps yet')+'.</div>':'<div class="small">No saved underwriting yet. Enter your own ARV, repairs, closing costs and fee, then Save to lead. Comps can be added below.</div>')+'</div>';
+ }else{
+  setUWFields(UW_DEFAULT);
+  currentComps=[];
+  $('uwSummary').innerHTML='<div class="small" style="margin-bottom:8px">Standalone mode: the starting numbers are illustrative placeholders. Replace them with your own. Comps are temporary until you select a lead and save.</div>';
+ }
  $('uwSave').disabled=!d;
+ renderComps();
  calcAndRender();
 }
 RENDER.calculator=function(){
  const sel=$('uwDeal');
  sel.innerHTML='<option value="">Standalone calculator (not saved to a lead)</option>'+deals.map(d=>'<option value="'+esc(d.id)+'">'+esc(dealLabel(d))+'</option>').join('');
  if(!deals.some(d=>d.id===ctx.uw))ctx.uw='';
- sel.value=ctx.uw;loadUWFor(ctx.uw);
+ sel.value=ctx.uw;
+ loadUWFor(ctx.uw);
 };
 function saveUW(){
  const d=deals.find(x=>x.id===ctx.uw);
  if(!d){toast('Choose a lead first to save its underwriting.',true);return}
  const v=calcAndRender();
  if(!v){toast('Fix the highlighted inputs before saving.',true);return}
- d.uw={arv:v.arv,repairs:v.repairs,costs:v.costs,fee:v.fee,arvSource:$('arvSource').value.trim(),savedAt:Date.now()};
+ d.uw={arv:v.arv,repairs:v.repairs,costs:v.costs,fee:v.fee,arvSource:$('arvSource').value.trim(),savedAt:Date.now(),comps:currentComps.slice()};
  d.updatedAt=Date.now();
  saveDeals();toast('Underwriting saved to lead');loadUWFor(d.id);
 }
@@ -962,6 +1124,12 @@ document.addEventListener('click',e=>{
   case 'calc-now':calcAndRender();break;
   case 'uw-save':saveUW();break;
   case 'uw-reset':loadUWFor(ctx.uw);toast('Inputs reset');break;
+  case 'add-comp':openCompForm();break;
+  case 'edit-comp':openCompForm(id);break;
+  case 'save-comp':saveComp();break;
+  case 'cancel-comp':resetCompForm();break;
+  case 'delete-comp':deleteComp(id);break;
+  case 'use-comps-arv':useCompsForArv();break;
   case 'edit-buyer':editBuyer(id);break;
   case 'delete-buyer':deleteBuyer(id);break;
   case 'cancel-buyer':resetBuyerForm();break;

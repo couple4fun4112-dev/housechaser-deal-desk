@@ -4,92 +4,1011 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#101410">
+<meta name="color-scheme" content="dark">
+<meta name="description" content="HouseChaser Deal Desk - find leads, underwrite, match buyers and approve deals.">
 <link rel="manifest" href="manifest.json">
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
 <title>HouseChaser Deal Desk</title>
 <style>
-:root{--bg:#0d110e;--panel:#171e19;--panel2:#202a22;--green:#9cff35;--muted:#aab6aa;--line:#344238}
-*{box-sizing:border-box}body{margin:0;background:var(--bg);color:#f4f7f3;font:15px/1.5 Arial,sans-serif}
+:root{--bg:#0d110e;--panel:#171e19;--panel2:#202a22;--green:#9cff35;--muted:#aab6aa;--line:#344238;--red:#ff8d8d;--amber:#ffcc4d}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:#f4f7f3;font:15px/1.5 Arial,sans-serif;-webkit-text-size-adjust:100%}
 header{padding:22px max(18px,calc((100% - 1100px)/2));background:#111812;border-bottom:1px solid var(--line)}
 .brand{color:var(--green);font-weight:900;letter-spacing:2px;font-size:13px}h1{margin:4px 0;font-size:28px}header p{margin:0;color:var(--muted)}
 main{max-width:1100px;margin:auto;padding:20px}
 nav{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:18px}
-button,.tab{background:var(--panel2);color:#fff;border:1px solid var(--line);border-radius:9px;padding:10px 14px;cursor:pointer}
+button,.tab{background:var(--panel2);color:#fff;border:1px solid var(--line);border-radius:9px;padding:10px 14px;cursor:pointer;font:inherit;line-height:1.2}
+button:hover:not(:disabled){border-color:var(--green)}
+button:disabled{opacity:.45;cursor:not-allowed}
 button.primary{background:var(--green);color:#101410;border-color:var(--green);font-weight:800}
+button.danger{color:var(--red);border-color:#6b2f2f}
+button.sm{padding:7px 11px;font-size:13px}
 .tab.active{border-color:var(--green);color:var(--green)}
+:focus-visible{outline:2px solid var(--green);outline-offset:2px}
 .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:12px}
 .card{background:var(--panel);border:1px solid var(--line);border-radius:13px;padding:16px;margin-bottom:12px}
-.metric{font-size:27px;font-weight:800;color:var(--green)}.muted{color:var(--muted)}.tag{display:inline-block;border:1px solid var(--line);padding:3px 8px;border-radius:30px;color:var(--green);font-size:12px}
-h2{font-size:20px;margin:0 0 12px}h3{margin:0 0 6px;font-size:17px}
+.card .card{background:#131a15}
+.metric{font-size:27px;font-weight:800;color:var(--green);word-break:break-word}.metric.neg{color:var(--red)}.metric.sec{font-size:21px}
+.muted{color:var(--muted)}
+.tag{display:inline-block;border:1px solid var(--line);padding:3px 8px;border-radius:30px;color:var(--green);font-size:12px}
+h2{font-size:20px;margin:0 0 12px}h3{margin:0 0 6px;font-size:17px}h4{margin:0 0 6px;font-size:15px}
 table{width:100%;border-collapse:collapse}td,th{text-align:left;padding:9px;border-bottom:1px solid var(--line);vertical-align:top}
-input,select,textarea{width:100%;padding:10px;background:#0d130f;color:white;border:1px solid var(--line);border-radius:8px;margin:4px 0 12px}
+input,select,textarea{width:100%;padding:10px;background:#0d130f;color:white;border:1px solid var(--line);border-radius:8px;margin:4px 0 12px;font:inherit}
+input[aria-invalid="true"],select[aria-invalid="true"],textarea[aria-invalid="true"]{border-color:#ff6b6b}
+input[type=checkbox]{width:auto;margin:0 8px 0 0;accent-color:var(--green);transform:scale(1.2)}
+input[type=file]{display:none}
 label{display:block;color:var(--muted);font-size:13px}
+.check{display:flex;align-items:center;color:#f4f7f3;font-size:14px;margin:4px 0 12px;cursor:pointer}
 .row{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px}
-.hidden{display:none}.notice{background:#24271b;border-left:4px solid var(--green);padding:12px;border-radius:8px;color:#e8efdf}
+.hidden{display:none!important}
+.notice{background:#24271b;border-left:4px solid var(--green);padding:12px;border-radius:8px;color:#e8efdf;margin-bottom:12px}
+.err{background:#2a1616;border-left:4px solid #ff6b6b;padding:10px 12px;border-radius:8px;color:#ffd5d5;margin:0 0 12px}
+.err ul{margin:4px 0 0;padding-left:18px}
+.warn{background:#2b2616;border-left:4px solid var(--amber);padding:10px 12px;border-radius:8px;color:#fff1c8;margin:0 0 12px}
 .small{font-size:12px;color:var(--muted)}a{color:var(--green)}
+.actions{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.toolbar{display:grid;grid-template-columns:2fr 1fr 1fr auto;gap:10px;align-items:end}
+.toolbar input,.toolbar select{margin-bottom:0}
+.badge{display:inline-block;border:1px solid var(--line);padding:2px 9px;border-radius:30px;font-size:11px;font-weight:700;letter-spacing:.4px;margin:0 4px 4px 0;white-space:nowrap}
+.badge.status{color:var(--green)}.badge.prio{color:#101410;background:var(--green);border-color:var(--green)}
+.badge.sample{color:var(--amber);border-color:#7a6a1f}
+.badge.possible{color:var(--amber);border:1px dashed #a58a25;background:#221f12}
+.badge.verified{color:#101410;background:var(--green);border-color:var(--green)}
+.badge.req{color:var(--amber);border-color:#7a6a1f}.badge.opt{color:var(--muted)}
+.badge.declined{color:var(--muted)}
+.lead h3{display:flex;gap:8px;flex-wrap:wrap;align-items:baseline}
+.facts{display:flex;gap:18px;flex-wrap:wrap;margin:8px 0}
+.facts b{display:block;font-size:17px;color:#fff}.facts span{font-size:12px;color:var(--muted)}
+.step{display:block;width:100%;text-align:left;background:#131a15;border:1px solid var(--line);border-radius:12px;padding:14px;min-height:130px}
+.step:hover{border-color:var(--green);background:#18221b}
+.step p{margin:8px 0 6px;color:#f4f7f3}.step .meta{display:block;color:var(--muted);font-size:12px}
+.step .go{display:block;color:var(--green);font-weight:700;margin-top:8px;font-size:13px}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0}
+.chip{border:1px solid var(--line);border-radius:8px;padding:3px 8px;font-size:12px}
+.chip.pass{border-color:#3f8a2a;color:var(--green)}.chip.fail{border-color:#8a3a3a;color:var(--red)}
+.chip.unk{border-color:#8a7a2a;color:var(--amber)}.chip.na{color:var(--muted)}
+.possible-box{border:1px dashed #a58a25;background:#171a12}
+.verified-box{border:1px solid var(--green)}
+.bar{height:10px;background:#0d130f;border:1px solid var(--line);border-radius:10px;overflow:hidden;margin:6px 0 10px}
+.bar>div{height:100%;background:var(--green);width:0;transition:width .2s}
+.chk{display:grid;grid-template-columns:1.6fr 1fr;gap:12px;padding:10px 0;border-bottom:1px solid var(--line)}
+.chk:last-child{border-bottom:0}.chk.ok .chkT{color:var(--green)}.chk.need .chkT{color:#fff}
+.chk select,.chk input{margin:0 0 6px}
+.chkCtl{display:grid;grid-template-columns:110px 1fr;gap:8px}
+.chk input.bad{border-color:#ff6b6b}
+.math{font-size:13px;color:var(--muted);margin-top:8px}.math div{display:flex;justify-content:space-between;gap:10px;border-bottom:1px dotted var(--line);padding:2px 0}
+.math div.tot{color:#fff;font-weight:700}
+hr{border:0;border-top:1px solid var(--line);margin:10px 0}
+details summary{cursor:pointer;color:var(--green);padding:6px 0}
+#toast{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);background:#1d2a20;border:1px solid var(--green);color:#fff;padding:10px 16px;border-radius:10px;z-index:50;max-width:92%;opacity:0;pointer-events:none;transition:opacity .2s}
+#toast.show{opacity:1}#toast.bad{border-color:#ff6b6b}
+@media(max-width:700px){
+ main{padding:12px}header{padding:16px 14px}h1{font-size:24px}
+ nav{gap:6px}.tab{flex:1 1 calc(33% - 6px);padding:10px 6px;font-size:13px;text-align:center}
+ button{min-height:44px}button.sm{min-height:40px}
+ input,select,textarea{font-size:16px}
+ .toolbar{grid-template-columns:1fr 1fr}.toolbar .full{grid-column:1/-1}
+ .chk{grid-template-columns:1fr}.chkCtl{grid-template-columns:1fr}
+ .actions button{flex:1 1 auto}
+ .metric{font-size:24px}
+}
 </style>
 </head>
 <body>
 <header><div class="brand">HOUSECHASER</div><h1>Deal Desk</h1><p>Find the deal. Prove the numbers. Match the buyer.</p></header>
 <main>
-<nav>
+<nav aria-label="Main navigation">
 <button class="tab active" data-page="dashboard">Dashboard</button>
 <button class="tab" data-page="deals">Deal Inventory</button>
 <button class="tab" data-page="calculator">Wholesale Calculator</button>
+<button class="tab" data-page="match">Buyer Match</button>
+<button class="tab" data-page="approve">Approval</button>
 <button class="tab" data-page="buyers">Buyer Vault</button>
 </nav>
+<div id="banner"></div>
+<noscript><div class="err">HouseChaser Deal Desk needs JavaScript enabled.</div></noscript>
+
+<!-- DASHBOARD -->
 <section id="dashboard">
 <div class="grid">
-<div class="card"><div class="muted">Properties tracked</div><div class="metric" id="dealCount">4</div></div>
+<div class="card"><div class="muted">Properties tracked</div><div class="metric" id="dealCount">0</div></div>
 <div class="card"><div class="muted">Buyer profiles</div><div class="metric" id="buyerCount">0</div></div>
-<div class="card"><div class="muted">Priority to investigate</div><div class="metric">1</div><div>Hurricane Creek, TN</div></div>
+<div class="card"><div class="muted">Priority to investigate</div><div class="metric" id="prioCount">0</div><div id="prioNames" class="small"></div></div>
+</div>
+<div class="grid">
+<div class="card"><div class="muted">Underwritten leads</div><div class="metric" id="uwCount">0</div></div>
+<div class="card"><div class="muted">Leads with verified buyer interest</div><div class="metric" id="viCount">0</div></div>
+<div class="card"><div class="muted">Human-approved deals</div><div class="metric" id="apCount">0</div></div>
 </div>
 <div class="card"><h2>HouseChaser workflow</h2><div class="grid">
-<div><span class="tag">01 FIND</span><p>Collect public leads and record their sources.</p></div>
-<div><span class="tag">02 UNDERWRITE</span><p>Check comparable sales, repairs and MAO.</p></div>
-<div><span class="tag">03 MATCH</span><p>Compare deals with verified buyer criteria.</p></div>
-<div><span class="tag">04 APPROVE</span><p>Human review before any offer or outreach.</p></div>
+<button class="step" data-page="deals" id="stepFind"><span class="tag">01 FIND</span><p>Collect public leads and record their sources.</p><span class="meta" id="metaFind"></span><span class="go">Open lead manager &rarr;</span></button>
+<button class="step" data-page="calculator" id="stepUw"><span class="tag">02 UNDERWRITE</span><p>Check comparable sales, repairs and MAO.</p><span class="meta" id="metaUw"></span><span class="go">Open calculator &rarr;</span></button>
+<button class="step" data-page="match" id="stepMatch"><span class="tag">03 MATCH</span><p>Compare deals with verified buyer criteria.</p><span class="meta" id="metaMatch"></span><span class="go">Open buyer match &rarr;</span></button>
+<button class="step" data-page="approve" id="stepApprove"><span class="tag">04 APPROVE</span><p>Human review before any offer or outreach.</p><span class="meta" id="metaApprove"></span><span class="go">Open checklist &rarr;</span></button>
 </div></div>
 <div class="notice"><b>Demo data only.</b> Listing status, values, repairs and buyer details must be independently verified. Sample properties are not confirmed opportunities. Buyer profiles entered here are stored only in this browser.</div>
+<div class="card"><h2>Backup &amp; data</h2>
+<p class="muted">Everything is stored only in this browser on this device and does not sync. Export a backup file regularly, and use it to move data between desktop and Android.</p>
+<div class="actions"><button class="primary" data-action="export">Export backup (.json)</button><button data-action="import">Import backup</button><button data-action="restore-samples">Restore sample records</button></div>
+<input type="file" id="importFile" accept="application/json,.json">
+</div>
 </section>
+
+<!-- FIND / DEAL INVENTORY -->
 <section id="deals" class="hidden">
 <div class="card"><h2>Deal inventory</h2><p class="muted">Starter records for testing. Confirm all listing details and sources before relying on them.</p>
-<table><thead><tr><th>Property</th><th>Ask</th><th>Notes / diligence</th></tr></thead><tbody>
-<tr><td>203 Hurricane Creek Dr<br>Tennessee Ridge, TN</td><td>$110,000</td><td>5.12 acres; foundation, well, septic and power need verification.</td></tr>
-<tr><td>3342 Lower Big Sandy Rd<br>Big Sandy, TN</td><td>$299,500</td><td>26 acres; roof, HVAC, well and siding concerns reported.</td></tr>
-<tr><td>220 Henley Park Ln<br>Big Sandy, TN</td><td>$13,500</td><td>Manufactured home; water, sewer and title must be verified.</td></tr>
-<tr><td>3560 Cedar Grove Rd<br>Big Sandy, TN</td><td>$85,900 historical</td><td>Prior listing; do not treat as active without rechecking.</td></tr>
-</tbody></table></div>
-<div class="card"><h2>Add a lead</h2><form id="dealForm"><div class="row"><div><label>Property address</label><input name="address" required></div><div><label>City / State</label><input name="location" required></div><div><label>Asking price ($)</label><input name="ask" type="number" min="0"></div></div><label>Source URL</label><input name="source" type="url" placeholder="https://..."><label>Notes and unknowns</label><textarea name="notes" rows="3"></textarea><button class="primary">Save lead</button></form><div id="customDeals"></div></div>
-</section>
-<section id="calculator" class="hidden">
-<div class="card"><h2>Wholesale calculator</h2><p class="muted">Illustrative screening math only. Not an appraisal or offer recommendation.</p>
+<div class="toolbar">
+<div class="full"><label for="q">Search address, location, notes</label><input id="q" type="search" placeholder="Search..." autocomplete="off"></div>
+<div><label for="fStatus">Status</label><select id="fStatus"></select></div>
+<div><label for="fSort">Sort by</label><select id="fSort">
+<option value="priority">Priority first</option><option value="newest">Newest first</option><option value="oldest">Oldest first</option>
+<option value="priceAsc">Asking price: low to high</option><option value="priceDesc">Asking price: high to low</option>
+<option value="acresDesc">Acreage: large to small</option><option value="address">Address A-Z</option><option value="status">Status (workflow order)</option></select></div>
+<div class="full"><button class="primary" data-action="new-lead">+ Add lead</button></div>
+</div>
+<div class="small" id="leadCount" style="margin-top:10px"></div>
+</div>
+<div id="dealList"></div>
+<div class="card" id="dealFormCard"><h2 id="dealFormTitle">Add a lead</h2>
+<form id="dealForm" novalidate>
+<div id="dealErr"></div>
 <div class="row">
-<div><label>Estimated ARV ($)</label><input id="arv" type="number" value="200000"></div>
-<div><label>Estimated repairs ($)</label><input id="repairs" type="number" value="60000"></div>
-<div><label>Other costs ($)</label><input id="costs" type="number" value="10000"></div>
-<div><label>Assignment fee target ($)</label><input id="fee" type="number" value="15000"></div>
-</div><div class="grid" id="results"></div><button class="primary" onclick="calc()">Recalculate</button></div>
+<div><label for="f_address">Property address *</label><input id="f_address" name="address" maxlength="200" autocomplete="off"></div>
+<div><label for="f_location">City / State *</label><input id="f_location" name="location" maxlength="120" placeholder="e.g. Big Sandy, TN" autocomplete="off"></div>
+<div><label for="f_county">County (optional, sharpens buyer matching)</label><input id="f_county" name="county" maxlength="80" autocomplete="off"></div>
+</div>
+<div class="row">
+<div><label for="f_ask">Asking price ($)</label><input id="f_ask" name="ask" type="number" min="0" step="any" inputmode="decimal"></div>
+<div><label for="f_askNote">Price note (e.g. historical, reduced)</label><input id="f_askNote" name="askNote" maxlength="80"></div>
+<div><label for="f_acres">Acreage</label><input id="f_acres" name="acres" type="number" min="0" step="any" inputmode="decimal"></div>
+<div><label for="f_type">Property type</label><select id="f_type" name="type"></select></div>
+<div><label for="f_status">Status</label><select id="f_status" name="status"></select></div>
+</div>
+<label for="f_source">Source URL</label><input id="f_source" name="source" type="url" placeholder="https://..." inputmode="url" autocomplete="off">
+<label for="f_notes">Notes and unknowns</label><textarea id="f_notes" name="notes" rows="3" maxlength="5000"></textarea>
+<label class="check"><input type="checkbox" id="f_priority" name="priority"> Flag as priority to investigate</label>
+<div class="actions"><button class="primary" type="submit" id="dealSave">Save lead</button><button type="button" id="dealCancel" class="hidden" data-action="cancel-deal">Cancel edit</button></div>
+</form></div>
 </section>
+
+<!-- UNDERWRITE / CALCULATOR -->
+<section id="calculator" class="hidden">
+<div class="card"><h2>Wholesale calculator</h2><p class="muted">Illustrative screening math only. Not an appraisal or offer recommendation. ARV and repairs must come from your own verified comparable sales and inspections; this app does not supply comps.</p>
+<label for="uwDeal">Property (optional - choose a lead to load and save its numbers)</label><select id="uwDeal"></select>
+<div id="uwSummary"></div>
+<div class="row">
+<div><label for="arv">Estimated ARV ($)</label><input id="arv" type="number" min="0" step="any" inputmode="decimal" value="200000"></div>
+<div><label for="repairs">Estimated repairs ($)</label><input id="repairs" type="number" min="0" step="any" inputmode="decimal" value="60000"></div>
+<div><label for="costs">Closing &amp; other costs ($)</label><input id="costs" type="number" min="0" step="any" inputmode="decimal" value="10000"></div>
+<div><label for="fee">Assignment fee target ($)</label><input id="fee" type="number" min="0" step="any" inputmode="decimal" value="15000"></div>
+</div>
+<label for="arvSource">ARV source / comps notes (your own verified comps - link or note)</label><input id="arvSource" maxlength="500" autocomplete="off">
+<div id="uwErr"></div>
+<div class="grid" id="results"></div>
+<div class="actions"><button class="primary" data-action="calc-now">Recalculate</button><button data-action="uw-save" id="uwSave">Save to lead</button><button data-action="uw-reset">Reset</button></div>
+<details><summary>How these numbers are calculated</summary>
+<div class="small"><p><b>Investor MAO</b> = ARV &times; (65%, 70% or 75%) &minus; estimated repairs &minus; closing &amp; other costs. This is the most your end buyer can pay under that rule of thumb.</p>
+<p><b>Max acquisition price</b> = Investor MAO &minus; your assignment fee. This is the most you should put under contract for if you want to keep your fee.</p>
+<p>These are rules of thumb, not guarantees. A negative number means the deal does not work at that percentage.</p></div></details>
+</div>
+</section>
+
+<!-- MATCH -->
+<section id="match" class="hidden">
+<div class="card"><h2>Match properties to buyers</h2>
+<p class="muted">Compares a saved property with the buyer profiles in your Buyer Vault.</p>
+<div class="notice"><span class="badge possible">POSSIBLE MATCH</span> = the property fits a buyer's saved criteria on paper only. The buyer has not been contacted and has not expressed interest.<br><span class="badge verified">VERIFIED INTEREST</span> = you personally confirmed that buyer wants this specific property and recorded it here. This app never contacts buyers and never assumes interest.</div>
+<label for="matchDeal">Property</label><select id="matchDeal"></select>
+</div>
+<div id="matchOut"></div>
+<div id="matchOverview"></div>
+</section>
+
+<!-- APPROVE -->
+<section id="approve" class="hidden">
+<div class="card"><h2>Due-diligence checklist &amp; approval</h2>
+<p class="muted">Work through each item, then make the final decision yourself. Nothing here is approved automatically, and nothing is sent to sellers or buyers.</p>
+<label for="approveDeal">Property</label><select id="approveDeal"></select></div>
+<div id="approveOut"></div>
+</section>
+
+<!-- BUYER VAULT -->
 <section id="buyers" class="hidden">
 <div class="card"><h2>Buyer Vault</h2><p class="muted">Only enter real buyer information after verifying identity and criteria. No buyer is preloaded.</p>
-<form id="buyerForm"><div class="row"><div><label>Buyer / business name</label><input name="name" required></div><div><label>Market / counties</label><input name="market"></div><div><label>Property type</label><select name="type"><option>Single-family</option><option>Land / acreage</option><option>Multifamily</option><option>Manufactured home</option><option>RV park</option><option>Other</option></select></div><div><label>Max purchase price ($)</label><input name="max" type="number"></div></div><label>Verified buying criteria / source notes</label><textarea name="criteria" rows="3"></textarea><button class="primary">Save buyer profile</button></form><div id="buyerList"></div></div>
+<form id="buyerForm" novalidate>
+<div id="buyerErr"></div>
+<div class="row">
+<div><label for="b_name">Buyer / business name *</label><input id="b_name" name="name" maxlength="120" autocomplete="off"></div>
+<div><label for="b_market">Market / counties (comma separated, e.g. Benton County, TN)</label><input id="b_market" name="market" maxlength="300" autocomplete="off"></div>
+<div><label for="b_type">Property type</label><select id="b_type" name="type"><option>Single-family</option><option>Land / acreage</option><option>Multifamily</option><option>Manufactured home</option><option>RV park</option><option>Other</option><option>Any type</option></select></div>
+<div><label for="b_max">Max purchase price ($)</label><input id="b_max" name="max" type="number" min="0" step="any" inputmode="decimal"></div>
+</div>
+<div class="row">
+<div><label for="b_min">Min purchase price ($, optional)</label><input id="b_min" name="minPrice" type="number" min="0" step="any" inputmode="decimal"></div>
+<div><label for="b_minAcres">Min acreage (optional)</label><input id="b_minAcres" name="minAcres" type="number" min="0" step="any" inputmode="decimal"></div>
+<div><label for="b_maxAcres">Max acreage (optional)</label><input id="b_maxAcres" name="maxAcres" type="number" min="0" step="any" inputmode="decimal"></div>
+<div><label for="b_contact">Contact info (optional)</label><input id="b_contact" name="contact" maxlength="200" autocomplete="off"></div>
+</div>
+<label for="b_criteria">Verified buying criteria / source notes</label><textarea id="b_criteria" name="criteria" rows="3" maxlength="3000"></textarea>
+<label class="check"><input type="checkbox" id="b_verified" name="verified"> I have verified this buyer's identity and criteria</label>
+<label for="b_vnote">How it was verified (optional)</label><input id="b_vnote" name="verifiedNote" maxlength="300" autocomplete="off">
+<div class="actions"><button class="primary" type="submit" id="buyerSave">Save buyer profile</button><button type="button" id="buyerCancel" class="hidden" data-action="cancel-buyer">Cancel edit</button></div>
+</form><div id="buyerList"></div></div>
 </section>
 </main>
+<div id="toast" role="status" aria-live="polite"></div>
+
 <script>
+(function(){
+'use strict';
+/* ---------- helpers ---------- */
 const $=id=>document.getElementById(id);
-document.querySelectorAll('.tab').forEach(b=>b.addEventListener('click',()=>{document.querySelectorAll('main section').forEach(s=>s.classList.add('hidden'));$(b.dataset.page).classList.remove('hidden');document.querySelectorAll('.tab').forEach(x=>x.classList.remove('active'));b.classList.add('active')}));
-function calc(){let a=+$('arv').value||0,r=+$('repairs').value||0,c=+$('costs').value||0,f=+$('fee').value||0;$('results').innerHTML=[65,70,75].map(p=>{let mao=a*p/100-r-c-f;return `<div class="card"><div class="muted">${p}% investor scenario</div><div class="metric">${mao.toLocaleString('en-US',{style:'currency',currency:'USD',maximumFractionDigits:0})}</div><div class="small">Maximum acquisition price after costs and assignment fee</div></div>`}).join('')}
-calc();
-let buyers=JSON.parse(localStorage.getItem('hcBuyers')||'[]');
-function renderBuyers(){$('buyerCount').textContent=buyers.length;$('buyerList').innerHTML=buyers.map((b,i)=>`<div class="card"><b>${esc(b.name)}</b><div>${esc(b.market||'Market not entered')} · ${esc(b.type)}</div><div>Max: ${b.max?('$'+Number(b.max).toLocaleString()):'Not entered'}</div><p class="small">${esc(b.criteria||'No criteria notes')}</p><button onclick="removeBuyer(${i})">Remove</button></div>`).join('')}
-function removeBuyer(i){buyers.splice(i,1);localStorage.setItem('hcBuyers',JSON.stringify(buyers));renderBuyers()}
-function esc(s){return String(s||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
-$('buyerForm').addEventListener('submit',e=>{e.preventDefault();let d=Object.fromEntries(new FormData(e.target));buyers.push(d);localStorage.setItem('hcBuyers',JSON.stringify(buyers));e.target.reset();renderBuyers()});
-renderBuyers();
-let custom=JSON.parse(localStorage.getItem('hcDeals')||'[]');
-$('dealForm').addEventListener('submit',e=>{e.preventDefault();custom.push(Object.fromEntries(new FormData(e.target)));localStorage.setItem('hcDeals',JSON.stringify(custom));e.target.reset();renderCustom()});
-function renderCustom(){$('customDeals').innerHTML=custom.map(d=>`<div class="card"><b>${esc(d.address)}</b> · ${esc(d.location)}<div>Ask: ${d.ask?'$'+Number(d.ask).toLocaleString():'Not entered'}</div>${d.source?`<a href="${esc(d.source)}" target="_blank" rel="noopener">Open source</a>`:''}<p class="small">${esc(d.notes)}</p></div>`).join('')}
-renderCustom();
-if('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('./sw.js').catch(()=>{});
+const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const str=v=>v==null?'':String(v);
+function num(v){if(v===null||v===undefined||v==='')return null;const n=Number(String(v).replace(/[$,\s]/g,''));return Number.isFinite(n)?n:null}
+const money=n=>n==null?'Not entered':n.toLocaleString('en-US',{style:'currency',currency:'USD',maximumFractionDigits:0});
+const fmtNum=n=>n==null?'Not entered':Number(n).toLocaleString('en-US',{maximumFractionDigits:2});
+const fmtDate=ts=>ts?new Date(ts).toLocaleDateString('en-US',{year:'numeric',month:'short',day:'numeric'}):'';
+const fmtDay=s=>{if(!s)return '';const d=new Date(s+'T00:00:00');return isNaN(d)?esc(s):d.toLocaleDateString('en-US',{year:'numeric',month:'short',day:'numeric'})};
+const uid=()=>'id'+Date.now().toString(36)+Math.random().toString(36).slice(2,8);
+function todayStr(){const t=new Date();return t.getFullYear()+'-'+String(t.getMonth()+1).padStart(2,'0')+'-'+String(t.getDate()).padStart(2,'0')}
+function safeUrl(u){u=str(u).trim();if(!u)return '';try{const x=new URL(u);return (x.protocol==='http:'||x.protocol==='https:')?x.href:''}catch(e){return ''}}
+let toastTimer=null;
+function toast(msg,bad){const t=$('toast');t.textContent=msg;t.className='show'+(bad?' bad':'');clearTimeout(toastTimer);toastTimer=setTimeout(()=>{t.className=''},3200)}
+function showErrors(id,list){const el=$(id);el.innerHTML=list.length?'<div class="err" role="alert"><b>Please fix the following:</b><ul>'+list.map(e=>'<li>'+esc(e)+'</li>').join('')+'</ul></div>':''}
+let bannerMsgs=[];
+function banner(msg){if(bannerMsgs.includes(msg))return;bannerMsgs.push(msg);$('banner').innerHTML=bannerMsgs.map(m=>'<div class="warn" role="alert">'+esc(m)+'</div>').join('')}
+
+/* ---------- constants ---------- */
+const STATUSES=['New','Researching','Needs recheck','Underwriting','Matching','Pending approval','Approved','Passed'];
+const TYPES=['Single-family','Land / acreage','Multifamily','Manufactured home','RV park','Other'];
+const METHODS=['Phone call','Text message','Email','In person','Written offer / LOI','Proof of funds received','Other'];
+const INTEREST_STATUS={contacted:'Contacted - awaiting reply',verified:'Verified interest',declined:'Declined'};
+const PAGES=['dashboard','deals','calculator','match','approve','buyers'];
+const K={deals:'hcDeals',buyers:'hcBuyers',interest:'hcInterest',meta:'hcMeta'};
+const SEEDS=[
+{id:'seed-hurricane-creek',address:'203 Hurricane Creek Dr',location:'Tennessee Ridge, TN',ask:110000,acres:5.12,notes:'5.12 acres; foundation, well, septic and power need verification.',priority:true,sample:true},
+{id:'seed-lower-big-sandy',address:'3342 Lower Big Sandy Rd',location:'Big Sandy, TN',ask:299500,acres:26,notes:'26 acres; roof, HVAC, well and siding concerns reported.',sample:true},
+{id:'seed-henley-park',address:'220 Henley Park Ln',location:'Big Sandy, TN',ask:13500,type:'Manufactured home',notes:'Manufactured home; water, sewer and title must be verified.',sample:true},
+{id:'seed-cedar-grove',address:'3560 Cedar Grove Rd',location:'Big Sandy, TN',ask:85900,askNote:'historical',status:'Needs recheck',notes:'Prior listing; do not treat as active without rechecking.',sample:true}
+];
+const CHECKLIST=[
+{g:'Source & availability',items:[
+['src_active','Confirm the listing or lead is still active and the source is current',1],
+['src_contact','Independently verify the seller / listing contact',1]]},
+{g:'Ownership & title',items:[
+['own_record','Confirm owner of record against county / public records',1],
+['own_authority','Confirm seller has authority to sell (all owners, heirs, probate, power of attorney)',1],
+['title_search','Title search ordered or reviewed: liens, back taxes, judgments, easements',1],
+['hoa','Check HOA, deed restrictions, road access and boundary / survey issues',0]]},
+{g:'Property condition',items:[
+['site_visit','Property inspected in person or by an independent party',1],
+['repairs_verified','Repair estimate supported by a contractor bid or inspection',1],
+['systems','Roof, HVAC, foundation, well, septic, power, water / sewer checked as applicable',1],
+['mh_title','Manufactured home: title / real-property status and permanent foundation confirmed (mark N/A if not a manufactured home)',0],
+['env','Zoning, flood zone and land-use / environmental constraints checked',0]]},
+{g:'Numbers',items:[
+['arv_comps','ARV supported by comparable sales you pulled and verified',1],
+['uw_reviewed','Underwriting reviewed; MAO and assignment fee are acceptable',1]]},
+{g:'Buyer & exit',items:[
+['buyer_interest','At least one verified buyer interest recorded, or an alternate exit strategy documented',1],
+['buyer_pof','Buyer proof of funds / ability to close checked',0]]},
+{g:'Contract & compliance',items:[
+['legal_rules','State / local wholesaling, licensing and disclosure rules confirmed with a qualified attorney',1],
+['contract_review','Purchase agreement and assignment terms reviewed by an attorney or title company',1]]}
+];
+const CHK_FLAT=CHECKLIST.flatMap(g=>g.items.map(i=>({id:i[0],t:i[1],req:!!i[2],g:g.g})));
+const ABBR={alabama:'al',alaska:'ak',arizona:'az',arkansas:'ar',california:'ca',colorado:'co',connecticut:'ct',delaware:'de','district of columbia':'dc',florida:'fl',georgia:'ga',hawaii:'hi',idaho:'id',illinois:'il',indiana:'in',iowa:'ia',kansas:'ks',kentucky:'ky',louisiana:'la',maine:'me',maryland:'md',massachusetts:'ma',michigan:'mi',minnesota:'mn',mississippi:'ms',missouri:'mo',montana:'mt',nebraska:'ne',nevada:'nv','new hampshire':'nh','new jersey':'nj','new mexico':'nm','new york':'ny','north carolina':'nc','north dakota':'nd',ohio:'oh',oklahoma:'ok',oregon:'or',pennsylvania:'pa','rhode island':'ri','south carolina':'sc','south dakota':'sd',tennessee:'tn',texas:'tx',utah:'ut',vermont:'vt',virginia:'va',washington:'wa','west virginia':'wv',wisconsin:'wi',wyoming:'wy'};
+const ABBR_SET=new Set(Object.values(ABBR));
+const AMBIG=new Set(['in','or','me','hi','ok','oh','la','pa','ma','de','id','co']);
+const NATIONWIDE=['nationwide','anywhere','any','all','all markets','any market','us','usa'];
+
+/* ---------- storage ---------- */
+function readKey(key,fb){
+ let raw=null;
+ try{raw=localStorage.getItem(key)}catch(e){banner('Browser storage is blocked, so your data will not be saved after you close this page. Use Export backup.');return fb}
+ if(raw===null)return fb;
+ try{return JSON.parse(raw)}catch(e){try{localStorage.setItem(key+'.corrupt',raw)}catch(_){}banner('Some saved data could not be read and was set aside (key '+key+'.corrupt). The app started with empty data for that section.');return fb}
+}
+function writeKey(key,val){
+ try{localStorage.setItem(key,JSON.stringify(val));return true}catch(e){banner('Could not save to browser storage (it may be full or blocked). Changes will be lost when you close the app. Use Export backup now.');return false}
+}
+let deals=[],buyers=[],interest=[],meta={};
+const saveDeals=()=>writeKey(K.deals,deals),saveBuyers=()=>writeKey(K.buyers,buyers),saveInterest=()=>writeKey(K.interest,interest),saveMeta=()=>writeKey(K.meta,meta);
+
+/* ---------- normalizers (keep legacy fields, add new ones) ---------- */
+function normUW(u){
+ if(!u||typeof u!=='object')return null;
+ const a=num(u.arv);if(a===null)return null;
+ return Object.assign({},u,{arv:a,repairs:num(u.repairs)||0,costs:num(u.costs)||0,fee:num(u.fee)||0,arvSource:str(u.arvSource),savedAt:num(u.savedAt)});
+}
+function normReview(r){
+ const o={items:{},decision:'',reviewer:'',notes:'',ack:false,decidedAt:null};
+ if(!r||typeof r!=='object')return null;
+ if(r.items&&typeof r.items==='object'){Object.keys(r.items).forEach(k=>{const it=r.items[k];if(it&&typeof it==='object'&&(it.state==='done'||it.state==='na'))o.items[k]={state:it.state,note:str(it.note)};else if(it&&typeof it==='object'&&str(it.note))o.items[k]={state:'',note:str(it.note)}})}
+ o.decision=['approve','hold','pass'].includes(r.decision)?r.decision:'';
+ o.reviewer=str(r.reviewer);o.notes=str(r.notes);o.ack=!!r.ack;o.decidedAt=num(r.decidedAt);
+ return o;
+}
+function normDeal(d){
+ if(!d||typeof d!=='object'||Array.isArray(d))return null;
+ const o=Object.assign({},d);
+ o.id=(typeof d.id==='string'&&d.id)?d.id:uid();
+ o.address=str(d.address).trim();o.location=str(d.location).trim();o.county=str(d.county).trim();
+ if(!o.address&&!o.location)return null;
+ o.ask=num(d.ask);o.acres=num(d.acres);o.askNote=str(d.askNote);
+ o.type=TYPES.includes(d.type)?d.type:'';
+ o.source=str(d.source).trim();o.notes=str(d.notes);
+ o.status=STATUSES.includes(d.status)?d.status:'New';
+ o.priority=!!d.priority;o.sample=!!d.sample;
+ o.createdAt=num(d.createdAt);o.updatedAt=num(d.updatedAt);
+ o.uw=normUW(d.uw);o.review=normReview(d.review);
+ if(o.review&&o.review.decision==='approve'&&o.status!=='Approved')o.status='Approved';
+ if(o.status==='Approved'&&!(o.review&&o.review.decision==='approve'))o.status='Pending approval';
+ return o;
+}
+function normBuyer(b){
+ if(!b||typeof b!=='object'||Array.isArray(b))return null;
+ const o=Object.assign({},b);
+ o.id=(typeof b.id==='string'&&b.id)?b.id:uid();
+ o.name=str(b.name).trim();if(!o.name)return null;
+ o.market=str(b.market);o.type=str(b.type);o.max=num(b.max);o.criteria=str(b.criteria);
+ o.minPrice=num(b.minPrice);o.minAcres=num(b.minAcres);o.maxAcres=num(b.maxAcres);
+ o.contact=str(b.contact);o.verified=!!b.verified;o.verifiedNote=str(b.verifiedNote);o.createdAt=num(b.createdAt);
+ return o;
+}
+function normInterest(i){
+ if(!i||typeof i!=='object')return null;
+ if(!i.dealId||!i.buyerId)return null;
+ return {id:(typeof i.id==='string'&&i.id)?i.id:uid(),dealId:str(i.dealId),buyerId:str(i.buyerId),status:INTEREST_STATUS[i.status]?i.status:'contacted',method:str(i.method),date:str(i.date),note:str(i.note),createdAt:num(i.createdAt)};
+}
+function loadAll(){
+ meta=readKey(K.meta,{});if(!meta||typeof meta!=='object'||Array.isArray(meta))meta={};
+ const d=readKey(K.deals,[]);deals=(Array.isArray(d)?d:[]).map(normDeal).filter(Boolean);
+ const b=readKey(K.buyers,[]);buyers=(Array.isArray(b)?b:[]).map(normBuyer).filter(Boolean);
+ const i=readKey(K.interest,[]);interest=(Array.isArray(i)?i:[]).map(normInterest).filter(Boolean);
+ if(!meta.seeded){const have=new Set(deals.map(x=>x.id));deals=SEEDS.filter(s=>!have.has(s.id)).map(normDeal).concat(deals);meta.seeded=true}
+ meta.version=2;
+ interest=interest.filter(x=>deals.some(d=>d.id===x.dealId)&&buyers.some(b=>b.id===x.buyerId));
+ saveDeals();saveBuyers();saveInterest();saveMeta();
+}
+
+/* ---------- navigation ---------- */
+let ctx={uw:'',match:'',approve:''};
+const RENDER={};
+let currentPage='';
+function show(page){
+ if(!PAGES.includes(page))page='dashboard';
+ currentPage=page;
+ PAGES.forEach(p=>$(p).classList.toggle('hidden',p!==page));
+ document.querySelectorAll('.tab').forEach(t=>{const on=t.dataset.page===page;t.classList.toggle('active',on);if(on)t.setAttribute('aria-current','page');else t.removeAttribute('aria-current')});
+ try{RENDER[page]()}catch(e){toast('Something went wrong showing this screen. Please reload.',true)}
+ window.scrollTo(0,0);
+}
+function pageFromHash(){return (location.hash||'').replace('#','')||'dashboard'}
+function go(page,dealId){
+ if(dealId){if(page==='calculator')ctx.uw=dealId;if(page==='match')ctx.match=dealId;if(page==='approve')ctx.approve=dealId}
+ if(pageFromHash()!==page){try{history.pushState(null,'','#'+page)}catch(e){location.hash=page}}
+ show(page);
+}
+window.addEventListener('hashchange',()=>{const p=pageFromHash();if(p!==currentPage)show(p)});
+window.addEventListener('popstate',()=>{const p=pageFromHash();if(p!==currentPage)show(p)});
+
+/* ---------- derived data ---------- */
+const dealLabel=d=>(d.address||'(no address)')+(d.location?' - '+d.location:'');
+function verifiedCount(dealId){return interest.filter(i=>i.dealId===dealId&&i.status==='verified').length}
+function calcMao(u,p){const base=u.arv*p/100;const investor=base-u.repairs-u.costs;return {base,investor,contract:investor-u.fee}}
+function approved(d){return d.status==='Approved'&&d.review&&d.review.decision==='approve'}
+function statusOptions(cur,blank){return (blank?'<option value="">All statuses</option>':'')+STATUSES.filter(s=>s!=='Approved'||cur==='Approved'||blank).map(s=>'<option value="'+esc(s)+'"'+(s===cur?' selected':'')+'>'+esc(s)+'</option>').join('')}
+
+/* ---------- DASHBOARD ---------- */
+RENDER.dashboard=function(){
+ $('dealCount').textContent=deals.length;$('buyerCount').textContent=buyers.length;
+ const pr=deals.filter(d=>d.priority&&d.status!=='Passed');
+ $('prioCount').textContent=pr.length;
+ $('prioNames').textContent=pr.length?pr.slice(0,2).map(d=>d.location||d.address).join('; ')+(pr.length>2?' +'+(pr.length-2)+' more':''):'None flagged';
+ const uw=deals.filter(d=>d.uw).length;
+ const vi=deals.filter(d=>verifiedCount(d.id)>0).length;
+ const ap=deals.filter(approved).length;
+ $('uwCount').textContent=uw;$('viCount').textContent=vi;$('apCount').textContent=ap;
+ const recheck=deals.filter(d=>d.status==='Needs recheck').length;
+ $('metaFind').textContent=deals.length+' lead'+(deals.length===1?'':'s')+' tracked'+(recheck?' - '+recheck+' need recheck':'');
+ $('metaUw').textContent=uw+' of '+deals.length+' underwritten';
+ $('metaMatch').textContent=buyers.length+' buyer profile'+(buyers.length===1?'':'s')+' - '+vi+' lead'+(vi===1?'':'s')+' with verified interest';
+ const pend=deals.filter(d=>d.status==='Pending approval').length;
+ $('metaApprove').textContent=ap+' approved - '+pend+' pending review';
+};
+
+/* ---------- FIND: deal inventory ---------- */
+let leadView={q:'',status:'',sort:'priority'};
+let editingDeal='';
+function sortDeals(list){
+ const idx=new Map(deals.map((d,i)=>[d.id,i]));
+ const nn=(a,b,dir)=>{if(a==null&&b==null)return 0;if(a==null)return 1;if(b==null)return -1;return dir*(a-b)};
+ const s=leadView.sort;
+ return list.slice().sort((a,b)=>{
+  let r=0;
+  if(s==='priority'){r=(b.priority?1:0)-(a.priority?1:0);if(!r)r=(b.createdAt||0)-(a.createdAt||0)}
+  else if(s==='newest')r=(b.createdAt||0)-(a.createdAt||0);
+  else if(s==='oldest')r=(a.createdAt||Infinity)-(b.createdAt||Infinity)||0;
+  else if(s==='priceAsc')r=nn(a.ask,b.ask,1);
+  else if(s==='priceDesc')r=nn(a.ask,b.ask,-1);
+  else if(s==='acresDesc')r=nn(a.acres,b.acres,-1);
+  else if(s==='address')r=a.address.localeCompare(b.address);
+  else if(s==='status')r=STATUSES.indexOf(a.status)-STATUSES.indexOf(b.status);
+  if(!r||Number.isNaN(r))r=idx.get(a.id)-idx.get(b.id);
+  return r;
+ });
+}
+function dealCard(d){
+ const ppa=(d.ask!=null&&d.acres)?d.ask/d.acres:null;
+ const src=safeUrl(d.source);
+ const vi=verifiedCount(d.id);
+ let uwLine='';
+ if(d.uw){const m=calcMao(d.uw,70);uwLine='<div class="small">Underwriting saved'+(d.uw.savedAt?' '+esc(fmtDate(d.uw.savedAt)):'')+': ARV '+esc(money(d.uw.arv))+' &middot; 70% investor MAO '+esc(money(m.investor))+' &middot; 70% max acquisition '+esc(money(m.contract))+'</div>'}
+ const rv=d.review&&d.review.decision;
+ return '<div class="card lead" data-id="'+esc(d.id)+'">'
+ +'<h3>'+esc(d.address||'(no address)')+(d.priority?' <span class="badge prio">PRIORITY</span>':'')+(d.sample?' <span class="badge sample">SAMPLE - UNVERIFIED</span>':'')+'</h3>'
+ +'<div class="muted">'+esc(d.location)+(d.county?' &middot; '+esc(d.county)+(/county/i.test(d.county)?'':' County'):'')+'</div>'
+ +'<div style="margin-top:6px"><span class="badge status">'+esc(d.status.toUpperCase())+'</span>'+(d.type?'<span class="badge">'+esc(d.type)+'</span>':'')+(vi?'<span class="badge verified">'+vi+' VERIFIED BUYER INTEREST</span>':'')+(rv==='approve'?'<span class="badge verified">HUMAN-APPROVED</span>':'')+'</div>'
+ +'<div class="facts"><div><b>'+esc(d.ask!=null?money(d.ask):'Not entered')+'</b><span>Ask'+(d.askNote?' ('+esc(d.askNote)+')':'')+'</span></div>'
+ +'<div><b>'+(d.acres!=null?esc(fmtNum(d.acres)):'Not entered')+'</b><span>Acres</span></div>'
+ +(ppa!=null?'<div><b>'+esc(money(ppa))+'</b><span>Ask per acre (calculated)</span></div>':'')+'</div>'
+ +(src?'<div><a href="'+esc(src)+'" target="_blank" rel="noopener noreferrer">Open source</a></div>':(d.source?'<div class="small">Source saved but not a valid web link: '+esc(d.source)+'</div>':'<div class="small">No source URL recorded</div>'))
+ +(d.notes?'<p class="small" style="white-space:pre-wrap">'+esc(d.notes)+'</p>':'')+uwLine
+ +'<div class="actions" style="margin-top:10px"><select data-change="deal-status" data-id="'+esc(d.id)+'" aria-label="Status" style="width:auto;margin:0">'+statusOptions(d.status)+'</select>'
+ +'<button class="sm" data-action="edit-deal" data-id="'+esc(d.id)+'">Edit</button>'
+ +'<button class="sm" data-action="uw-deal" data-id="'+esc(d.id)+'">Underwrite</button>'
+ +'<button class="sm" data-action="match-deal" data-id="'+esc(d.id)+'">Match</button>'
+ +'<button class="sm" data-action="approve-deal" data-id="'+esc(d.id)+'">Approve</button>'
+ +'<button class="sm" data-action="prio-deal" data-id="'+esc(d.id)+'">'+(d.priority?'Remove priority':'Flag priority')+'</button>'
+ +'<button class="sm danger" data-action="delete-deal" data-id="'+esc(d.id)+'">Delete</button></div></div>';
+}
+function renderDealList(){
+ const q=leadView.q.trim().toLowerCase();
+ let list=deals.filter(d=>(!leadView.status||d.status===leadView.status)&&(!q||[d.address,d.location,d.county,d.notes,d.type,d.source].join(' ').toLowerCase().includes(q)));
+ list=sortDeals(list);
+ $('leadCount').textContent='Showing '+list.length+' of '+deals.length+' lead'+(deals.length===1?'':'s');
+ $('dealList').innerHTML=list.length?list.map(dealCard).join(''):'<div class="card muted">'+(deals.length?'No leads match your search or filter. ':'No leads yet. ')+'Use "Add lead" to record one.</div>';
+}
+RENDER.deals=function(){
+ $('fStatus').innerHTML=statusOptions(leadView.status,true);$('fSort').value=leadView.sort;$('q').value=leadView.q;
+ $('f_type').innerHTML='<option value="">Not set</option>'+TYPES.map(t=>'<option>'+esc(t)+'</option>').join('');
+ if(!editingDeal)resetDealForm();else{const d=deals.find(x=>x.id===editingDeal);if(d)fillDealForm(d);else resetDealForm()}
+ renderDealList();
+};
+function resetDealForm(){
+ editingDeal='';$('dealForm').reset();showErrors('dealErr',[]);
+ $('f_status').innerHTML=statusOptions('New');
+ $('dealFormTitle').textContent='Add a lead';$('dealSave').textContent='Save lead';$('dealCancel').classList.add('hidden');
+ document.querySelectorAll('#dealForm [aria-invalid]').forEach(x=>x.removeAttribute('aria-invalid'));
+}
+function fillDealForm(d){
+ editingDeal=d.id;showErrors('dealErr',[]);
+ $('f_address').value=d.address;$('f_location').value=d.location;$('f_county').value=d.county;
+ $('f_ask').value=d.ask!=null?d.ask:'';$('f_askNote').value=d.askNote;$('f_acres').value=d.acres!=null?d.acres:'';
+ $('f_type').innerHTML='<option value="">Not set</option>'+TYPES.map(t=>'<option>'+esc(t)+'</option>').join('');$('f_type').value=d.type;
+ $('f_status').innerHTML=statusOptions(d.status);
+ $('f_source').value=d.source;$('f_notes').value=d.notes;$('f_priority').checked=d.priority;
+ $('dealFormTitle').textContent='Edit lead';$('dealSave').textContent='Save changes';$('dealCancel').classList.remove('hidden');
+}
+function markInvalid(id,bad){const el=$(id);if(bad)el.setAttribute('aria-invalid','true');else el.removeAttribute('aria-invalid')}
+function validateDeal(){
+ const errs=[],bad=[];
+ const address=$('f_address').value.trim(),location=$('f_location').value.trim();
+ if(!address){errs.push('Property address is required.');bad.push('f_address')}
+ if(!location){errs.push('City / State is required.');bad.push('f_location')}
+ const askRaw=$('f_ask').value.trim(),acRaw=$('f_acres').value.trim();
+ let ask=null,acres=null;
+ if(askRaw!==''){ask=num(askRaw);if(ask===null||ask<0||ask>1e10){errs.push('Asking price must be a number from 0 to 10,000,000,000.');bad.push('f_ask')}}
+ if(acRaw!==''){acres=num(acRaw);if(acres===null||acres<0||acres>1e6){errs.push('Acreage must be a number from 0 to 1,000,000.');bad.push('f_acres')}}
+ let source=$('f_source').value.trim();
+ if(source){
+  let s=safeUrl(source);
+  if(!s&&!/^[a-z][a-z0-9+.-]*:/i.test(source))s=safeUrl('https://'+source);
+  if(!s){errs.push('Source URL must be a valid web address starting with http:// or https://.');bad.push('f_source')}else source=s;
+ }
+ ['f_address','f_location','f_ask','f_acres','f_source'].forEach(id=>markInvalid(id,bad.includes(id)));
+ return {errs,bad,v:{address,location,county:$('f_county').value.trim(),ask,acres,askNote:$('f_askNote').value.trim(),type:$('f_type').value,source,notes:$('f_notes').value,priority:$('f_priority').checked,status:$('f_status').value}};
+}
+function setStatus(d,status){
+ if(d.status===status)return true;
+ if(d.status==='Approved'&&approved(d)){
+  if(!confirm('This lead is human-approved. Changing its status will reopen the approval review. Continue?'))return false;
+  d.review.decision='';d.review.decidedAt=null;d.review.ack=false;
+ }
+ if(status==='Approved'&&!approved(d))return false;
+ if(d.status==='Passed'&&d.review&&d.review.decision==='pass'){d.review.decision='';d.review.decidedAt=null}
+ d.status=status;return true;
+}
+function submitDeal(e){
+ e.preventDefault();
+ const {errs,bad,v}=validateDeal();
+ showErrors('dealErr',errs);
+ if(errs.length){const f=$(bad[0]);if(f){f.focus()}$('dealErr').scrollIntoView({block:'nearest'});return}
+ if(!editingDeal){
+  const key=x=>(x.address+'|'+x.location).toLowerCase().replace(/\s+/g,' ');
+  if(deals.some(x=>key(x)===key(v))&&!confirm('A lead with this address and location already exists. Save a duplicate anyway?'))return;
+  const d=normDeal(Object.assign({},v,{id:uid(),status:v.status==='Approved'?'New':v.status,createdAt:Date.now(),updatedAt:Date.now()}));
+  deals.push(d);
+  saveDeals();resetDealForm();toast('Lead saved');
+ }else{
+  const d=deals.find(x=>x.id===editingDeal);
+  if(!d){resetDealForm();return}
+  const newStatus=v.status;delete v.status;
+  if(!setStatus(d,newStatus)&&newStatus!==d.status){return}
+  Object.assign(d,v,{updatedAt:Date.now()});
+  saveDeals();resetDealForm();toast('Lead updated');
+ }
+ renderDealList();
+}
+
+/* ---------- UNDERWRITE ---------- */
+const UW_DEFAULT={arv:'200000',repairs:'60000',costs:'10000',fee:'15000',arvSource:''};
+function setUWFields(o){$('arv').value=o.arv;$('repairs').value=o.repairs;$('costs').value=o.costs;$('fee').value=o.fee;$('arvSource').value=o.arvSource||''}
+function readUW(){
+ const errs=[];const out={};
+ [['arv','Estimated ARV',true],['repairs','Estimated repairs',false],['costs','Closing & other costs',false],['fee','Assignment fee',false]].forEach(([id,label,req])=>{
+  const raw=$(id).value.trim();
+  if(raw===''){if(req){errs.push(label+' is required.');out[id]=null}else out[id]=0;markInvalid(id,req);return}
+  const n=num(raw);
+  if(n===null||n<0||n>1e10){errs.push(label+' must be a number from 0 to 10,000,000,000.');out[id]=null;markInvalid(id,true)}
+  else{out[id]=n;markInvalid(id,false)}
+ });
+ if(out.arv!==null&&out.arv<=0){errs.push('Estimated ARV must be greater than 0.');out.arv=null;markInvalid('arv',true)}
+ return {errs,v:out};
+}
+function calcAndRender(){
+ const {errs,v}=readUW();
+ const warns=[];
+ const valid=v.arv!==null&&v.repairs!==null&&v.costs!==null&&v.fee!==null;
+ if(valid&&v.repairs+v.costs>=v.arv)warns.push('Repairs plus closing costs are as large as the ARV. Double-check these inputs.');
+ const sel=deals.find(d=>d.id===ctx.uw);
+ $('uwErr').innerHTML=(errs.length?'<div class="err" role="alert"><ul>'+errs.map(e=>'<li>'+esc(e)+'</li>').join('')+'</ul></div>':'')+warns.map(w=>'<div class="warn">'+esc(w)+'</div>').join('');
+ if(!valid){$('results').innerHTML='<div class="card muted">Enter valid numbers to see the 65%, 70% and 75% investor MAO.</div>';return null}
+ $('results').innerHTML=[65,70,75].map(p=>{
+  const m=calcMao(v,p);
+  let cmp='';
+  if(sel&&sel.ask!=null){const diff=sel.ask-m.contract;cmp='<hr><div class="small">'+(diff<=0?'Asking '+esc(money(sel.ask))+' is '+esc(money(-diff))+' <b>below</b> the max acquisition price.':'Asking '+esc(money(sel.ask))+' is '+esc(money(diff))+' <b>above</b> the max acquisition price.')+(sel.askNote?' (ask is '+esc(sel.askNote)+')':'')+'</div>'}
+  return '<div class="card"><div class="muted">'+p+'% investor scenario</div>'
+  +'<div class="metric'+(m.investor<0?' neg':'')+'">'+esc(money(m.investor))+'</div><div class="small">Investor MAO (ARV &times; '+p+'% &minus; repairs &minus; closing costs)</div>'
+  +'<hr><div class="metric sec'+(m.contract<0?' neg':'')+'">'+esc(money(m.contract))+'</div><div class="small">Maximum acquisition price after costs and assignment fee</div>'
+  +(m.contract<0?'<div class="small" style="color:var(--red)">Does not work at '+p+'% with these numbers.</div>':'')
+  +'<div class="math"><div><span>ARV &times; '+p+'%</span><span>'+esc(money(m.base))+'</span></div><div><span>&minus; Repairs</span><span>'+esc(money(v.repairs))+'</span></div><div><span>&minus; Closing &amp; other costs</span><span>'+esc(money(v.costs))+'</span></div><div class="tot"><span>= Investor MAO</span><span>'+esc(money(m.investor))+'</span></div><div><span>&minus; Assignment fee</span><span>'+esc(money(v.fee))+'</span></div><div class="tot"><span>= Max acquisition</span><span>'+esc(money(m.contract))+'</span></div></div>'
+  +cmp+'</div>';
+ }).join('');
+ return v;
+}
+function loadUWFor(id){
+ ctx.uw=id;const d=deals.find(x=>x.id===id);
+ if(d){
+  if(d.uw)setUWFields(d.uw);else setUWFields({arv:'',repairs:'',costs:'',fee:'',arvSource:''});
+  $('uwSummary').innerHTML='<div class="card"><b>'+esc(d.address)+'</b> <span class="muted">'+esc(d.location)+'</span><div class="small">Ask: '+esc(money(d.ask))+(d.askNote?' ('+esc(d.askNote)+')':'')+' &middot; Acres: '+esc(fmtNum(d.acres))+'</div>'
+   +(d.uw?'<div class="small">Saved underwriting loaded'+(d.uw.savedAt?' ('+esc(fmtDate(d.uw.savedAt))+')':'')+'.</div>':'<div class="small">No saved underwriting yet. Enter your own ARV, repairs, closing costs and fee, then Save to lead.</div>')+'</div>';
+ }else{setUWFields(UW_DEFAULT);$('uwSummary').innerHTML='<div class="small" style="margin-bottom:8px">Standalone mode: the starting numbers are illustrative placeholders. Replace them with your own.</div>'}
+ $('uwSave').disabled=!d;
+ calcAndRender();
+}
+RENDER.calculator=function(){
+ const sel=$('uwDeal');
+ sel.innerHTML='<option value="">Standalone calculator (not saved to a lead)</option>'+deals.map(d=>'<option value="'+esc(d.id)+'">'+esc(dealLabel(d))+'</option>').join('');
+ if(!deals.some(d=>d.id===ctx.uw))ctx.uw='';
+ sel.value=ctx.uw;loadUWFor(ctx.uw);
+};
+function saveUW(){
+ const d=deals.find(x=>x.id===ctx.uw);
+ if(!d){toast('Choose a lead first to save its underwriting.',true);return}
+ const v=calcAndRender();
+ if(!v){toast('Fix the highlighted inputs before saving.',true);return}
+ d.uw={arv:v.arv,repairs:v.repairs,costs:v.costs,fee:v.fee,arvSource:$('arvSource').value.trim(),savedAt:Date.now()};
+ d.updatedAt=Date.now();
+ saveDeals();toast('Underwriting saved to lead');loadUWFor(d.id);
+}
+
+/* ---------- BUYERS ---------- */
+let editingBuyer='';
+function buyerCard(b){
+ const acres=(b.minAcres!=null||b.maxAcres!=null)?(b.minAcres!=null?fmtNum(b.minAcres):'any')+' to '+(b.maxAcres!=null?fmtNum(b.maxAcres):'any')+' acres':'Not entered';
+ return '<div class="card"><b>'+esc(b.name)+'</b> '+(b.verified?'<span class="badge verified">PROFILE VERIFIED</span>':'<span class="badge possible">PROFILE UNVERIFIED</span>')
+ +'<div>'+esc(b.market||'Market not entered')+' &middot; '+esc(b.type||'Type not entered')+'</div>'
+ +'<div>Max: '+(b.max!=null?esc(money(b.max)):'Not entered')+(b.minPrice!=null?' &middot; Min: '+esc(money(b.minPrice)):'')+' &middot; Acreage: '+esc(acres)+'</div>'
+ +(b.contact?'<div class="small">Contact: '+esc(b.contact)+'</div>':'')
+ +(b.verified&&b.verifiedNote?'<div class="small">Verified via: '+esc(b.verifiedNote)+'</div>':'')
+ +'<p class="small" style="white-space:pre-wrap">'+esc(b.criteria||'No criteria notes')+'</p>'
+ +'<div class="actions"><button class="sm" data-action="edit-buyer" data-id="'+esc(b.id)+'">Edit</button><button class="sm danger" data-action="delete-buyer" data-id="'+esc(b.id)+'">Remove</button></div></div>';
+}
+function renderBuyerList(){
+ $('buyerCount').textContent=buyers.length;
+ $('buyerList').innerHTML=buyers.length?buyers.map(buyerCard).join(''):'<div class="small">No buyer profiles yet.</div>';
+}
+function resetBuyerForm(){editingBuyer='';$('buyerForm').reset();showErrors('buyerErr',[]);$('buyerSave').textContent='Save buyer profile';$('buyerCancel').classList.add('hidden');document.querySelectorAll('#buyerForm [aria-invalid]').forEach(x=>x.removeAttribute('aria-invalid'))}
+RENDER.buyers=function(){renderBuyerList();if(!editingBuyer)resetBuyerForm()};
+function submitBuyer(e){
+ e.preventDefault();
+ const errs=[],bad=[];
+ const name=$('b_name').value.trim();
+ if(!name){errs.push('Buyer / business name is required.');bad.push('b_name')}
+ const fields=[['b_max','Max purchase price'],['b_min','Min purchase price'],['b_minAcres','Min acreage'],['b_maxAcres','Max acreage']];
+ const vals={};
+ fields.forEach(([id,label])=>{const raw=$(id).value.trim();if(raw===''){vals[id]=null;return}const n=num(raw);if(n===null||n<0||n>1e10){errs.push(label+' must be a number of 0 or more.');bad.push(id)}else vals[id]=n});
+ if(vals.b_max!=null&&vals.b_min!=null&&vals.b_min>vals.b_max){errs.push('Min price cannot be greater than max price.');bad.push('b_min')}
+ if(vals.b_minAcres!=null&&vals.b_maxAcres!=null&&vals.b_minAcres>vals.b_maxAcres){errs.push('Min acreage cannot be greater than max acreage.');bad.push('b_minAcres')}
+ ['b_name','b_max','b_min','b_minAcres','b_maxAcres'].forEach(id=>markInvalid(id,bad.includes(id)));
+ showErrors('buyerErr',errs);
+ if(errs.length){$(bad[0]).focus();return}
+ const rec={name,market:$('b_market').value.trim(),type:$('b_type').value,max:vals.b_max,minPrice:vals.b_min,minAcres:vals.b_minAcres,maxAcres:vals.b_maxAcres,contact:$('b_contact').value.trim(),criteria:$('b_criteria').value,verified:$('b_verified').checked,verifiedNote:$('b_vnote').value.trim()};
+ if(editingBuyer){const b=buyers.find(x=>x.id===editingBuyer);if(b)Object.assign(b,rec);toast('Buyer profile updated')}
+ else{buyers.push(normBuyer(Object.assign({id:uid(),createdAt:Date.now()},rec)));toast('Buyer profile saved')}
+ saveBuyers();resetBuyerForm();renderBuyerList();
+}
+function editBuyer(id){
+ const b=buyers.find(x=>x.id===id);if(!b)return;
+ editingBuyer=id;showErrors('buyerErr',[]);
+ $('b_name').value=b.name;$('b_market').value=b.market;
+ if(b.type&&![...$('b_type').options].some(o=>o.value===b.type)){const o=document.createElement('option');o.textContent=b.type;$('b_type').appendChild(o)}
+ $('b_type').value=b.type||'Single-family';
+ $('b_max').value=b.max!=null?b.max:'';$('b_min').value=b.minPrice!=null?b.minPrice:'';
+ $('b_minAcres').value=b.minAcres!=null?b.minAcres:'';$('b_maxAcres').value=b.maxAcres!=null?b.maxAcres:'';
+ $('b_contact').value=b.contact;$('b_criteria').value=b.criteria;$('b_verified').checked=b.verified;$('b_vnote').value=b.verifiedNote;
+ $('buyerSave').textContent='Save changes';$('buyerCancel').classList.remove('hidden');
+ $('buyerForm').scrollIntoView({behavior:'smooth',block:'start'});$('b_name').focus();
+}
+function deleteBuyer(id){
+ const b=buyers.find(x=>x.id===id);if(!b)return;
+ const n=interest.filter(i=>i.buyerId===id).length;
+ if(!confirm('Remove buyer "'+b.name+'"?'+(n?' This also deletes '+n+' recorded buyer response'+(n===1?'':'s')+'.':'')))return;
+ buyers=buyers.filter(x=>x.id!==id);interest=interest.filter(i=>i.buyerId!==id);
+ if(editingBuyer===id)resetBuyerForm();
+ saveBuyers();saveInterest();renderBuyerList();toast('Buyer removed');
+}
+
+/* ---------- MATCH ---------- */
+function dealState(d){
+ const parts=d.location.split(',').map(s=>s.trim()).filter(Boolean);
+ if(parts.length<2)return '';
+ const last=parts[parts.length-1].toLowerCase().replace(/[0-9.\-]/g,' ').replace(/\s+/g,' ').trim();
+ if(last.length===2&&ABBR_SET.has(last))return last;
+ if(ABBR[last])return ABBR[last];
+ const m=last.match(/^([a-z]{2})\b/);if(m&&ABBR_SET.has(m[1]))return m[1];
+ return '';
+}
+function geoTokens(market){
+ return str(market).split(/[,;\n\/|]+|\s+and\s+/i).map(s=>s.trim()).filter(Boolean).map(raw=>{
+  let t=raw.toLowerCase().replace(/\./g,'');
+  const isCounty=/\b(county|counties|parish)\b|\bco\b/.test(t);
+  t=t.replace(/\b(counties|county|parish|co)\b/g,'').replace(/\s+/g,' ').trim();
+  if(NATIONWIDE.includes(t))return {raw,kind:'any'};
+  const compact=raw.trim().toLowerCase();
+  if(compact.length===2&&ABBR_SET.has(compact)&&(!AMBIG.has(compact)||raw.trim()===raw.trim().toUpperCase()))return {raw,kind:'state',v:compact};
+  if(ABBR[t])return {raw,kind:'state',v:ABBR[t]};
+  return {raw,kind:isCounty?'county':'text',v:t};
+ }).filter(x=>x.kind==='any'||x.kind==='state'||x.v);
+}
+const normText=s=>' '+str(s).toLowerCase().replace(/[^a-z0-9 ]/g,' ').replace(/\s+/g,' ').trim()+' ';
+function evalGeo(b,d){
+ const toks=geoTokens(b.market);
+ if(!toks.length)return {res:'na'};
+ const ds=dealState(d);
+ const county=str(d.county).toLowerCase().replace(/\bcounty\b/g,'').replace(/\s+/g,' ').trim();
+ const hay=normText([d.location,d.county,d.address].join(' '));
+ let unknown=false,pass='';
+ for(const t of toks){
+  if(t.kind==='any'){pass='Buyer market is nationwide / any';break}
+  if(t.kind==='state'){if(!ds){unknown=true;continue}if(ds===t.v){pass='State matches ('+t.raw+')';break}continue}
+  if(t.kind==='county'){if(!county){unknown=true;continue}if(county===t.v||county.includes(t.v)||t.v.includes(county)){pass='County matches ('+t.raw+')';break}continue}
+  if(hay.includes(normText(t.v))){pass='Matches "'+t.raw+'"';break}
+  if(!county)unknown=true;
+ }
+ if(pass)return {res:'pass',detail:pass};
+ if(unknown)return {res:'unknown',detail:'Cannot confirm location - add the lead\'s county or check the buyer\'s market text'};
+ return {res:'fail',detail:'Lead location is outside the buyer\'s market ("'+b.market+'")'};
+}
+function evalType(b,d){
+ if(!b.type||b.type==='Any type')return {res:'na'};
+ if(!d.type)return {res:'unknown',detail:'Lead property type is not set'};
+ return d.type===b.type?{res:'pass',detail:d.type}:{res:'fail',detail:'Buyer wants '+b.type+'; lead is '+d.type};
+}
+function evalPrice(b,d){
+ if(b.max==null&&b.minPrice==null)return {res:'na'};
+ if(d.ask==null)return {res:'unknown',detail:'Lead asking price is not entered'};
+ if(b.max!=null&&d.ask>b.max)return {res:'fail',detail:'Asking '+money(d.ask)+' is above buyer max '+money(b.max)};
+ if(b.minPrice!=null&&d.ask<b.minPrice)return {res:'fail',detail:'Asking '+money(d.ask)+' is below buyer min '+money(b.minPrice)};
+ return {res:'pass',detail:'Asking '+money(d.ask)+' is within the buyer\'s range (asking price, not your assignment price)'};
+}
+function evalAcres(b,d){
+ if(b.minAcres==null&&b.maxAcres==null)return {res:'na'};
+ if(d.acres==null)return {res:'unknown',detail:'Lead acreage is not entered'};
+ if(b.minAcres!=null&&d.acres<b.minAcres)return {res:'fail',detail:fmtNum(d.acres)+' acres is below buyer minimum '+fmtNum(b.minAcres)};
+ if(b.maxAcres!=null&&d.acres>b.maxAcres)return {res:'fail',detail:fmtNum(d.acres)+' acres is above buyer maximum '+fmtNum(b.maxAcres)};
+ return {res:'pass',detail:fmtNum(d.acres)+' acres is within range'};
+}
+function evaluate(b,d){
+ const checks=[['Geography',evalGeo(b,d)],['Property type',evalType(b,d)],['Price',evalPrice(b,d)],['Acreage',evalAcres(b,d)]];
+ const active=checks.filter(c=>c[1].res!=='na');
+ let status;
+ if(!active.length)status='nocrit';
+ else if(active.some(c=>c[1].res==='fail'))status='excluded';
+ else if(active.some(c=>c[1].res==='unknown'))status='possible';
+ else status='fit';
+ return {buyer:b,checks,status,unknown:active.filter(c=>c[1].res==='unknown').length};
+}
+function computeMatches(d){
+ const all=buyers.map(b=>evaluate(b,d));
+ const rank=x=>x.status==='fit'?0:1;
+ return {fit:all.filter(x=>x.status==='fit'||x.status==='possible').sort((a,b)=>rank(a)-rank(b)||a.unknown-b.unknown||(b.buyer.verified?1:0)-(a.buyer.verified?1:0)),excluded:all.filter(x=>x.status==='excluded'),nocrit:all.filter(x=>x.status==='nocrit')};
+}
+function chipsHtml(ev){
+ const lab={pass:'OK',fail:'No',unknown:'Unconfirmed',na:'Not set'};
+ return '<div class="chips">'+ev.checks.map(c=>'<span class="chip '+(c[1].res==='unknown'?'unk':c[1].res)+'" title="'+esc(c[1].detail||'Buyer has no '+c[0].toLowerCase()+' criterion')+'">'+esc(c[0])+': '+lab[c[1].res]+'</span>').join('')+'</div>'
+ +'<ul class="small" style="margin:0 0 6px;padding-left:18px">'+ev.checks.filter(c=>c[1].detail).map(c=>'<li><b>'+esc(c[0])+':</b> '+esc(c[1].detail)+'</li>').join('')+'</ul>';
+}
+function buyerMini(b){
+ return '<b>'+esc(b.name)+'</b> '+(b.verified?'<span class="badge declined">profile verified</span>':'<span class="badge declined">profile unverified</span>')
+ +'<div class="small">'+esc(b.market||'Market not entered')+' &middot; '+esc(b.type||'Type not entered')+(b.max!=null?' &middot; max '+esc(money(b.max)):'')+(b.contact?' &middot; '+esc(b.contact):'')+'</div>'
+ +(b.criteria?'<div class="small" style="white-space:pre-wrap">Buyer notes (not machine-checked): '+esc(b.criteria)+'</div>':'');
+}
+function interestBadge(i){return i.status==='verified'?'<span class="badge verified">VERIFIED INTEREST</span>':i.status==='declined'?'<span class="badge declined">DECLINED</span>':'<span class="badge possible">CONTACTED - NOT YET VERIFIED</span>'}
+let interestForm=null;
+function interestFormHtml(d){
+ const f=interestForm;const rec=f.id?interest.find(i=>i.id===f.id):null;
+ const cur=rec||{buyerId:f.buyerId||'',status:'verified',method:'',date:todayStr(),note:''};
+ return '<div class="card" id="interestCard"><h4>'+(rec?'Edit buyer response':'Record buyer response')+'</h4>'
+ +'<p class="small">Only mark "Verified interest" after the buyer has actually told you they want this specific property.</p><div id="intErr"></div>'
+ +'<div class="row"><div><label for="i_buyer">Buyer</label><select id="i_buyer">'+buyers.map(b=>'<option value="'+esc(b.id)+'"'+(b.id===cur.buyerId?' selected':'')+'>'+esc(b.name)+'</option>').join('')+'</select></div>'
+ +'<div><label for="i_status">Response</label><select id="i_status">'+Object.keys(INTEREST_STATUS).map(k=>'<option value="'+k+'"'+(k===cur.status?' selected':'')+'>'+esc(INTEREST_STATUS[k])+'</option>').join('')+'</select></div>'
+ +'<div><label for="i_method">How confirmed</label><select id="i_method"><option value="">Select...</option>'+METHODS.map(m=>'<option'+(m===cur.method?' selected':'')+'>'+esc(m)+'</option>').join('')+'</select></div>'
+ +'<div><label for="i_date">Date</label><input id="i_date" type="date" value="'+esc(cur.date)+'" max="'+todayStr()+'"></div></div>'
+ +'<label for="i_note">Notes (what the buyer said, terms, conditions)</label><textarea id="i_note" rows="2" maxlength="2000">'+esc(cur.note)+'</textarea>'
+ +'<div class="actions"><button class="primary" data-action="save-interest">Save response</button><button data-action="cancel-interest">Cancel</button></div></div>';
+}
+function renderMatchOut(){
+ const out=$('matchOut');
+ const d=deals.find(x=>x.id===ctx.match);
+ if(!d){out.innerHTML='<div class="card muted">'+(deals.length?'Select a property above to compare it with your buyer profiles.':'No properties yet. Add a lead first.')+'</div>';return}
+ let h='<div class="card"><h3>'+esc(d.address)+'</h3><div class="muted">'+esc(d.location)+(d.county?' &middot; '+esc(d.county):'')+'</div>'
+  +'<div class="facts"><div><b>'+esc(money(d.ask))+'</b><span>Ask'+(d.askNote?' ('+esc(d.askNote)+')':'')+'</span></div><div><b>'+esc(fmtNum(d.acres))+'</b><span>Acres</span></div><div><b>'+esc(d.type||'Not set')+'</b><span>Type</span></div></div>'
+  +'<div class="actions"><button class="sm" data-action="edit-deal" data-id="'+esc(d.id)+'">Edit lead details</button></div>'
+  +(!d.type||d.acres==null||!d.county?'<div class="small" style="margin-top:8px">Matching sharpens when these are filled in: '+[!d.type?'property type':'',d.acres==null?'acreage':'',!d.county?'county':''].filter(Boolean).join(', ')+'.</div>':'')+'</div>';
+ if(!buyers.length){
+  h+='<div class="card"><b>No buyer profiles saved yet.</b><p class="muted">Add real buyers you have verified in the Buyer Vault. None are preloaded.</p><button class="primary" data-page="buyers">Go to Buyer Vault</button></div>';
+  out.innerHTML=h;return;
+ }
+ const m=computeMatches(d);
+ h+='<div class="card possible-box"><h3><span class="badge possible">POSSIBLE MATCHES</span> '+m.fit.length+' buyer profile'+(m.fit.length===1?'':'s')+' fit on paper</h3>'
+  +'<div class="warn">Criteria comparison only. These buyers have <b>not</b> been contacted and have <b>not</b> confirmed interest in this property. Price is compared against the seller\'s asking price, not your assignment price.</div>';
+ h+=m.fit.length?m.fit.map(ev=>'<div class="card"><div>'+buyerMini(ev.buyer)+'</div><div><span class="badge possible">'+(ev.status==='fit'?'FITS ALL ENTERED CRITERIA':'POSSIBLE - '+ev.unknown+' CRITERIA UNCONFIRMED')+'</span></div>'+chipsHtml(ev)+'<button class="sm" data-action="open-interest" data-buyer="'+esc(ev.buyer.id)+'">Record buyer response</button></div>').join(''):'<p class="muted">No buyer profiles fit this property\'s details.</p>';
+ h+='</div>';
+ if(m.excluded.length)h+='<details class="card"><summary>Excluded by criteria ('+m.excluded.length+')</summary>'+m.excluded.map(ev=>'<div class="card"><div>'+buyerMini(ev.buyer)+'</div>'+chipsHtml(ev)+'</div>').join('')+'</details>';
+ if(m.nocrit.length)h+='<details class="card"><summary>Buyers with no structured criteria to compare ('+m.nocrit.length+')</summary>'+m.nocrit.map(ev=>'<div class="card">'+buyerMini(ev.buyer)+'<div class="small">Add a market, property type, price or acreage to this buyer\'s profile so it can be compared.</div></div>').join('')+'</details>';
+ const recs=interest.filter(i=>i.dealId===d.id).sort((a,b)=>(b.createdAt||0)-(a.createdAt||0));
+ const vc=recs.filter(i=>i.status==='verified').length;
+ h+='<div class="card verified-box"><h3><span class="badge verified">VERIFIED BUYER INTEREST</span> '+vc+' recorded for this property</h3><p class="small">Only responses you recorded yourself appear here, with how and when you confirmed them.</p>';
+ h+=recs.length?recs.map(i=>{const b=buyers.find(x=>x.id===i.buyerId);return '<div class="card"><b>'+esc(b?b.name:'Unknown buyer')+'</b> '+interestBadge(i)+'<div class="small">'+esc(i.method||'Method not recorded')+(i.date?' &middot; '+fmtDay(i.date):'')+'</div>'+(i.note?'<div class="small" style="white-space:pre-wrap">'+esc(i.note)+'</div>':'')+'<div class="actions" style="margin-top:8px"><button class="sm" data-action="edit-interest" data-id="'+esc(i.id)+'">Edit</button><button class="sm danger" data-action="delete-interest" data-id="'+esc(i.id)+'">Delete</button></div></div>'}).join(''):'<p class="muted">No buyer responses recorded yet.</p>';
+ if(interestForm)h+=interestFormHtml(d);
+ else h+='<button class="sm" data-action="open-interest" data-buyer="">+ Record buyer response</button>';
+ h+='</div>';
+ out.innerHTML=h;
+ if(interestForm)$('interestCard').scrollIntoView({block:'nearest'});
+}
+function renderOverview(){
+ if(!deals.length||!buyers.length){$('matchOverview').innerHTML='';return}
+ $('matchOverview').innerHTML='<div class="card"><h3>All properties at a glance</h3><table><thead><tr><th>Property</th><th>Possible matches</th><th>Verified interest</th><th></th></tr></thead><tbody>'
+ +deals.map(d=>{const m=computeMatches(d);return '<tr><td>'+esc(dealLabel(d))+'</td><td>'+m.fit.length+'</td><td>'+verifiedCount(d.id)+'</td><td><button class="sm" data-action="match-deal" data-id="'+esc(d.id)+'">View</button></td></tr>'}).join('')+'</tbody></table></div>';
+}
+RENDER.match=function(){
+ $('matchDeal').innerHTML='<option value="">Select a property...</option>'+deals.map(d=>'<option value="'+esc(d.id)+'">'+esc(dealLabel(d))+'</option>').join('');
+ if(!deals.some(d=>d.id===ctx.match))ctx.match='';
+ $('matchDeal').value=ctx.match;interestForm=null;renderMatchOut();renderOverview();
+};
+function saveInterest_(){
+ const buyerId=$('i_buyer').value,status=$('i_status').value,method=$('i_method').value,date=$('i_date').value,note=$('i_note').value.trim();
+ const errs=[];
+ if(!buyers.some(b=>b.id===buyerId))errs.push('Choose a buyer.');
+ if(status==='verified'){
+  if(!method)errs.push('Choose how you confirmed the interest (a verified response needs a method).');
+  if(!date)errs.push('Enter the date you confirmed it.');
+ }
+ if(date&&date>todayStr())errs.push('The date cannot be in the future.');
+ showErrors('intErr',errs);
+ if(errs.length)return;
+ if(interestForm.id){const r=interest.find(i=>i.id===interestForm.id);if(r)Object.assign(r,{buyerId,status,method,date,note})}
+ else interest.push({id:uid(),dealId:ctx.match,buyerId,status,method,date,note,createdAt:Date.now()});
+ saveInterest();interestForm=null;renderMatchOut();renderOverview();toast('Buyer response saved');
+}
+
+/* ---------- APPROVE ---------- */
+function getReview(d){return d.review||{items:{},decision:'',reviewer:'',notes:'',ack:false,decidedAt:null}}
+function ensureReview(d){if(!d.review)d.review=getReview(d);return d.review}
+const itemOK=(r,it)=>{const s=r.items[it.id];return !!s&&(s.state==='done'||(s.state==='na'&&s.note.trim()!==''))};
+const isLocked=r=>r.decision==='approve'||r.decision==='pass';
+function outstanding(r){return CHK_FLAT.filter(it=>it.req&&!itemOK(r,it))}
+function syncChecklistFromDom(d){
+ const r=ensureReview(d);
+ document.querySelectorAll('#approveOut [data-item]').forEach(el=>{
+  const id=el.dataset.item;const cur=r.items[id]||{state:'',note:''};
+  if(el.dataset.change==='chk-state')cur.state=el.value;else cur.note=el.value;
+  r.items[id]=cur;
+ });
+}
+function updateApproveSummary(){
+ const d=deals.find(x=>x.id===ctx.approve);if(!d)return;
+ const r=getReview(d);
+ const req=CHK_FLAT.filter(i=>i.req),left=outstanding(r);
+ const done=req.length-left.length;
+ if($('apProg'))$('apProg').textContent=done+' of '+req.length+' required items complete';
+ if($('apBar'))$('apBar').style.width=Math.round(done/req.length*100)+'%';
+ if($('apLeft'))$('apLeft').innerHTML=left.length?'<details><summary>'+left.length+' required item'+(left.length===1?'':'s')+' still open</summary><ul class="small">'+left.map(i=>'<li>'+esc(i.t)+'</li>').join('')+'</ul></details>':'<div class="small" style="color:var(--green)">All required items are complete. You may make the final decision.</div>';
+ CHK_FLAT.forEach(it=>{
+  const row=document.querySelector('#approveOut [data-row="'+it.id+'"]');if(!row)return;
+  const ok=itemOK(r,it);row.classList.toggle('ok',ok);row.classList.toggle('need',!ok);
+  const s=r.items[it.id];const note=row.querySelector('input[data-item]');
+  if(note)note.classList.toggle('bad',!!s&&s.state==='na'&&s.note.trim()==='');
+ });
+}
+function renderApproveOut(){
+ const out=$('approveOut');
+ const d=deals.find(x=>x.id===ctx.approve);
+ if(!d){out.innerHTML='<div class="card muted">'+(deals.length?'Select a property above to open its checklist.':'No properties yet. Add a lead first.')+'</div>';return}
+ const r=getReview(d),locked=isLocked(r),dis=locked?' disabled':'';
+ const mc=buyers.length?computeMatches(d).fit.length:0;
+ let h='<div class="card"><h3>'+esc(d.address)+'</h3><div class="muted">'+esc(d.location)+'</div><div style="margin-top:6px"><span class="badge status">'+esc(d.status.toUpperCase())+'</span></div>'
+  +'<div class="small" style="margin-top:6px"><b>System indicators (informational only - you must still check each item yourself):</b><br>'
+  +'Underwriting: '+(d.uw?'saved'+(d.uw.savedAt?' '+esc(fmtDate(d.uw.savedAt)):'')+' (70% max acquisition '+esc(money(calcMao(d.uw,70).contract))+')':'not saved yet')
+  +' &middot; Possible buyer matches: '+mc+' &middot; Verified buyer interest recorded: '+verifiedCount(d.id)+'</div>'
+  +'<div class="actions" style="margin-top:8px"><button class="sm" data-action="uw-deal" data-id="'+esc(d.id)+'">Open underwriting</button><button class="sm" data-action="match-deal" data-id="'+esc(d.id)+'">Open buyer match</button></div></div>';
+ if(r.decision==='approve')h+='<div class="notice"><b>APPROVED TO PROCEED</b> by '+esc(r.reviewer)+' on '+esc(fmtDate(r.decidedAt))+'. This is a human decision recorded in this browser; the app has not contacted any seller or buyer.'+(r.notes?'<br>Notes: '+esc(r.notes):'')+'<div class="actions" style="margin-top:8px"><button data-action="reopen-review">Reopen review</button></div></div>';
+ if(r.decision==='pass')h+='<div class="warn"><b>PASSED</b> by '+esc(r.reviewer)+' on '+esc(fmtDate(r.decidedAt))+'.'+(r.notes?'<br>Notes: '+esc(r.notes):'')+'<div class="actions" style="margin-top:8px"><button data-action="reopen-review">Reopen review</button></div></div>';
+ if(r.decision==='hold')h+='<div class="warn"><b>ON HOLD</b> - recorded by '+esc(r.reviewer)+' on '+esc(fmtDate(r.decidedAt))+'.'+(r.notes?'<br>Notes: '+esc(r.notes):'')+'</div>';
+ h+='<div class="card"><h3>Checklist progress</h3><div id="apProg" class="small"></div><div class="bar"><div id="apBar"></div></div><div id="apLeft"></div></div>';
+ CHECKLIST.forEach(g=>{
+  h+='<div class="card"><h3>'+esc(g.g)+'</h3>'+g.items.map(it=>{
+   const id=it[0],s=r.items[id]||{state:'',note:''};
+   return '<div class="chk" data-row="'+id+'"><div class="chkT">'+esc(it[1])+'<br><span class="badge '+(it[2]?'req':'opt')+'">'+(it[2]?'REQUIRED':'OPTIONAL')+'</span></div>'
+   +'<div class="chkCtl"><select data-change="chk-state" data-item="'+id+'" aria-label="Status: '+esc(it[1])+'"'+dis+'><option value=""'+(s.state===''?' selected':'')+'>Not done</option><option value="done"'+(s.state==='done'?' selected':'')+'>Done</option><option value="na"'+(s.state==='na'?' selected':'')+'>N/A</option></select>'
+   +'<input type="text" data-change="chk-note" data-item="'+id+'" maxlength="500" placeholder="Note / source (required for N/A)" aria-label="Note: '+esc(it[1])+'" value="'+esc(s.note)+'"'+dis+'></div></div>';
+  }).join('')+'</div>';
+ });
+ h+='<div class="card verified-box"><h3>Final human approval</h3><p class="muted">This stage is yours alone. The app cannot approve a deal, and approval does not send any offer or message. Approving requires every required item above to be Done (or N/A with a note).</p><div id="apErr"></div>'
+  +'<div class="row"><div><label for="rvName">Reviewer name *</label><input id="rvName" maxlength="100" value="'+esc(r.reviewer)+'"'+dis+'></div>'
+  +'<div><label for="rvDecision">Decision *</label><select id="rvDecision"'+dis+'><option value="">Select...</option><option value="approve"'+(r.decision==='approve'?' selected':'')+'>Approve to proceed</option><option value="hold"'+(r.decision==='hold'?' selected':'')+'>Hold - more diligence needed</option><option value="pass"'+(r.decision==='pass'?' selected':'')+'>Pass on this deal</option></select></div></div>'
+  +'<label for="rvNotes">Decision notes (required for Hold or Pass)</label><textarea id="rvNotes" rows="3" maxlength="3000"'+dis+'>'+esc(r.notes)+'</textarea>'
+  +'<label class="check"><input type="checkbox" id="rvAck"'+(r.ack?' checked':'')+dis+'> I personally reviewed the checklist, sources and numbers and accept responsibility for this decision.</label>'
+  +'<div class="actions"><button class="primary" data-action="record-decision"'+dis+'>Record decision</button></div></div>';
+ out.innerHTML=h;
+ updateApproveSummary();
+}
+RENDER.approve=function(){
+ $('approveDeal').innerHTML='<option value="">Select a property...</option>'+deals.map(d=>'<option value="'+esc(d.id)+'">'+esc(dealLabel(d))+(approved(d)?' [APPROVED]':'')+'</option>').join('');
+ if(!deals.some(d=>d.id===ctx.approve))ctx.approve='';
+ $('approveDeal').value=ctx.approve;renderApproveOut();
+};
+function recordDecision(){
+ const d=deals.find(x=>x.id===ctx.approve);if(!d)return;
+ syncChecklistFromDom(d);
+ const r=ensureReview(d);
+ const reviewer=$('rvName').value.trim(),decision=$('rvDecision').value,notes=$('rvNotes').value.trim(),ack=$('rvAck').checked;
+ const errs=[];
+ if(!reviewer)errs.push('Enter the reviewer name.');
+ if(!decision)errs.push('Choose a decision.');
+ if(decision==='approve'){
+  const left=outstanding(r);
+  if(left.length)errs.push('Cannot approve: '+left.length+' required checklist item'+(left.length===1?' is':'s are')+' still open (or marked N/A without a note).');
+  if(!ack)errs.push('Tick the confirmation that you personally reviewed everything.');
+ }
+ if((decision==='hold'||decision==='pass')&&!notes)errs.push('Add a note explaining the '+(decision==='hold'?'hold':'pass')+' decision.');
+ showErrors('apErr',errs);
+ if(errs.length){saveDeals();updateApproveSummary();return}
+ Object.assign(r,{decision,reviewer,notes,ack,decidedAt:Date.now()});
+ if(decision==='approve')d.status='Approved';
+ else if(decision==='pass')d.status='Passed';
+ else d.status='Pending approval';
+ d.updatedAt=Date.now();
+ saveDeals();renderApproveOut();toast(decision==='approve'?'Approval recorded':decision==='pass'?'Marked as passed':'Hold recorded');
+}
+
+/* ---------- backup ---------- */
+function exportData(){
+ try{
+  const data={app:'HouseChaser Deal Desk',version:2,exportedAt:new Date().toISOString(),deals,buyers,interest};
+  const blob=new Blob([JSON.stringify(data,null,2)],{type:'application/json'});
+  const url=URL.createObjectURL(blob);const a=document.createElement('a');
+  a.href=url;a.download='housechaser-backup-'+todayStr()+'.json';document.body.appendChild(a);a.click();
+  setTimeout(()=>{URL.revokeObjectURL(url);a.remove()},500);
+  toast('Backup file created');
+ }catch(e){toast('Could not create the backup file.',true)}
+}
+function importData(file){
+ if(!file)return;
+ if(file.size>5*1024*1024){toast('That file is too large to be a HouseChaser backup.',true);return}
+ const rd=new FileReader();
+ rd.onerror=()=>toast('Could not read that file.',true);
+ rd.onload=()=>{
+  let data;
+  try{data=JSON.parse(rd.result)}catch(e){toast('That file is not valid JSON.',true);return}
+  if(!data||typeof data!=='object'||!Array.isArray(data.deals)){toast('That file does not look like a HouseChaser backup.',true);return}
+  const nd=data.deals.map(normDeal).filter(Boolean);
+  const nb=(Array.isArray(data.buyers)?data.buyers:[]).map(normBuyer).filter(Boolean);
+  const ni=(Array.isArray(data.interest)?data.interest:[]).map(normInterest).filter(Boolean).filter(x=>nd.some(d=>d.id===x.dealId)&&nb.some(b=>b.id===x.buyerId));
+  if(!confirm('Replace ALL current data with this backup ('+nd.length+' leads, '+nb.length+' buyers, '+ni.length+' buyer responses)? This cannot be undone.'))return;
+  deals=nd;buyers=nb;interest=ni;meta.seeded=true;
+  saveDeals();saveBuyers();saveInterest();saveMeta();
+  editingDeal='';editingBuyer='';ctx={uw:'',match:'',approve:''};
+  RENDER.dashboard();toast('Backup imported');
+ };
+ rd.readAsText(file);
+}
+function restoreSamples(){
+ const have=new Set(deals.map(d=>d.id));
+ const add=SEEDS.filter(s=>!have.has(s.id)).map(normDeal);
+ if(!add.length){toast('All sample records are already present.');return}
+ deals=add.concat(deals);saveDeals();RENDER.dashboard();toast(add.length+' sample record'+(add.length===1?'':'s')+' restored');
+}
+
+/* ---------- events ---------- */
+document.addEventListener('click',e=>{
+ const t=e.target.closest('[data-page],[data-action]');if(!t)return;
+ try{
+ if(t.dataset.page&&!t.dataset.action){go(t.dataset.page);return}
+ const id=t.dataset.id,a=t.dataset.action;
+ switch(a){
+  case 'new-lead':editingDeal='';resetDealForm();$('dealFormCard').scrollIntoView({behavior:'smooth',block:'start'});$('f_address').focus();break;
+  case 'edit-deal':{const d=deals.find(x=>x.id===id);if(!d)break;if(pageFromHash()!=='deals'){editingDeal=id;go('deals');setTimeout(()=>$('dealFormCard').scrollIntoView({block:'start'}),50)}else{fillDealForm(d);$('dealFormCard').scrollIntoView({behavior:'smooth',block:'start'});$('f_address').focus()}break}
+  case 'cancel-deal':resetDealForm();break;
+  case 'delete-deal':{const d=deals.find(x=>x.id===id);if(!d)break;if(!confirm('Delete lead "'+d.address+'"? Its saved underwriting, review and buyer responses will be deleted too.'))break;deals=deals.filter(x=>x.id!==id);interest=interest.filter(i=>i.dealId!==id);['uw','match','approve'].forEach(k=>{if(ctx[k]===id)ctx[k]=''});if(editingDeal===id)resetDealForm();saveDeals();saveInterest();renderDealList();toast('Lead deleted');break}
+  case 'prio-deal':{const d=deals.find(x=>x.id===id);if(!d)break;d.priority=!d.priority;d.updatedAt=Date.now();saveDeals();renderDealList();break}
+  case 'uw-deal':go('calculator',id);break;
+  case 'match-deal':go('match',id);break;
+  case 'approve-deal':go('approve',id);break;
+  case 'calc-now':calcAndRender();break;
+  case 'uw-save':saveUW();break;
+  case 'uw-reset':loadUWFor(ctx.uw);toast('Inputs reset');break;
+  case 'edit-buyer':editBuyer(id);break;
+  case 'delete-buyer':deleteBuyer(id);break;
+  case 'cancel-buyer':resetBuyerForm();break;
+  case 'open-interest':interestForm={id:'',buyerId:t.dataset.buyer||''};renderMatchOut();break;
+  case 'edit-interest':interestForm={id:id,buyerId:''};renderMatchOut();break;
+  case 'cancel-interest':interestForm=null;renderMatchOut();break;
+  case 'save-interest':saveInterest_();break;
+  case 'delete-interest':if(confirm('Delete this buyer response?')){interest=interest.filter(i=>i.id!==id);saveInterest();renderMatchOut();renderOverview();toast('Response deleted')}break;
+  case 'record-decision':recordDecision();break;
+  case 'reopen-review':{const d=deals.find(x=>x.id===ctx.approve);if(!d||!d.review)break;if(!confirm('Reopen this review? The recorded decision will be cleared and the checklist unlocked.'))break;d.review.decision='';d.review.decidedAt=null;d.review.ack=false;d.status='Pending approval';saveDeals();renderApproveOut();toast('Review reopened');break}
+  case 'export':exportData();break;
+  case 'import':$('importFile').click();break;
+  case 'restore-samples':restoreSamples();break;
+ }
+ }catch(err){toast('Something went wrong. Please try again.',true)}
+});
+document.addEventListener('change',e=>{
+ const t=e.target;
+ try{
+ if(t.id==='importFile'){importData(t.files[0]);t.value='';return}
+ const c=t.dataset&&t.dataset.change;if(!c)return;
+ if(c==='deal-status'){const d=deals.find(x=>x.id===t.dataset.id);if(!d)return;if(!setStatus(d,t.value)){t.value=d.status;return}d.updatedAt=Date.now();saveDeals();renderDealList();return}
+ if(c==='match-select'){ctx.match=t.value;interestForm=null;renderMatchOut();return}
+ if(c==='approve-select'){ctx.approve=t.value;renderApproveOut();return}
+ if(c==='chk-state'||c==='chk-note'){const d=deals.find(x=>x.id===ctx.approve);if(!d||isLocked(getReview(d)))return;const r=ensureReview(d);const id=t.dataset.item;const cur=r.items[id]||{state:'',note:''};if(c==='chk-state')cur.state=t.value;else cur.note=t.value;r.items[id]=cur;saveDeals();updateApproveSummary();return}
+ }catch(err){toast('Something went wrong. Please try again.',true)}
+});
+document.addEventListener('input',e=>{
+ const t=e.target;
+ if(['arv','repairs','costs','fee'].includes(t.id))calcAndRender();
+ else if(t.id==='q'){leadView.q=t.value;renderDealList()}
+});
+$('matchDeal').setAttribute('data-change','match-select');
+$('approveDeal').setAttribute('data-change','approve-select');
+$('uwDeal').addEventListener('change',e=>loadUWFor(e.target.value));
+$('fStatus').addEventListener('change',e=>{leadView.status=e.target.value;renderDealList()});
+$('fSort').addEventListener('change',e=>{leadView.sort=e.target.value;renderDealList()});
+$('dealForm').addEventListener('submit',submitDeal);
+$('buyerForm').addEventListener('submit',submitBuyer);
+window.addEventListener('error',()=>{toast('Something went wrong. Your saved data is safe - try reloading.',true)});
+window.addEventListener('unhandledrejection',()=>{toast('Something went wrong. Your saved data is safe - try reloading.',true)});
+
+/* ---------- start ---------- */
+loadAll();
+show(pageFromHash());
+if('serviceWorker' in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('./sw.js').catch(()=>{});
+})();
 </script>
-</body></html>
+</body>
+</html>

@@ -136,6 +136,21 @@ details summary{cursor:pointer;color:var(--green);padding:6px 0}
 
 <!-- FIND / DEAL INVENTORY -->
 <section id="deals" class="hidden">
+<!-- SCOUT INTAKE -->
+<div class="card" id="scoutHub">
+<h2>🔎 Scout Hub | Lead Intake</h2>
+<p class="muted">Use these live source searches to hunt. Paste the Scout's structured JSON results below to import them into Deal Inventory. Search results are leads, not verified deals.</p>
+<div class="grid">
+<a class="step" target="_blank" rel="noopener" href="https://www.auction.com/residential/TN"><b>🏦 Auction.com | Tennessee</b><p>Bank-owned and foreclosure auctions, opening bids, property facts.</p><span class="go">Open auction listings ↗</span></a>
+<a class="step" target="_blank" rel="noopener" href="https://www.trusteesaledata.com/trustee-sales/tennessee"><b>📜 Tennessee Trustee Sales</b><p>Public trustee sale notices and upcoming foreclosure dates.</p><span class="go">Open sale calendar ↗</span></a>
+<a class="step" target="_blank" rel="noopener" href="https://foreclosuretennessee.com/Foreclosure/Foreclosure/Home-Public.aspx"><b>📄 Tennessee foreclosure notices</b><p>Search published foreclosure notices and property addresses.</p><span class="go">Open notice database ↗</span></a>
+<a class="step" target="_blank" rel="noopener" href="https://www.google.com/search?q=Tennessee+distressed+property+auction+foreclosure+land+multifamily"><b>🌐 Wider public search</b><p>Search for distressed listings, land, multifamily and price reductions.</p><span class="go">Open web search ↗</span></a>
+</div>
+<label for="scoutJson"><b>Paste Scout results (JSON)</b></label>
+<textarea id="scoutJson" rows="6" placeholder='Paste a JSON array of leads, or an object containing "leads": [ ... ]. Each lead should include address, city/state or location, source URL, price (if known), notes/distress signal.'></textarea>
+<div class="actions"><button class="primary" data-action="import-scout">📥 Import Scout Leads</button><button data-action="scout-example">Show example format</button></div>
+<div id="scoutImportStatus" class="small" aria-live="polite"></div>
+</div>
 <div class="card"><h2>Deal inventory</h2><p class="muted">Starter records for testing. Confirm all listing details and sources before relying on them.</p>
 <div class="toolbar">
 <div class="full"><label for="q">Search address, location, notes</label><input id="q" type="search" placeholder="Search..." autocomplete="off"></div>
@@ -1140,6 +1155,42 @@ function importData(file){
  };
  rd.readAsText(file);
 }
+function importScoutLeads(){
+ const box=$('scoutJson'),status=$('scoutImportStatus');
+ let payload;
+ try{payload=JSON.parse(box.value)}catch(e){status.textContent='JSON format error: '+e.message;toast('Scout import: invalid JSON',true);return}
+ const list=Array.isArray(payload)?payload:(payload&&Array.isArray(payload.leads)?payload.leads:null);
+ if(!list){status.textContent='Expected a JSON array or an object with a leads array.';toast('No leads array found',true);return}
+ const seen=new Set(deals.map(d=>d.address.toLowerCase().replace(/[^a-z0-9]/g,'').trim()));
+ let added=0,dupes=0,invalid=0;
+ list.forEach(x=>{
+  if(!x||typeof x!=='object'){invalid++;return}
+  const address=str(x.address||x.propertyAddress||x.street||x.title).trim();
+  const location=str(x.location||[x.city,x.state].filter(Boolean).join(', ')).trim();
+  if(!address||!location){invalid++;return}
+  const key=address.toLowerCase().replace(/[^a-z0-9]/g,'').trim();
+  if(seen.has(key)){dupes++;return}
+  seen.add(key);
+  const ask=num(x.ask??x.askingPrice??x.price??x.openingBid??x.currentBid);
+  const acres=num(x.acres??x.lotSizeAcres);
+  const typeRaw=str(x.type||x.propertyType);
+  const type=TYPES.find(t=>t.toLowerCase()===typeRaw.toLowerCase())||'';
+  const source=safeUrl(x.source||x.sourceUrl||x.url||x.link);
+  const details=[x.distressSignal,x.motivation,x.evidence,x.propertyFacts,x.nextStep,x.unknowns,x.score!=null?'Scout score: '+x.score+'/100':null,x.sourceDate?'Source date: '+x.sourceDate:null,x.statusNote].filter(v=>v!=null&&str(v).trim()).map(str);
+  const notes=str(x.notes||x.summary||x.description);
+  const combined=[notes,details.join('\n')].filter(Boolean).join('\n\n');
+  const now=Date.now();
+  deals.unshift(normDeal({id:uid(),address,location,county:str(x.county),ask,askNote:str(x.priceNote||x.priceStatus||''),acres,type,source,notes:combined,status:'New',priority:!!x.priority||Number(x.score)>=70,createdAt:now,updatedAt:now,scoutImported:true}));
+  added++;
+ });
+ if(added){saveDeals();RENDER.deals();renderOverview();status.textContent='Imported '+added+' lead(s). Skipped '+dupes+' duplicate(s); '+invalid+' incomplete record(s).';box.value='';toast('Scout imported '+added+' leads');}
+ else{status.textContent='Nothing imported. '+dupes+' duplicates skipped, '+invalid+' incomplete records.';toast('No new leads imported',true)}
+}
+function showScoutExample(){
+ $('scoutJson').value=JSON.stringify({leads:[{address:'123 Example Rd',location:'Gallatin, TN',county:'Sumner',price:125000,acres:0.42,type:'Single-family',sourceUrl:'https://example.com/listing',sourceDate:'2026-11-30',distressSignal:'Bank-owned auction listing',propertyFacts:'3 bed / 2 bath, 1,500 sq ft',score:78,notes:'Illustrative example only. Replace with a real sourced property.',nextStep:'Confirm auction terms, condition, title, and closed comps.'}]},null,2);
+ $('scoutImportStatus').textContent='Example loaded. This is fictitious sample data; do not import as a real lead.';
+}
+
 function restoreSamples(){
  const have=new Set(deals.map(d=>d.id));
  const add=SEEDS.filter(s=>!have.has(s.id)).map(normDeal);
@@ -1185,6 +1236,8 @@ document.addEventListener('click',e=>{
   case 'reopen-review':{const d=deals.find(x=>x.id===ctx.approve);if(!d||!d.review)break;if(!confirm('Reopen this review? The recorded decision will be cleared and the checklist unlocked.'))break;d.review.decision='';d.review.decidedAt=null;d.review.ack=false;d.status='Pending approval';saveDeals();renderApproveOut();toast('Review reopened');break}
   case 'export':exportData();break;
   case 'import':$('importFile').click();break;
+  case 'import-scout':importScoutLeads();break;
+  case 'scout-example':showScoutExample();break;
   case 'restore-samples':restoreSamples();break;
  }
  }catch(err){toast('Something went wrong. Please try again.',true)}

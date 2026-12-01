@@ -139,14 +139,23 @@ details summary{cursor:pointer;color:var(--green);padding:6px 0}
 <!-- SCOUT INTAKE -->
 <div class="card" id="scoutHub">
 <h2>🔎 Scout Hub | Lead Intake</h2>
-<p class="muted">Use these live source searches to hunt. Paste the Scout's structured JSON results below to import them into Deal Inventory. Search results are leads, not verified deals.</p>
+<p class="muted">Run the connected Scout Engine to collect candidates from configured public feeds. Every result is unverified until you check the original source.</p>
 <div class="grid">
 <a class="step" target="_blank" rel="noopener" href="https://www.auction.com/residential/TN"><b>🏦 Auction.com | Tennessee</b><p>Bank-owned and foreclosure auctions, opening bids, property facts.</p><span class="go">Open auction listings ↗</span></a>
 <a class="step" target="_blank" rel="noopener" href="https://www.trusteesaledata.com/trustee-sales/tennessee"><b>📜 Tennessee Trustee Sales</b><p>Public trustee sale notices and upcoming foreclosure dates.</p><span class="go">Open sale calendar ↗</span></a>
 <a class="step" target="_blank" rel="noopener" href="https://foreclosuretennessee.com/Foreclosure/Foreclosure/Home-Public.aspx"><b>📄 Tennessee foreclosure notices</b><p>Search published foreclosure notices and property addresses.</p><span class="go">Open notice database ↗</span></a>
 <a class="step" target="_blank" rel="noopener" href="https://www.google.com/search?q=Tennessee+distressed+property+auction+foreclosure+land+multifamily"><b>🌐 Wider public search</b><p>Search for distressed listings, land, multifamily and price reductions.</p><span class="go">Open web search ↗</span></a>
 </div>
-<label for="scoutJson"><b>Paste Scout results (JSON)</b></label>
+<div class="notice" id="scoutEnginePanel">
+ <b>⚙️ Live Scout Engine</b>
+ <div class="grid" style="margin-top:10px">
+  <div><label for="scoutApiUrl">Scout Worker URL</label><input id="scoutApiUrl" type="url" placeholder="https://housechaser-scout.your-subdomain.workers.dev"></div>
+  <div><label for="scoutApiToken">Scout API token</label><input id="scoutApiToken" type="password" autocomplete="off" placeholder="Cloudflare secret value"></div>
+ </div>
+ <div class="actions"><button class="primary" data-action="scout-live-run">🚀 Run Scout & Import</button><button data-action="scout-live-fetch">📥 Fetch New Candidates</button><button data-action="scout-live-health">Check Connection</button></div>
+ <div class="small" id="scoutEngineStatus" aria-live="polite">Configure the separate Scout Worker URL and token after deploying it. Settings are saved in this browser only.</div>
+</div>
+<label for="scoutJson"><b>Manual Scout results (JSON)</b></label>
 <textarea id="scoutJson" rows="6" placeholder='Paste a JSON array of leads, or an object containing "leads": [ ... ]. Each lead should include address, city/state or location, source URL, price (if known), notes/distress signal.'></textarea>
 <div class="actions"><button class="primary" data-action="run-scout">🚀 Generate Scout Search Request</button><button data-action="import-scout-batch">📥 Import Candidate Batch #001</button><button data-action="import-scout">📥 Import Scout Leads</button><button data-action="scout-example">Show example format</button></div>
 <div id="scoutImportStatus" class="small" aria-live="polite"></div>
@@ -1156,6 +1165,49 @@ function importData(file){
  };
  rd.readAsText(file);
 }
+function scoutApiSettings(){
+ const base=String($('scoutApiUrl')?.value||'').trim().replace(/\\/$/,'');
+ const token=String($('scoutApiToken')?.value||'').trim();
+ try{localStorage.setItem('hc_scout_api_url',base);localStorage.setItem('hc_scout_api_token',token)}catch(e){}
+ return {base,token};
+}
+function loadScoutApiSettings(){
+ try{$('scoutApiUrl').value=localStorage.getItem('hc_scout_api_url')||'';$('scoutApiToken').value=localStorage.getItem('hc_scout_api_token')||''}catch(e){}
+}
+async function scoutApiRequest(path,method='GET'){
+ const cfg=scoutApiSettings();
+ if(!cfg.base||!cfg.token)throw new Error('Enter the Scout Worker URL and API token first.');
+ const res=await fetch(cfg.base+path,{method,headers:{'Accept':'application/json','Content-Type':'application/json','X-Scout-Token':cfg.token}});
+ const data=await res.json().catch(()=>({error:'Worker returned a non-JSON response'}));
+ if(!res.ok)throw new Error(data.error||('HTTP '+res.status));
+ return data;
+}
+async function checkScoutConnection(){
+ const status=$('scoutEngineStatus');status.textContent='Checking Scout Worker…';
+ try{
+  const cfg=scoutApiSettings();if(!cfg.base)throw new Error('Enter the Scout Worker URL first.');
+  const res=await fetch(cfg.base+'/health',{headers:{'Accept':'application/json'}});
+  const data=await res.json();if(!res.ok||!data.ok)throw new Error(data.error||('HTTP '+res.status));
+  status.textContent='Connected to '+data.service+' v'+data.version+'. '+(data.feedsConfigured?'Feeds are configured.':'No public feeds configured yet.');
+ }catch(e){status.textContent='Connection check failed: '+e.message;}
+}
+async function fetchScoutCandidates(importNow){
+ const status=$('scoutEngineStatus');status.textContent='Fetching candidate records from Scout Engine…';
+ try{
+  const data=await scoutApiRequest('/api/scout/leads');
+  $('scoutJson').value=JSON.stringify({leads:data.leads||[]},null,2);
+  status.textContent='Retrieved '+(data.count||0)+' candidate record(s). '+(data.lastRun?'Last scan: '+data.lastRun.at+'.':'No scan has run yet.');
+  if(importNow)importScoutLeads();
+ }catch(e){status.textContent='Could not retrieve Scout candidates: '+e.message;}
+}
+async function runLiveScout(){
+ const status=$('scoutEngineStatus');status.textContent='Starting live feed scan…';
+ try{
+  const data=await scoutApiRequest('/api/scout/run','POST');
+  status.textContent='Scan complete. Read '+data.scanned+' feed entries; added '+data.added+' new candidates from '+data.feeds+' feed(s). '+((data.errors||[]).length?'Feed errors: '+data.errors.join(' | '):'');
+  await fetchScoutCandidates(true);
+ }catch(e){status.textContent='Scout run failed: '+e.message;}
+}
 function importScoutLeads(){
  const box=$('scoutJson'),status=$('scoutImportStatus');
  let payload;
@@ -1217,13 +1269,17 @@ function restoreSamples(){
 }
 
 /* ---------- events ---------- */
+loadScoutApiSettings();
 document.addEventListener('click',e=>{
  const t=e.target.closest('[data-page],[data-action]');if(!t)return;
  try{
  if(t.dataset.page&&!t.dataset.action){go(t.dataset.page);return}
  const id=t.dataset.id,a=t.dataset.action;
  switch(a){
-  case 'run-scout':{const p=scoutTaskPrompt();navigator.clipboard.writeText(p).then(()=>{$('scoutImportStatus').textContent='Scout task copied. Paste it into ChatGPT and request web research; return the JSON here to import.';toast('Scout task copied to clipboard');}).catch(()=>{$('scoutJson').value=p;$('scoutImportStatus').textContent='Scout task displayed in the import box. Copy it and run in ChatGPT.';toast('Scout task displayed in import box');});break;}
+  case 'scout-live-run':runLiveScout();break;
+   case 'scout-live-fetch':fetchScoutCandidates(true);break;
+   case 'scout-live-health':checkScoutConnection();break;
+   case 'run-scout':{const p=scoutTaskPrompt();navigator.clipboard.writeText(p).then(()=>{$('scoutImportStatus').textContent='Scout task copied. Paste it into ChatGPT and request web research; return the JSON here to import.';toast('Scout task copied to clipboard');}).catch(()=>{$('scoutJson').value=p;$('scoutImportStatus').textContent='Scout task displayed in the import box. Copy it and run in ChatGPT.';toast('Scout task displayed in import box');});break;}
   case 'import-scout-batch':loadScoutBatch001();importScoutLeads();break;
   case 'new-lead':editingDeal='';resetDealForm();$('dealFormCard').scrollIntoView({behavior:'smooth',block:'start'});$('f_address').focus();break;
   case 'edit-deal':{const d=deals.find(x=>x.id===id);if(!d)break;if(pageFromHash()!=='deals'){editingDeal=id;go('deals');setTimeout(()=>$('dealFormCard').scrollIntoView({block:'start'}),50)}else{fillDealForm(d);$('dealFormCard').scrollIntoView({behavior:'smooth',block:'start'});$('f_address').focus()}break}

@@ -1,0 +1,14 @@
+name = "housechaser-scout"
+main = "scout-worker.js"
+compatibility_date = "2026-12-01"
+
+# Create a KV namespace and replace the placeholder ID before using Wrangler.
+[[kv_namespaces]]
+binding = "SCOUT_KV"
+id = "REPLACE_WITH_YOUR_KV_NAMESPACE_ID"
+
+[vars]
+SCOUT_FEEDS = "[]"
+
+[triggers]
+crons = ["0 */6 * * *"]

@@ -173,9 +173,10 @@ details summary{cursor:pointer;color:var(--green);padding:6px 0}
 
 <!-- UNDERWRITE / CALCULATOR -->
 <section id="calculator" class="hidden">
-<div class="card"><h2>Wholesale calculator</h2><p class="muted">Illustrative screening math only. Not an appraisal or offer recommendation. ARV and repairs must come from your own verified comparable sales and inspections; this app does not supply comps.</p>
+<div class="card"><h2>Wholesale calculator</h2><p class="muted">Screening math only, not an appraisal. RentCast provides an automated valuation estimate and comparable listings. Listings are NOT closed sales; verify sold comps independently before relying on ARV.</p>
 <label for="uwDeal">Property (optional - choose a lead to load and save its numbers)</label><select id="uwDeal"></select>
 <div id="uwSummary"></div>
+<div class="card" id="rentcastPanel"><h3>Live property valuation</h3><p class="small muted">Connects to your Cloudflare Worker and RentCast. This estimate is not an appraisal and its listing comps are not verified closed sales.</p><div id="rentcastStatus" class="small">Choose a saved property to retrieve a valuation.</div><div id="rentcastValue" class="grid"></div><div id="rentcastComps"></div><div class="actions" style="margin-top:8px"><button class="primary sm" id="rentcastFetch" type="button" data-action="rentcast-fetch">Fetch / refresh valuation</button><button class="sm" id="rentcastApply" type="button" data-action="rentcast-apply" disabled>Use estimate as ARV</button></div></div>
 <div class="row">
 <div><label for="arv">Estimated ARV ($)</label><input id="arv" type="number" min="0" step="any" inputmode="decimal" value="200000"></div>
 <div><label for="repairs">Estimated repairs ($)</label><input id="repairs" type="number" min="0" step="any" inputmode="decimal" value="60000"></div>
@@ -588,10 +589,11 @@ function submitDeal(e){
 }
 
 /* ---------- UNDERWRITE ---------- */
-const UW_DEFAULT={arv:'200000',repairs:'60000',costs:'10000',fee:'15000',arvSource:''};
-let currentComps=[];
+const UW_DEFAULT={arv:'',repairs:'',costs:'',fee:'',arvSource:''};
+const RENTCAST_WORKER='https://housechaserapi.couple4fun4112.workers.dev';
+let rentcastCache={};let rentcastCurrent=null;let currentComps=[];
 let editingCompId='';
-function setUWFields(o){$('arv').value=o.arv;$('repairs').value=o.repairs;$('costs').value=o.costs;$('fee').value=o.fee;$('arvSource').value=o.arvSource||''}
+function setUWFields(o){$('arv').value=o.arv??'';$('repairs').value=o.repairs??'';$('costs').value=o.costs??'';$('fee').value=o.fee??'';$('arvSource').value=o.arvSource||''}
 function resetCompForm(){
  editingCompId='';
  $('c_address').value='';$('c_price').value='';$('c_distance').value='';$('c_sqft').value='';
@@ -728,9 +730,46 @@ function calcAndRender(){
  }).join('');
  return v;
 }
+/* ---------- RentCast API integration ---------- */
+function renderRentCast(data,loading,error){
+ const status=$('rentcastStatus'),value=$('rentcastValue'),list=$('rentcastComps'),apply=$('rentcastApply');
+ apply.disabled=!data||num(data.price)==null;
+ if(loading){status.innerHTML='<span class="tag">LOADING</span> Requesting live valuation from RentCast…';value.innerHTML='';list.innerHTML='';return}
+ if(error){status.innerHTML='<div class="err">'+esc(error)+'</div>';value.innerHTML='';list.innerHTML='';return}
+ if(!data){status.textContent=ctx.uw?'No valuation loaded yet. Press Fetch / refresh valuation.':'Choose a saved property first.';value.innerHTML='';list.innerHTML='';return}
+ const p=num(data.price),lo=num(data.priceRangeLow),hi=num(data.priceRangeHigh);
+ status.innerHTML='<span class="tag">RENTCAST ESTIMATE</span> Retrieved '+esc(fmtDate(Date.now()))+' · Automated estimate, not an appraisal.';
+ value.innerHTML='<div class="card"><div class="muted">Estimated value</div><div class="metric">'+esc(money(p))+'</div><div class="small">Range: '+esc(money(lo))+' to '+esc(money(hi))+'</div></div>'
+ +(data.subjectProperty?'<div class="card"><div class="muted">Subject property details</div><div class="facts">'+(data.subjectProperty.bedrooms!=null?'<div><b>'+esc(data.subjectProperty.bedrooms)+'</b><span>Beds</span></div>':'')+(data.subjectProperty.bathrooms!=null?'<div><b>'+esc(data.subjectProperty.bathrooms)+'</b><span>Baths</span></div>':'')+(data.subjectProperty.squareFootage!=null?'<div><b>'+esc(fmtNum(data.subjectProperty.squareFootage))+'</b><span>Sq ft</span></div>':'')+(data.subjectProperty.yearBuilt!=null?'<div><b>'+esc(data.subjectProperty.yearBuilt)+'</b><span>Year built</span></div>':'')+'</div></div>':'');
+ const comps=Array.isArray(data.comparables)?data.comparables:(Array.isArray(data.comps)?data.comps:[]);
+ list.innerHTML=comps.length?'<div class="card"><h4>RentCast comparable properties ('+comps.length+')</h4><p class="warn">These are comparables/listings supplied by the API. Their displayed prices may be asking prices. They are NOT confirmed closed-sale comps and are not added to your sold-comps calculator.</p>'+comps.map((x,i)=>'<div class="card" style="padding:10px;margin:8px 0"><b>'+esc(x.address||('Comparable '+(i+1)))+'</b><div class="facts"><div><b>'+esc(money(x.price))+'</b><span>Price shown by API</span></div>'+(x.status?'<div><b>'+esc(x.status)+'</b><span>Status</span></div>':'')+(x.bedrooms!=null?'<div><b>'+esc(x.bedrooms)+'</b><span>Beds</span></div>':'')+(x.bathrooms!=null?'<div><b>'+esc(x.bathrooms)+'</b><span>Baths</span></div>':'')+(x.squareFootage!=null?'<div><b>'+esc(fmtNum(x.squareFootage))+'</b><span>Sq ft</span></div>':'')+(x.distance!=null?'<div><b>'+esc(fmtNum(x.distance))+' mi</b><span>Distance</span></div>':'')+'</div></div>').join('')+'</div>':'<div class="small">The API returned no comparable-property list for this address. The valuation estimate is still available.</div>';
+}
+async function fetchRentCast(d,force){
+ if(!d){renderRentCast(null,false,'Select a saved property first.');return}
+ const address=(d.address+', '+d.location).trim(),key=address.toLowerCase();
+ if(!force&&rentcastCache[key]){rentcastCurrent=rentcastCache[key];renderRentCast(rentcastCurrent);if(!$('arv').value&&num(rentcastCurrent.price)!=null){$('arv').value=num(rentcastCurrent.price);$('arvSource').value='RentCast AVM estimate for '+address+' (automated estimate, not closed-sale comps)';calcAndRender()}return}
+ renderRentCast(null,true);
+ try{
+  const response=await fetch(RENTCAST_WORKER+'/value?address='+encodeURIComponent(address),{method:'GET',headers:{'Accept':'application/json'}});
+  const data=await response.json().catch(()=>null);
+  if(!response.ok||!data||data.error)throw new Error(data&&data.error?data.error:'HTTP '+response.status+' from valuation service');
+  if(num(data.price)==null)throw new Error('The API responded, but did not include a usable estimated value.');
+  rentcastCache[key]=data;rentcastCurrent=data;renderRentCast(data);
+  if(!$('arv').value||String($('arvSource').value).startsWith('RentCast AVM estimate')){$('arv').value=num(data.price);$('arvSource').value='RentCast AVM estimate for '+address+' (automated estimate, not closed-sale comps)';calcAndRender()}
+  toast('RentCast valuation loaded');
+ }catch(err){
+  renderRentCast(null,false,'Valuation request failed: '+(err&&err.message?err.message:'unknown error')+'. Check Worker URL, deployment, and browser connection.');
+  toast('RentCast request failed',true);
+ }
+}
+function applyRentCastARV(){
+ if(!rentcastCurrent||num(rentcastCurrent.price)==null){toast('Fetch a valuation first.',true);return}
+ $('arv').value=num(rentcastCurrent.price);$('arvSource').value='RentCast AVM estimate (automated estimate, not closed-sale comps)';
+ calcAndRender();toast('RentCast estimate placed in ARV field. Save underwriting to keep it.');
+}
 function loadUWFor(id){
  ctx.uw=id;const d=deals.find(x=>x.id===id);
- resetCompForm();
+ resetCompForm();rentcastCurrent=null;renderRentCast(null);
  if(d){
   if(d.uw){
    setUWFields(d.uw);
@@ -740,15 +779,17 @@ function loadUWFor(id){
    currentComps=[];
   }
   $('uwSummary').innerHTML='<div class="card"><b>'+esc(d.address)+'</b> <span class="muted">'+esc(d.location)+(d.county?' &middot; '+esc(d.county):'')+'</span><div class="small">Ask: '+esc(money(d.ask))+(d.askNote?' ('+esc(d.askNote)+')':'')+' &middot; Acres: '+esc(fmtNum(d.acres))+(d.type?' &middot; '+esc(d.type):'')+'</div>'
-   +(d.uw?'<div class="small">Saved underwriting loaded'+(d.uw.savedAt?' ('+esc(fmtDate(d.uw.savedAt))+')':'')+' · '+(currentComps.length?currentComps.length+' comps':'no comps yet')+'.</div>':'<div class="small">No saved underwriting yet. Enter your own ARV, repairs, closing costs and fee, then Save to lead. Comps can be added below.</div>')+'</div>';
+   +(d.uw?'<div class="small">Saved underwriting loaded'+(d.uw.savedAt?' ('+esc(fmtDate(d.uw.savedAt))+')':'')+' · '+(currentComps.length?currentComps.length+' manually entered comps':'no manual comps yet')+'.</div>':'<div class="small">No saved underwriting yet. Fetch a RentCast valuation, enter repairs/costs/fee, then save. Manual sold comps can be added below.</div>')+'</div>';
  }else{
   setUWFields(UW_DEFAULT);
   currentComps=[];
   $('uwSummary').innerHTML='<div class="small" style="margin-bottom:8px">Standalone mode: the starting numbers are illustrative placeholders. Replace them with your own. Comps are temporary until you select a lead and save.</div>';
  }
  $('uwSave').disabled=!d;
+ $('rentcastFetch').disabled=!d;
  renderComps();
  calcAndRender();
+ if(d)fetchRentCast(d,false);
 }
 RENDER.calculator=function(){
  const sel=$('uwDeal');
@@ -1121,6 +1162,8 @@ document.addEventListener('click',e=>{
   case 'uw-deal':go('calculator',id);break;
   case 'match-deal':go('match',id);break;
   case 'approve-deal':go('approve',id);break;
+  case 'rentcast-fetch':{const d=deals.find(x=>x.id===ctx.uw);fetchRentCast(d,true);break;}
+  case 'rentcast-apply':applyRentCastARV();break;
   case 'calc-now':calcAndRender();break;
   case 'uw-save':saveUW();break;
   case 'uw-reset':loadUWFor(ctx.uw);toast('Inputs reset');break;

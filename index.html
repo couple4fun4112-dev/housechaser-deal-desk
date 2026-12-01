@@ -148,8 +148,9 @@ details summary{cursor:pointer;color:var(--green);padding:6px 0}
 </div>
 <label for="scoutJson"><b>Paste Scout results (JSON)</b></label>
 <textarea id="scoutJson" rows="6" placeholder='Paste a JSON array of leads, or an object containing "leads": [ ... ]. Each lead should include address, city/state or location, source URL, price (if known), notes/distress signal.'></textarea>
-<div class="actions"><button class="primary" data-action="import-scout">📥 Import Scout Leads</button><button data-action="scout-example">Show example format</button></div>
+<div class="actions"><button class="primary" data-action="run-scout">🚀 Generate Scout Search Request</button><button data-action="load-scout-batch">📋 Load Candidate Batch #001</button><button data-action="import-scout">📥 Import Scout Leads</button><button data-action="scout-example">Show example format</button></div>
 <div id="scoutImportStatus" class="small" aria-live="polite"></div>
+<div class="notice"><b>Scout workflow:</b> Generate and copy the scouting task, run it in ChatGPT with web research, then paste its JSON results here and import. The website cannot autonomously search the web until a search provider/API is connected.</div>
 </div>
 <div class="card"><h2>Deal inventory</h2><p class="muted">Starter records for testing. Confirm all listing details and sources before relying on them.</p>
 <div class="toolbar">
@@ -1186,11 +1187,28 @@ function importScoutLeads(){
  if(added){saveDeals();RENDER.deals();renderOverview();status.textContent='Imported '+added+' lead(s). Skipped '+dupes+' duplicate(s); '+invalid+' incomplete record(s).';box.value='';toast('Scout imported '+added+' leads');}
  else{status.textContent='Nothing imported. '+dupes+' duplicates skipped, '+invalid+' incomplete records.';toast('No new leads imported',true)}
 }
+function scoutTaskPrompt(){
+ return [
+ 'HOUSECHASER SCOUT TASK | RUN NOW',
+ 'Research real, currently active potential wholesale/creative-finance leads. Tennessee first; prioritize East/Middle Tennessee. Focus on foreclosure/preforeclosure notices, trustee sales, bank-owned/REO auctions, tax-sale leads, vacant/abandoned or visibly distressed properties, price reductions, small multifamily, land/acreage, and motivated-seller indicators.',
+ 'Use reliable public sources and link every lead directly to its source. Do not invent addresses, prices, statuses, dates, or distress indicators. Deduplicate. Exclude stale/expired listings unless clearly labeled historical. Flag deadlines and occupancy/title/inspection unknowns.',
+ 'Return 10-20 leads if available; fewer if evidence is weak. Return ONLY valid JSON with this shape:',
+ '{"leads":[{"address":"street address","location":"city, TN","county":"county","price":null,"acres":null,"type":"Single-family|Multifamily|Land|Manufactured home|Other","sourceUrl":"direct URL","sourceDate":"date observed","distressSignal":"evidence-backed reason","propertyFacts":"known facts","score":0,"priority":false,"notes":"uncertainties and source context","nextStep":"verification step"}]}',
+ 'Score 0-100 based on evidence, apparent discount, distress, and fit. Treat estimates as estimates; never call an AVM ARV or a listing comp a closed sale.'
+ ].join('\\n');
+}
+function loadScoutBatch001(){
+ $('scoutJson').value=JSON.stringify({leads:[
+ {address:'425 NW Bazel Rd',location:'Harriman, TN',county:'Roane',price:25000,acres:2.5,type:'Manufactured home',sourceUrl:'https://www.auction.com/details/425-bazel-rd-harriman-tn-2231844',sourceDate:'Reported 2026-11-30; verify live',distressSignal:'Auction candidate; reported opening bid $25,000, status not verified',propertyFacts:'Reported 3 bed / 2 bath / 1,120 sq ft; manufactured home; reported 2.5 acres',score:82,priority:true,notes:'Unverified candidate. Reported online estimates are AVMs, not verified ARV or closed comps. Confirm land/home title, foundation, utilities, access, condition, and active auction status.',nextStep:'Verify active listing and auction terms; locate parcel records and recent closed comps.'},
+ {address:'669 Pond Ridge Rd',location:'Tellico Plains, TN',county:'Monroe',price:25000,acres:1.4,type:'Single-family',sourceUrl:'https://www.auction.com/details/669-pond-ridge-rd-tellico-plains-tn-2240487',sourceDate:'Reported 2026-11-30; verify live',distressSignal:'Auction candidate; reported opening bid $25,000, status not verified',propertyFacts:'Reported 3 bed / 2 bath / 1,407 sq ft; year built reported 1966',score:78,priority:true,notes:'Unverified candidate. Auction-site estimate reported near $150,970 is an AVM, not confirmed ARV. Verify condition, title, occupancy, utilities, auction terms and closed comps.',nextStep:'Confirm live auction status, deadline, title, occupancy, inspection access and sold comps.'},
+ {address:'120 Jaynes St',location:'Sweetwater, TN',county:'Monroe',price:100000,acres:3.5,type:'Single-family',sourceUrl:'https://www.auction.com/details/120-jaynes-st-sweetwater-tn-2224901',sourceDate:'Reported 2026-11-30; verify live',distressSignal:'Auction candidate; reported opening bid $100,000, status not verified',propertyFacts:'Reported 3 bed / 2 bath / 2,108 sq ft; year built reported 1965; occupancy warning reported',score:70,priority:true,notes:'Unverified candidate. Reported AVM around $368,447 is not confirmed ARV. Occupancy and cash requirements may be material; auction timing/status reports were inconsistent and need live verification.',nextStep:'Verify auction active/deadline, occupancy, terms, title, inspection access and closed comps.'}
+ ]},null,2);
+ $('scoutImportStatus').textContent='Candidate batch loaded. These are unverified research candidates; import to track them, then verify each source/status.';
+}
 function showScoutExample(){
  $('scoutJson').value=JSON.stringify({leads:[{address:'123 Example Rd',location:'Gallatin, TN',county:'Sumner',price:125000,acres:0.42,type:'Single-family',sourceUrl:'https://example.com/listing',sourceDate:'2026-11-30',distressSignal:'Bank-owned auction listing',propertyFacts:'3 bed / 2 bath, 1,500 sq ft',score:78,notes:'Illustrative example only. Replace with a real sourced property.',nextStep:'Confirm auction terms, condition, title, and closed comps.'}]},null,2);
  $('scoutImportStatus').textContent='Example loaded. This is fictitious sample data; do not import as a real lead.';
 }
-
 function restoreSamples(){
  const have=new Set(deals.map(d=>d.id));
  const add=SEEDS.filter(s=>!have.has(s.id)).map(normDeal);
@@ -1205,6 +1223,8 @@ document.addEventListener('click',e=>{
  if(t.dataset.page&&!t.dataset.action){go(t.dataset.page);return}
  const id=t.dataset.id,a=t.dataset.action;
  switch(a){
+  case 'run-scout':{const p=scoutTaskPrompt();navigator.clipboard.writeText(p).then(()=>{$('scoutImportStatus').textContent='Scout task copied. Paste it into ChatGPT and request web research; return the JSON here to import.';toast('Scout task copied to clipboard');}).catch(()=>{$('scoutJson').value=p;$('scoutImportStatus').textContent='Scout task displayed in the import box. Copy it and run in ChatGPT.';toast('Scout task displayed in import box');});break;}
+  case 'load-scout-batch':loadScoutBatch001();$('scoutJson').scrollIntoView({behavior:'smooth',block:'center'});break;
   case 'new-lead':editingDeal='';resetDealForm();$('dealFormCard').scrollIntoView({behavior:'smooth',block:'start'});$('f_address').focus();break;
   case 'edit-deal':{const d=deals.find(x=>x.id===id);if(!d)break;if(pageFromHash()!=='deals'){editingDeal=id;go('deals');setTimeout(()=>$('dealFormCard').scrollIntoView({block:'start'}),50)}else{fillDealForm(d);$('dealFormCard').scrollIntoView({behavior:'smooth',block:'start'});$('f_address').focus()}break}
   case 'cancel-deal':resetDealForm();break;

@@ -148,7 +148,7 @@ details summary{cursor:pointer;color:var(--green);padding:6px 0}
 </div>
 <label for="scoutJson"><b>Paste Scout results (JSON)</b></label>
 <textarea id="scoutJson" rows="6" placeholder='Paste a JSON array of leads, or an object containing "leads": [ ... ]. Each lead should include address, city/state or location, source URL, price (if known), notes/distress signal.'></textarea>
-<div class="actions"><button class="primary" data-action="run-scout">🚀 Generate Scout Search Request</button><button data-action="load-scout-batch">📋 Load Candidate Batch #001</button><button data-action="import-scout">📥 Import Scout Leads</button><button data-action="scout-example">Show example format</button></div>
+<div class="actions"><button class="primary" data-action="run-scout">🚀 Generate Scout Search Request</button><button data-action="import-scout-batch">📥 Import Candidate Batch #001</button><button data-action="import-scout">📥 Import Scout Leads</button><button data-action="scout-example">Show example format</button></div>
 <div id="scoutImportStatus" class="small" aria-live="polite"></div>
 <div class="notice"><b>Scout workflow:</b> Generate and copy the scouting task, run it in ChatGPT with web research, then paste its JSON results here and import. The website cannot autonomously search the web until a search provider/API is connected.</div>
 </div>
@@ -1224,7 +1224,7 @@ document.addEventListener('click',e=>{
  const id=t.dataset.id,a=t.dataset.action;
  switch(a){
   case 'run-scout':{const p=scoutTaskPrompt();navigator.clipboard.writeText(p).then(()=>{$('scoutImportStatus').textContent='Scout task copied. Paste it into ChatGPT and request web research; return the JSON here to import.';toast('Scout task copied to clipboard');}).catch(()=>{$('scoutJson').value=p;$('scoutImportStatus').textContent='Scout task displayed in the import box. Copy it and run in ChatGPT.';toast('Scout task displayed in import box');});break;}
-  case 'load-scout-batch':loadScoutBatch001();$('scoutJson').scrollIntoView({behavior:'smooth',block:'center'});break;
+  case 'import-scout-batch':loadScoutBatch001();importScoutLeads();break;
   case 'new-lead':editingDeal='';resetDealForm();$('dealFormCard').scrollIntoView({behavior:'smooth',block:'start'});$('f_address').focus();break;
   case 'edit-deal':{const d=deals.find(x=>x.id===id);if(!d)break;if(pageFromHash()!=='deals'){editingDeal=id;go('deals');setTimeout(()=>$('dealFormCard').scrollIntoView({block:'start'}),50)}else{fillDealForm(d);$('dealFormCard').scrollIntoView({behavior:'smooth',block:'start'});$('f_address').focus()}break}
   case 'cancel-deal':resetDealForm();break;

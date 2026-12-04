@@ -1166,7 +1166,7 @@ function importData(file){
  rd.readAsText(file);
 }
 function scoutApiSettings(){
- const base=String($('scoutApiUrl')?.value||'').trim().replace(/\\/$/,'');
+ const base=String($('scoutApiUrl')?.value||'').trim().replace(/\/$/,'');
  const token=String($('scoutApiToken')?.value||'').trim();
  try{localStorage.setItem('hc_scout_api_url',base);localStorage.setItem('hc_scout_api_token',token)}catch(e){}
  return {base,token};

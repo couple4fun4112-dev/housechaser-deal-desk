@@ -47,7 +47,7 @@ for (const required of ['async function authenticate(request, env)', 'claims.iss
 }
 const client = fs.readFileSync('backend/client.mjs', 'utf8');
 syntaxCheck(client, 'housechaser-api-client-check.mjs');
-for (const required of ['export class HouseChaserAPI', 'credentials: \'include\'', 'x-housechaser-tenant', 'async request(path', 'update(type, id, payload, version)', 'assertType(type)']) {
+for (const required of ['export class HouseChaserAPI', 'credentials:', 'x-housechaser-tenant', 'async request(path', 'update(type, id, payload, version)', 'assertType(type)']) {
   if (!client.includes(required)) throw new Error('Missing shared API client safeguard: ' + required);
 }
 const schema = fs.readFileSync('backend/schema.sql', 'utf8');

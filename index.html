@@ -289,6 +289,20 @@ details summary{cursor:pointer;color:var(--green);padding:6px 0}
 <div><label for="b_maxAcres">Max acreage (optional)</label><input id="b_maxAcres" name="maxAcres" type="number" min="0" step="any" inputmode="decimal"></div>
 <div><label for="b_contact">Contact info (optional)</label><input id="b_contact" name="contact" maxlength="200" autocomplete="off"></div>
 </div>
+<h3>Acquisition buy box</h3>
+<div class="row">
+<div><label for="b_status">Buying status</label><select id="b_status" name="status"><option value="unknown">Not confirmed</option><option value="active">Actively buying</option><option value="paused">Paused / not buying</option></select></div>
+<div><label for="b_minUnits">Minimum multifamily units</label><input id="b_minUnits" type="number" min="0" step="1"></div>
+<div><label for="b_maxUnits">Maximum multifamily units</label><input id="b_maxUnits" type="number" min="0" step="1"></div>
+<div><label for="b_minPads">Minimum park pads</label><input id="b_minPads" type="number" min="0" step="1"></div>
+<div><label for="b_maxPads">Maximum park pads</label><input id="b_maxPads" type="number" min="0" step="1"></div>
+</div>
+<div class="row">
+<div><label for="b_strategy">Preferred strategy</label><select id="b_strategy"><option value="any">Not specified / flexible</option><option value="value-add">Value-add</option><option value="stabilized">Stabilized / cash flow</option><option value="development">Development / land</option><option value="distressed">Distressed / turnaround</option><option value="wholesale">Wholesale / quick acquisition</option></select></div>
+<div><label for="b_assignment">Accepts assignment contracts?</label><select id="b_assignment"><option value="unknown">Not confirmed</option><option value="yes">Yes</option><option value="no">No</option><option value="depends">Depends on deal / structure</option></select></div>
+<div><label for="b_pof">Proof of funds status</label><select id="b_pof"><option value="not-requested">Not requested</option><option value="unverified">Requested, not verified</option><option value="verified">Verified</option></select></div>
+<div><label for="b_lastVerified">Last criteria verification</label><input id="b_lastVerified" type="date"></div>
+</div>
 <label for="b_criteria">Verified buying criteria / source notes</label><textarea id="b_criteria" name="criteria" rows="3" maxlength="3000"></textarea>
 <label class="check"><input type="checkbox" id="b_verified" name="verified"> I have verified this buyer's identity and criteria</label>
 <label for="b_vnote">How it was verified (optional)</label><input id="b_vnote" name="verifiedNote" maxlength="300" autocomplete="off">
@@ -430,6 +444,12 @@ function normBuyer(b){
  o.name=str(b.name).trim();if(!o.name)return null;
  o.market=str(b.market);o.type=str(b.type);o.max=num(b.max);o.criteria=str(b.criteria);
  o.minPrice=num(b.minPrice);o.minAcres=num(b.minAcres);o.maxAcres=num(b.maxAcres);
+ o.status=['active','paused','unknown'].includes(b.status)?b.status:'unknown';
+ o.minUnits=num(b.minUnits);o.maxUnits=num(b.maxUnits);o.minPads=num(b.minPads);o.maxPads=num(b.maxPads);
+ o.strategy=['any','value-add','stabilized','development','distressed','wholesale'].includes(b.strategy)?b.strategy:'any';
+ o.acceptsAssignment=['yes','no','depends','unknown'].includes(b.acceptsAssignment)?b.acceptsAssignment:'unknown';
+ o.pofStatus=['not-requested','unverified','verified'].includes(b.pofStatus)?b.pofStatus:'not-requested';
+ o.lastVerified=str(b.lastVerified);
  o.contact=str(b.contact);o.verified=!!b.verified;o.verifiedNote=str(b.verifiedNote);o.createdAt=num(b.createdAt);
  return o;
 }
@@ -846,6 +866,11 @@ function buyerCard(b){
  return '<div class="card"><b>'+esc(b.name)+'</b> '+(b.verified?'<span class="badge verified">PROFILE VERIFIED</span>':'<span class="badge possible">PROFILE UNVERIFIED</span>')
  +'<div>'+esc(b.market||'Market not entered')+' &middot; '+esc(b.type||'Type not entered')+'</div>'
  +'<div>Max: '+(b.max!=null?esc(money(b.max)):'Not entered')+(b.minPrice!=null?' &middot; Min: '+esc(money(b.minPrice)):'')+' &middot; Acreage: '+esc(acres)+'</div>'
+ +'<div class="small">Buying status: '+esc(({active:'Actively buying',paused:'Paused',unknown:'Not confirmed'})[b.status]||'Not confirmed')+' · Strategy: '+esc(b.strategy||'any')+'</div>'
+ +((b.minUnits!=null||b.maxUnits!=null)?'<div class="small">Multifamily units: '+(b.minUnits??'Any')+' to '+(b.maxUnits??'Any')+'</div>':'')
+ +((b.minPads!=null||b.maxPads!=null)?'<div class="small">Park pads: '+(b.minPads??'Any')+' to '+(b.maxPads??'Any')+'</div>':'')
+ +'<div class="small">Assignment: '+esc(({yes:'Accepts',no:'Does not accept',depends:'Depends on structure',unknown:'Not confirmed'})[b.acceptsAssignment]||'Not confirmed')+' · POF: '+esc(b.pofStatus||'not requested')+'</div>'
+ +(b.lastVerified?'<div class="small">Criteria last checked: '+esc(b.lastVerified)+'</div>':'')
  +(b.contact?'<div class="small">Contact: '+esc(b.contact)+'</div>':'')
  +(b.verified&&b.verifiedNote?'<div class="small">Verified via: '+esc(b.verifiedNote)+'</div>':'')
  +'<p class="small" style="white-space:pre-wrap">'+esc(b.criteria||'No criteria notes')+'</p>'
@@ -862,15 +887,17 @@ function submitBuyer(e){
  const errs=[],bad=[];
  const name=$('b_name').value.trim();
  if(!name){errs.push('Buyer / business name is required.');bad.push('b_name')}
- const fields=[['b_max','Max purchase price'],['b_min','Min purchase price'],['b_minAcres','Min acreage'],['b_maxAcres','Max acreage']];
+ const fields=[['b_max','Max purchase price'],['b_min','Min purchase price'],['b_minAcres','Min acreage'],['b_maxAcres','Max acreage'],['b_minUnits','Minimum units'],['b_maxUnits','Maximum units'],['b_minPads','Minimum pads'],['b_maxPads','Maximum pads']];
  const vals={};
  fields.forEach(([id,label])=>{const raw=$(id).value.trim();if(raw===''){vals[id]=null;return}const n=num(raw);if(n===null||n<0||n>1e10){errs.push(label+' must be a number of 0 or more.');bad.push(id)}else vals[id]=n});
  if(vals.b_max!=null&&vals.b_min!=null&&vals.b_min>vals.b_max){errs.push('Min price cannot be greater than max price.');bad.push('b_min')}
  if(vals.b_minAcres!=null&&vals.b_maxAcres!=null&&vals.b_minAcres>vals.b_maxAcres){errs.push('Min acreage cannot be greater than max acreage.');bad.push('b_minAcres')}
+ if(vals.b_minUnits!=null&&vals.b_maxUnits!=null&&vals.b_minUnits>vals.b_maxUnits){errs.push('Minimum units cannot be greater than maximum units.');bad.push('b_minUnits')}
+ if(vals.b_minPads!=null&&vals.b_maxPads!=null&&vals.b_minPads>vals.b_maxPads){errs.push('Minimum pads cannot be greater than maximum pads.');bad.push('b_minPads')}
  ['b_name','b_max','b_min','b_minAcres','b_maxAcres'].forEach(id=>markInvalid(id,bad.includes(id)));
  showErrors('buyerErr',errs);
  if(errs.length){$(bad[0]).focus();return}
- const rec={name,market:$('b_market').value.trim(),type:$('b_type').value,max:vals.b_max,minPrice:vals.b_min,minAcres:vals.b_minAcres,maxAcres:vals.b_maxAcres,contact:$('b_contact').value.trim(),criteria:$('b_criteria').value,verified:$('b_verified').checked,verifiedNote:$('b_vnote').value.trim()};
+ const rec={name,market:$('b_market').value.trim(),type:$('b_type').value,max:vals.b_max,minPrice:vals.b_min,minAcres:vals.b_minAcres,maxAcres:vals.b_maxAcres,status:$('b_status').value,minUnits:vals.b_minUnits,maxUnits:vals.b_maxUnits,minPads:vals.b_minPads,maxPads:vals.b_maxPads,strategy:$('b_strategy').value,acceptsAssignment:$('b_assignment').value,pofStatus:$('b_pof').value,lastVerified:$('b_lastVerified').value,contact:$('b_contact').value.trim(),criteria:$('b_criteria').value,verified:$('b_verified').checked,verifiedNote:$('b_vnote').value.trim()};
  if(editingBuyer){const b=buyers.find(x=>x.id===editingBuyer);if(b)Object.assign(b,rec);toast('Buyer profile updated')}
  else{buyers.push(normBuyer(Object.assign({id:uid(),createdAt:Date.now()},rec)));toast('Buyer profile saved')}
  saveBuyers();resetBuyerForm();renderBuyerList();
@@ -883,6 +910,10 @@ function editBuyer(id){
  $('b_type').value=b.type||'Single-family';
  $('b_max').value=b.max!=null?b.max:'';$('b_min').value=b.minPrice!=null?b.minPrice:'';
  $('b_minAcres').value=b.minAcres!=null?b.minAcres:'';$('b_maxAcres').value=b.maxAcres!=null?b.maxAcres:'';
+ $('b_status').value=b.status||'unknown';$('b_minUnits').value=b.minUnits??'';$('b_maxUnits').value=b.maxUnits??'';
+ $('b_minPads').value=b.minPads??'';$('b_maxPads').value=b.maxPads??'';
+ $('b_strategy').value=b.strategy||'any';$('b_assignment').value=b.acceptsAssignment||'unknown';
+ $('b_pof').value=b.pofStatus||'not-requested';$('b_lastVerified').value=b.lastVerified||'';
  $('b_contact').value=b.contact;$('b_criteria').value=b.criteria;$('b_verified').checked=b.verified;$('b_vnote').value=b.verifiedNote;
  $('buyerSave').textContent='Save changes';$('buyerCancel').classList.remove('hidden');
  $('buyerForm').scrollIntoView({behavior:'smooth',block:'start'});$('b_name').focus();

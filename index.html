@@ -358,6 +358,7 @@ function banner(msg){if(bannerMsgs.includes(msg))return;bannerMsgs.push(msg);$('
 
 /* ---------- constants ---------- */
 const STATUSES=['New','Researching','Needs recheck','Underwriting','Matching','Pending approval','Approved','Passed'];
+const DISPO_STAGES=['Not started','Buyer identified','Package prepared','Marketing authorized','Sent to buyer','Buyer responded','Negotiating','Buyer committed','Contract / assignment','Closing','Closed','Fallout'];
 const TYPES=['Single-family','Land / acreage','Multifamily','Manufactured home','RV park','Other'];
 const METHODS=['Phone call','Text message','Email','In person','Written offer / LOI','Proof of funds received','Other'];
 const INTEREST_STATUS={contacted:'Contacted - awaiting reply',verified:'Verified interest',declined:'Declined'};
@@ -464,6 +465,9 @@ function normDeal(d){
  o.source=str(d.source).trim();o.sourceStatus=['unverified','active','historical','unknown'].includes(d.sourceStatus)?d.sourceStatus:'unverified';o.sourceDate=str(d.sourceDate);o.lastVerified=str(d.lastVerified);o.notes=str(d.notes);
  o.status=STATUSES.includes(d.status)?d.status:'New';
  o.priority=!!d.priority;o.sample=!!d.sample;
+ o.dispositionStage=DISPO_STAGES.includes(d.dispositionStage)?d.dispositionStage:'Not started';
+ o.dispositionBuyerId=str(d.dispositionBuyerId);o.dispositionNotes=str(d.dispositionNotes);
+ o.dispositionAuthorized=!!d.dispositionAuthorized;o.dispositionAuthorizedAt=num(d.dispositionAuthorizedAt);o.dispositionAuthorizedBy=str(d.dispositionAuthorizedBy);
  o.createdAt=num(d.createdAt);o.updatedAt=num(d.updatedAt);
  o.uw=normUW(d.uw);o.review=normReview(d.review);o.offer=normOffer(d.offer);
  if(o.review&&o.review.decision==='approve'&&o.status!=='Approved')o.status='Approved';
@@ -589,7 +593,8 @@ function dealCard(d){
  +(src?'<div><a href="'+esc(src)+'" target="_blank" rel="noopener noreferrer">Open source</a></div>':(d.source?'<div class="small">Source saved but not a valid web link: '+esc(d.source)+'</div>':'<div class="small">No source URL recorded</div>'))
  +'<div class="small">Source status: '+esc(({unverified:'Unverified candidate',active:'Confirmed active / actionable',historical:'Historical / expired',unknown:'Unknown'})[d.sourceStatus]||'Unverified candidate')+(d.sourceDate?' · Observed: '+esc(d.sourceDate):'')+(d.lastVerified?' · Last checked: '+esc(d.lastVerified):'')+'</div>'
  +(d.yearBuilt!=null||d.occupancy!=null?'<div class="small">Year built: '+(d.yearBuilt!=null?esc(d.yearBuilt):'Not entered')+' · Occupancy: '+(d.occupancy!=null?esc(fmtNum(d.occupancy))+'%':'Not entered')+'</div>':'')
- +(d.targetBuyerId&&buyers.some(b=>b.id===d.targetBuyerId)?'<div class="small">Buyer-first target: '+esc(buyers.find(b=>b.id===d.targetBuyerId).name)+'</div>':'')
+ +(d.dispositionStage&&d.dispositionStage!=='Not started'?'<div class="small">Disposition: '+esc(d.dispositionStage)+(d.dispositionBuyerId&&buyers.some(b=>b.id===d.dispositionBuyerId)?' · '+esc(buyers.find(b=>b.id===d.dispositionBuyerId).name):'')+'</div>':'')
+ +(d.targetBuyerId&&buyers.some(b=>b.id===d.targetBuyerId)?'<div class="small">Scout target: '+esc(buyers.find(b=>b.id===d.targetBuyerId).name)+'</div>':'')
  +(d.notes?'<p class="small" style="white-space:pre-wrap">'+esc(d.notes)+'</p>':'')+uwLine
  +'<div class="actions" style="margin-top:10px"><select data-change="deal-status" data-id="'+esc(d.id)+'" aria-label="Status" style="width:auto;margin:0">'+statusOptions(d.status)+'</select>'
  +'<button class="sm" data-action="edit-deal" data-id="'+esc(d.id)+'">Edit</button>'
@@ -1173,6 +1178,7 @@ function buyerPackageText(d,b){
   'Comparable sales entered: '+comps.length,
   ...comps.map((c,i)=>(i+1)+'. '+c.address+' | '+money(c.salePrice)+(c.saleDate?' | '+c.saleDate:'')),
   '','BUYER BUY-BOX CHECK','Match status: '+ev.status.toUpperCase(),
+  'Disposition stage: '+(d.dispositionStage||'Not started'),
   ...ev.checks.map(c=>c[0]+': '+c[1].res.toUpperCase()+(c[1].detail?' | '+c[1].detail:'')),
   '','DUE DILIGENCE / OPEN ITEMS',...open.map(x=>'- '+x.t),
   '','Property notes / unknowns:',d.notes||'No notes entered.','Source: '+(d.source||'Not recorded'),
@@ -1182,8 +1188,18 @@ function buyerPackageText(d,b){
   '','IMPORTANT: Internal draft only. This is not a verified appraisal, title report, legal opinion, or buyer commitment. Estimates and source data require independent verification. Do not distribute or market the property unless you have the legal right and required authorization to do so. Buyer interest is not confirmed.'
  ].join(String.fromCharCode(10));
 }
+function recordMarketingAuthorization(){
+ const d=deals.find(x=>x.id===ctx.match);if(!d)return;
+ if(!approved(d)){toast('Complete and approve the acquisition diligence review first.',true);return}
+ if(!d.dispositionBuyerId){toast('Select a matched buyer and prepare the buyer package first.',true);return}
+ if(!$('marketAuthority')?.checked){toast('Confirm your signed contract or other legal authority before recording marketing authorization.',true);return}
+ if(!confirm('Record that you have authority to market this property to the selected buyer? This does not send anything.'))return;
+ d.dispositionAuthorized=true;d.dispositionAuthorizedAt=Date.now();d.dispositionAuthorizedBy=getReview(d).reviewer||'User';
+ if(DISPO_STAGES.indexOf(d.dispositionStage)<DISPO_STAGES.indexOf('Marketing authorized'))d.dispositionStage='Marketing authorized';
+ d.updatedAt=Date.now();saveDeals();renderMatchOut();renderDealList();toast('Marketing authority recorded. No buyer was contacted.');
+}
 function copyDispositionPackage(){
- const d=deals.find(x=>x.id===ctx.match),b=buyers.find(x=>x.id===dispositionBuyerId);
+ const d=deals.find(x=>x.id===ctx.match),b=buyers.find(x=>x.id===(dispositionBuyerId||x.dispositionBuyerId));
  if(!d||!b){toast('Select a matched buyer first.',true);return}
  const p=$('buyerPackagePreview');if(!p)return;
  p.value=buyerPackageText(d,b);
@@ -1207,6 +1223,7 @@ function renderMatchOut(){
  const out=$('matchOut');
  const d=deals.find(x=>x.id===ctx.match);
  if(!d){out.innerHTML='<div class="card muted">'+(deals.length?'Select a property above to compare it with your buyer profiles.':'No properties yet. Add a lead first.')+'</div>';return}
+ if(!dispositionBuyerId&&d.dispositionBuyerId)dispositionBuyerId=d.dispositionBuyerId;
  let h='<div class="card"><h3>'+esc(d.address)+'</h3><div class="muted">'+esc(d.location)+(d.county?' &middot; '+esc(d.county):'')+'</div>'
   +'<div class="facts"><div><b>'+esc(money(d.ask))+'</b><span>Ask'+(d.askNote?' ('+esc(d.askNote)+')':'')+'</span></div><div><b>'+esc(fmtNum(d.acres))+'</b><span>Acres</span></div><div><b>'+esc(d.type||'Not set')+'</b><span>Type</span></div>'
   +(d.units!=null?'<div><b>'+esc(fmtNum(d.units))+'</b><span>Units</span></div>':'')
@@ -1231,6 +1248,15 @@ function renderMatchOut(){
  }
  if(m.excluded.length)h+='<details class="card"><summary>Excluded by criteria ('+m.excluded.length+')</summary>'+m.excluded.map(ev=>'<div class="card"><div>'+buyerMini(ev.buyer)+'</div>'+chipsHtml(ev)+'</div>').join('')+'</details>';
  if(m.nocrit.length)h+='<details class="card"><summary>Buyers with no structured criteria to compare ('+m.nocrit.length+')</summary>'+m.nocrit.map(ev=>'<div class="card">'+buyerMini(ev.buyer)+'<div class="small">Add a market, property type, price or acreage to this buyer\'s profile so it can be compared.</div></div>').join('')+'</details>';
+ const selectedDispositionBuyer=buyers.find(b=>b.id===d.dispositionBuyerId);
+ const stageOptions=DISPO_STAGES.map(stage=>'<option value="'+esc(stage)+'"'+((d.dispositionStage||'Not started')===stage?' selected':'')+'>'+esc(stage)+'</option>').join('');
+ h+='<div class="card"><h3>Disposition pipeline</h3><p class="small">Track the exit separately from acquisition. Stage changes are records only; they do not send messages or create contracts.</p>'
+  +'<div class="small">Target buyer: '+esc(selectedDispositionBuyer?selectedDispositionBuyer.name:'Not selected')+'</div>'
+  +'<div><label for="dispositionStage">Disposition stage</label><select id="dispositionStage" data-change="disposition-stage" data-id="'+esc(d.id)+'">'+stageOptions+'</select></div>'
+  +'<label for="dispositionNotes">Disposition notes / next action</label><textarea id="dispositionNotes" data-change="disposition-notes" rows="2" maxlength="2000">'+esc(d.dispositionNotes||'')+'</textarea>'
+  +'<div class="small">Marketing authority: '+(d.dispositionAuthorized?'Confirmed by '+esc(d.dispositionAuthorizedBy||'user')+' on '+esc(fmtDate(d.dispositionAuthorizedAt)):'Not confirmed')+'</div>'
+  +'<label class="check"><input type="checkbox" id="marketAuthority"> I confirm a signed contract or other legal authority gives me the right to market this property, and required disclosures / local rules have been checked.</label>'
+  +'<div class="actions"><button class="sm" data-action="authorize-marketing">Record marketing authorization</button></div></div>';
  const recs=interest.filter(i=>i.dealId===d.id).sort((a,b)=>(b.createdAt||0)-(a.createdAt||0));
  const vc=recs.filter(i=>i.status==='verified').length;
  h+='<div class="card verified-box"><h3><span class="badge verified">VERIFIED BUYER INTEREST</span> '+vc+' recorded for this property</h3><p class="small">Only responses you recorded yourself appear here, with how and when you confirmed them.</p>';
@@ -1696,7 +1722,8 @@ document.addEventListener('click',e=>{
   case 'edit-buyer':editBuyer(id);break;
   case 'delete-buyer':deleteBuyer(id);break;
   case 'cancel-buyer':resetBuyerForm();break;
-  case 'package-buyer':dispositionBuyerId=t.dataset.buyer||'';renderMatchOut();break;
+  case 'package-buyer':{const d=deals.find(x=>x.id===ctx.match),buyerId=t.dataset.buyer||'';if(d){if(d.dispositionBuyerId!==buyerId){d.dispositionAuthorized=false;d.dispositionAuthorizedAt=null;d.dispositionAuthorizedBy='';d.dispositionStage='Buyer identified'}d.dispositionBuyerId=buyerId;if(d.dispositionStage==='Buyer identified'||d.dispositionStage==='Not started')d.dispositionStage='Package prepared';saveDeals()}dispositionBuyerId=buyerId;renderMatchOut();break}
+  case 'authorize-marketing':recordMarketingAuthorization();break;
   case 'copy-buyer-package':copyDispositionPackage();break;
   case 'clear-buyer-package':dispositionBuyerId='';renderMatchOut();break;
   case 'open-interest':interestForm={id:'',buyerId:t.dataset.buyer||''};renderMatchOut();break;
@@ -1725,6 +1752,20 @@ document.addEventListener('change',e=>{
  if(c==='deal-status'){const d=deals.find(x=>x.id===t.dataset.id);if(!d)return;if(!setStatus(d,t.value)){t.value=d.status;return}d.updatedAt=Date.now();saveDeals();renderDealList();return}
  if(c==='match-select'){ctx.match=t.value;interestForm=null;dispositionBuyerId='';renderMatchOut();return}
  if(c==='approve-select'){ctx.approve=t.value;renderApproveOut();return}
+ if(c==='disposition-stage'){
+  const d=deals.find(x=>x.id===t.dataset.id);if(!d)return;
+  const next=t.value;
+  const idx=DISPO_STAGES.indexOf(next);
+  const buyerInterest=interest.find(i=>i.dealId===d.id&&i.buyerId===d.dispositionBuyerId);
+  if(['Marketing authorized','Sent to buyer','Buyer responded','Negotiating','Buyer committed','Contract / assignment','Closing','Closed'].includes(next)&&!d.dispositionAuthorized){toast('Record marketing authority before moving this deal into buyer outreach stages.',true);t.value=d.dispositionStage||'Not started';return}
+  if(idx>=DISPO_STAGES.indexOf('Sent to buyer')&&!approved(d)){toast('Complete and approve the acquisition diligence review before buyer outreach.',true);t.value=d.dispositionStage||'Not started';return}
+  if(next==='Buyer responded'&&(!buyerInterest||buyerInterest.status==='contacted')){toast('Record an actual buyer response before selecting this stage.',true);t.value=d.dispositionStage||'Not started';return}
+  if(['Buyer committed','Contract / assignment','Closing','Closed'].includes(next)&&(!buyerInterest||buyerInterest.status!=='verified')){toast('Record verified buyer interest for the selected buyer before advancing.',true);t.value=d.dispositionStage||'Not started';return}
+  if(next==='Contract / assignment'&&d.dispositionStage!=='Buyer committed'){toast('Record verified buyer commitment before contract / assignment.',true);t.value=d.dispositionStage||'Not started';return}
+  if(['Closing','Closed'].includes(next)&&d.dispositionStage!=='Contract / assignment'&&d.dispositionStage!=='Closing'){toast('Record contract / assignment before closing.',true);t.value=d.dispositionStage||'Not started';return}
+  d.dispositionStage=next;d.updatedAt=Date.now();saveDeals();renderDealList();renderMatchOut();return;
+ }
+ if(c==='disposition-notes'){const d=deals.find(x=>x.id===ctx.match);if(d){d.dispositionNotes=t.value;d.updatedAt=Date.now();saveDeals()}return}
  if(c==='chk-state'||c==='chk-note'){const d=deals.find(x=>x.id===ctx.approve);if(!d||isLocked(getReview(d)))return;const r=ensureReview(d);const id=t.dataset.item;const cur=r.items[id]||{state:'',note:''};if(c==='chk-state')cur.state=t.value;else cur.note=t.value;r.items[id]=cur;saveDeals();updateApproveSummary();return}
  }catch(err){toast('Something went wrong. Please try again.',true)}
 });

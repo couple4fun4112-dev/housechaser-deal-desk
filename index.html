@@ -987,7 +987,7 @@ function evalType(b,d){
 function evalPrice(b,d){
  if(b.max==null&&b.minPrice==null)return {res:'na'};
  if(d.ask==null)return {res:'unknown',detail:'Seller asking price is not entered'};
- if(!d.uw)return {res:'unknown',detail:'Underwriting and target assignment fee are not saved yet; seller asking price alone is not the buyer\\'s estimated all-in price'};
+ if(!d.uw)return {res:'unknown',detail:'Underwriting and target assignment fee are not saved yet; seller asking price alone is not the buyer estimated all-in price'};
  const buyerPrice=d.ask+(num(d.uw.fee)||0);
  if(b.max!=null&&buyerPrice>b.max)return {res:'fail',detail:'Indicative buyer price '+money(buyerPrice)+' (seller ask plus target assignment fee) is above buyer max '+money(b.max)};
  if(b.minPrice!=null&&buyerPrice<b.minPrice)return {res:'fail',detail:'Indicative buyer price '+money(buyerPrice)+' is below buyer minimum '+money(b.minPrice)};

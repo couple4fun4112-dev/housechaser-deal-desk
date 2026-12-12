@@ -1241,7 +1241,7 @@ function importData(file){
 }
 const SCOUT_BASE = "https://housechaserapi.couple4fun4112.workers.dev";
 
-async let scoutTargetBuyerId='';
+let scoutTargetBuyerId='';
 function renderScoutBuyerOptions(){
  const select=$('scoutBuyer');if(!select)return;
  const current=select.value;
@@ -1286,7 +1286,7 @@ function applyBuyerScoutFilters(){
   hint.textContent='Filters loaded for '+b.name+'. '+(warnings.join(' ')||'Review the selected county and filters before running Scout.');
  }
 }
-function loadScoutConfig(){
+async function loadScoutConfig(){
  const status=$('scoutStatus'),county=$('scoutCounty'),ptype=$('scoutPropertyType');
  try{
   const res=await fetch(SCOUT_BASE+'/scout/config',{headers:{'Accept':'application/json'}});

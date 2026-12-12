@@ -16,9 +16,9 @@ if (duplicates.length) throw new Error('Duplicate HTML IDs: ' + [...new Set(dupl
 const requiredBuyerFields = [
   'b_name','b_market','b_type','b_max','b_min','b_minAcres','b_maxAcres',
   'b_status','b_minUnits','b_maxUnits','b_minPads','b_maxPads',
-  'b_strategy','b_assignment','b_pof','b_lastVerified','b_minYear','b_maxYear','b_minOccupancy',
+  'b_strategy','b_assignment','b_pof','b_lastVerified','b_minYear','b_maxYear','b_minOccupancy','b_minCapRate',
   'b_contact','b_criteria','b_verified','b_vnote',
-  'f_address','f_location','f_county','f_ask','f_acres','f_units','f_pads','f_type','f_sourceStatus','f_sourceDate','f_lastVerified','f_yearBuilt','f_occupancy'
+  'f_address','f_location','f_county','f_ask','f_acres','f_units','f_pads','f_type','f_sourceStatus','f_sourceDate','f_lastVerified','f_yearBuilt','f_occupancy','annualIncome','vacancyPct','annualExpenses','capRatePct','commercialResults'
 ];
 for (const id of requiredBuyerFields) {
   if (!ids.includes(id)) throw new Error('Missing Buyer Vault control: ' + id);
@@ -32,7 +32,7 @@ if (check.status !== 0) {
   process.stderr.write(check.stderr || check.stdout);
   process.exit(check.status || 1);
 }
-for (const required of ['function evalUnits(b,d)', 'function evalPads(b,d)', 'function evalYearBuilt(b,d)', 'function evalOccupancy(b,d)', 'function applyBuyerScoutFilters()', 'targetBuyerId:scoutTargetBuyerId', 'function normOffer(o)', 'function offerDraftText(d,o)', 'function saveOfferDraft(copyAfter)', 'function approveOfferDraft()', 'function buyerPackageText(d,b)', 'function copyDispositionPackage()', "d.sourceStatus!=='active"]) {
+for (const required of ['function evalUnits(b,d)', 'function evalPads(b,d)', 'function evalYearBuilt(b,d)', 'function evalOccupancy(b,d)', 'function evalCapRate(b,d)', 'function readUW()', 'function buyerPackageText(d,b)', 'function applyBuyerScoutFilters()', 'targetBuyerId:scoutTargetBuyerId', 'function normOffer(o)', 'function offerDraftText(d,o)', 'function saveOfferDraft(copyAfter)', 'function approveOfferDraft()', 'function buyerPackageText(d,b)', 'function copyDispositionPackage()', "d.sourceStatus!=='active"]) {
   if (!appScript.includes(required)) throw new Error('Missing buyer-first acquisition feature: ' + required);
 }
 console.log('HouseChaser smoke checks passed: inline JavaScript parses, HTML IDs are unique, and buyer/property acquisition controls and matching functions are present.');

@@ -1471,7 +1471,7 @@ function recordDecision(){
 /* ---------- backup ---------- */
 function exportData(){
  try{
-  const data={app:'HouseChaser Deal Desk',version:2,exportedAt:new Date().toISOString(),deals,buyers,interest};
+  const data={app:'HouseChaser Deal Desk',version:3,exportedAt:new Date().toISOString(),deals,buyers,interest,meta};
   const blob=new Blob([JSON.stringify(data,null,2)],{type:'application/json'});
   const url=URL.createObjectURL(blob);const a=document.createElement('a');
   a.href=url;a.download='housechaser-backup-'+todayStr()+'.json';document.body.appendChild(a);a.click();
@@ -1492,7 +1492,7 @@ function importData(file){
   const nb=(Array.isArray(data.buyers)?data.buyers:[]).map(normBuyer).filter(Boolean);
   const ni=(Array.isArray(data.interest)?data.interest:[]).map(normInterest).filter(Boolean).filter(x=>nd.some(d=>d.id===x.dealId)&&nb.some(b=>b.id===x.buyerId));
   if(!confirm('Replace ALL current data with this backup ('+nd.length+' leads, '+nb.length+' buyers, '+ni.length+' buyer responses)? This cannot be undone.'))return;
-  deals=nd;buyers=nb;interest=ni;meta.seeded=true;
+  deals=nd;buyers=nb;interest=ni;meta=(data.meta&&typeof data.meta==='object'&&!Array.isArray(data.meta))?data.meta:{};meta.seeded=true;
   saveDeals();saveBuyers();saveInterest();saveMeta();
   editingDeal='';editingBuyer='';ctx={uw:'',match:'',approve:''};
   RENDER.dashboard();toast('Backup imported');

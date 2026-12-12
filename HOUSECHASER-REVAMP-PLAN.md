@@ -1,0 +1,73 @@
+# HouseChaser Revamp Blueprint
+## Product definition
+HouseChaser is an acquisition and disposition operating system. It is not a property-search directory. Its job is to convert qualified buyer demand into underwritten opportunities, approved offers, buyer commitments, and tracked closings.
+
+## Core operating loop
+1. Buyer intelligence: maintain a structured buy box for each buyer, including geography, asset type, size, price/capital range, condition, occupancy, return criteria, deal structures accepted, proof-of-funds status, decision-maker, response history, and assignment/transaction preferences.
+2. Buyer-first sourcing: prioritize properties matching active, qualified buy boxes. Also allow general scouting where no buyer match exists, but label that exit as unconfirmed.
+3. Evidence and underwriting: collect property facts, source links, valuation estimates, verified closed-sale comps, rent/NOI/expense evidence when relevant, repair/capex assumptions, transaction costs, financing assumptions, ARV or stabilized value, MAO, and downside scenarios. Every field must carry a source and a confidence state: VERIFIED, ESTIMATE, or UNKNOWN.
+4. Deal-to-buyer fit: calculate buyer-specific fit and economics, including likely purchase range, required return, diligence gaps, and possible assignment spread. A match is not buyer interest until the buyer confirms it.
+5. Offer preparation: identify the correct owner, listing agent, lender, servicer, bank, trustee, or authorized representative. Prepare an offer package and track the source of contact authority. No offer or binding communication is sent until a human approves it.
+6. Disposition readiness: prepare the deal package in parallel with acquisition review. Identify matched buyers, their required documents, pricing, proof-of-funds status, and exact next steps. Do not represent a buyer as committed without explicit confirmation.
+7. Transaction desk: track contract status, contingencies, title/escrow, due diligence, disclosures, assignment/novation or other permitted transaction structure, closing dates, and follow-up ownership.
+8. Learning loop: record offer outcomes, buyer feedback, actual repair/capex, sale/closing values, time-to-contract, fallout reasons, and realized margins. Use outcomes to improve future scoring without silently changing underwriting assumptions.
+
+## Two disposition engines
+- Pre-acquisition disposition intelligence runs during scouting and underwriting. It asks: who could buy this, at what price, under which terms, and what evidence is missing?
+- Post-contract disposition execution manages approved marketing, buyer responses, negotiations, documents, and closing milestones.
+
+## Existing assets to preserve
+- Root `index.html` is the GitHub Pages entrypoint and currently contains the active Deal Desk interface, browser-local deal/buyer storage, MAO calculator, comparable-sale entry, RentCast valuation call, buyer matching, approval checklist, Scout interface, and Scout lead importer.
+- `scout-worker.js` is a separate Cloudflare Worker for authenticated RSS/Atom feed collection into KV. It is distinct from the existing RentCast valuation/scouting Worker and is not the same API used by the current root app.
+- `wrangler.toml`, `manifest.json`, `sw.js`, and app icons should be preserved and updated only when required.
+- Duplicate `index (1).html`, `index (2).html`, and `index (3).html` are historical variants, not GitHub Pages entrypoints. Root `index.html` is the published entry file for a root-based Pages deployment.
+
+## Verified limitations to resolve
+- The current app stores its deal, buyer, and interest data in browser local storage. This is not yet a multi-user SaaS database or shared CRM.
+- RentCast AVM output is an automated estimate. Its comparable listings are not proof of verified closed-sale comps or ARV.
+- The active app's Scout call uses the existing RentCast Worker route `/scout`; the separate `scout-worker.js` exposes authenticated `/api/scout/run` and `/api/scout/leads` RSS/Atom routes. The two services must be deliberately integrated or clearly separated.
+- The RSS Scout Worker currently has no feeds configured in `wrangler.toml` (`SCOUT_FEEDS = "[]"`). It cannot discover leads until permitted, real feeds are configured.
+- A candidate, estimated value, possible buyer match, and verified buyer interest must remain distinct statuses.
+- Offer sending, buyer marketing, and binding actions must have explicit user approval and an auditable record.
+
+## Revamp sequence
+### Phase 0: protect and baseline
+- Keep the existing root app and Worker files intact.
+- Record the published entrypoint, current API contracts, storage keys, and current functionality.
+- Test the existing app and Worker before changing behavior.
+
+### Phase 1: buyer intelligence foundation
+- Upgrade Buyer Vault into structured buyer profiles and qualification records.
+- Add buyer-specific acquisition criteria and status/verification fields.
+- Preserve/import existing buyer records; never overwrite local browser data.
+- Add a buyer-demand dashboard and match explanations.
+
+### Phase 2: buyer-first scouting
+- Run scouting against saved buyer buy boxes.
+- Return a buyer-fit reason, missing facts, source, freshness, and confidence for each candidate.
+- Keep general-market scouting as a separate lane.
+- Deduplicate across sources and retain provenance.
+
+### Phase 3: underwriting engine
+- Normalize residential, land, multifamily, and mobile-home-park underwriting inputs.
+- Separate ARV, as-is value, stabilized value, and list/AVM estimates.
+- Add closed-sale comp evidence, repair/capex, operating income/expenses, transaction costs, MAO, and sensitivity cases.
+- Never promote an estimate to verified evidence automatically.
+
+### Phase 4: offer desk
+- Generate offer recommendations and documents from reviewed deal data.
+- Route to the correct authorized recipient only after user approval.
+- Log approved content, recipient, timestamp, delivery status, and responses.
+- No autonomous negotiation or contract signature without explicit authorization.
+
+### Phase 5: disposition desk
+- Prepare buyer-specific deal packages.
+- Track buyer interest, requested diligence, offers, negotiation, and proof of funds.
+- Keep pre-contract exit intelligence and post-contract execution connected.
+
+### Phase 6: shared SaaS foundation
+- Move from browser-only storage to authenticated, multi-tenant server storage with backups, permissions, audit history, and data isolation.
+- Add subscriptions, team roles, integrations, monitoring, and operational support only after the core workflow is validated.
+
+## Release principle
+Build and test one working vertical slice at a time: qualified buyer -> matching candidate -> evidence-backed underwriting -> human-approved offer package -> disposition-ready buyer package. Preserve existing functionality and local records throughout migration.

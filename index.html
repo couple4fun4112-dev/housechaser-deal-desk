@@ -1235,7 +1235,7 @@ function offerDraftText(d,o){
   '',
   'Please confirm that you are authorized to review and respond to an offer for this property.',
   'HouseChaser'
- ].join('\\n');
+ ].join(String.fromCharCode(10));
 }
 function saveOfferDraft(copyAfter){
  const d=deals.find(x=>x.id===ctx.approve);if(!d)return;
@@ -1248,6 +1248,7 @@ function saveOfferDraft(copyAfter){
  if(!o.recipientName)errs.push('Enter the recipient name.');
  if(!o.recipientRole)errs.push('Choose the recipient role.');
  if(!o.email&&!o.phone)errs.push('Enter an email address or phone number for the recipient.');
+ if(o.email&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(o.email))errs.push('Enter a valid recipient email address or leave it blank.');
  if(o.offerPrice==null||o.offerPrice<=0)errs.push('Enter a proposed purchase price greater than zero.');
  if(o.earnestMoney!=null&&o.earnestMoney<0)errs.push('Earnest money cannot be negative.');
  if(o.closeDays!=null&&(!Number.isInteger(o.closeDays)||o.closeDays<1||o.closeDays>365))errs.push('Closing days must be a whole number from 1 to 365.');
@@ -1295,6 +1296,7 @@ function recordDecision(){
  showErrors('apErr',errs);
  if(errs.length){saveDeals();updateApproveSummary();return}
  Object.assign(r,{decision,reviewer,notes,ack,decidedAt:Date.now()});
+ if(decision!=='approve'&&d.offer){d.offer.approved=false;d.offer.approvedAt=null;d.offer.approvedBy=''}
  if(decision==='approve')d.status='Approved';
  else if(decision==='pass')d.status='Passed';
  else d.status='Pending approval';
@@ -1562,10 +1564,10 @@ document.addEventListener('click',e=>{
   case 'save-interest':saveInterest_();break;
   case 'delete-interest':if(confirm('Delete this buyer response?')){interest=interest.filter(i=>i.id!==id);saveInterest();renderMatchOut();renderOverview();toast('Response deleted')}break;
   case 'record-decision':recordDecision();break;
-  case 'save-offer':saveOfferDraft(false);renderApproveOut();break;
+  case 'save-offer':if(saveOfferDraft(false))renderApproveOut();break;
   case 'copy-offer':saveOfferDraft(true);break;
   case 'approve-offer':approveOfferDraft();break;
-  case 'reopen-review':{const d=deals.find(x=>x.id===ctx.approve);if(!d||!d.review)break;if(!confirm('Reopen this review? The recorded decision will be cleared and the checklist unlocked.'))break;d.review.decision='';d.review.decidedAt=null;d.review.ack=false;d.status='Pending approval';saveDeals();renderApproveOut();toast('Review reopened');break}
+  case 'reopen-review':{const d=deals.find(x=>x.id===ctx.approve);if(!d||!d.review)break;if(!confirm('Reopen this review? The recorded decision will be cleared and the checklist unlocked.'))break;d.review.decision='';d.review.decidedAt=null;d.review.ack=false;d.status='Pending approval';if(d.offer){d.offer.approved=false;d.offer.approvedAt=null;d.offer.approvedBy=''}saveDeals();renderApproveOut();toast('Review reopened');break}
   case 'export':exportData();break;
   case 'import':$('importFile').click();break;
   case 'import-scout':importScoutLeads();break;

@@ -202,7 +202,7 @@ details summary{cursor:pointer;color:var(--green);padding:6px 0}
 </div>
 <label for="f_source">Source URL</label><input id="f_source" name="source" type="url" placeholder="https://..." inputmode="url" autocomplete="off">
 <div class="row">
-<div><label for="f_sourceStatus">Source / listing status</label><select id="f_sourceStatus"><option value="unverified">Unverified candidate</option><option value="active">Confirmed active</option><option value="historical">Historical / expired</option><option value="unknown">Unknown</option></select></div>
+<div><label for="f_sourceStatus">Source / listing status</label><select id="f_sourceStatus"><option value="unverified">Unverified candidate</option><option value="active">Confirmed active / actionable</option><option value="historical">Historical / expired</option><option value="unknown">Unknown</option></select></div>
 <div><label for="f_sourceDate">Date source was observed</label><input id="f_sourceDate" type="date"></div>
 <div><label for="f_lastVerified">Last independently verified</label><input id="f_lastVerified" type="date"></div>
 </div>
@@ -573,7 +573,7 @@ function dealCard(d){
  +(d.units!=null?'<div><b>'+esc(fmtNum(d.units))+'</b><span>Units</span></div>':'')
  +(d.pads!=null?'<div><b>'+esc(fmtNum(d.pads))+'</b><span>Park pads</span></div>':'')+'</div>'
  +(src?'<div><a href="'+esc(src)+'" target="_blank" rel="noopener noreferrer">Open source</a></div>':(d.source?'<div class="small">Source saved but not a valid web link: '+esc(d.source)+'</div>':'<div class="small">No source URL recorded</div>'))
- +'<div class="small">Source status: '+esc(({unverified:'Unverified candidate',active:'Confirmed active',historical:'Historical / expired',unknown:'Unknown'})[d.sourceStatus]||'Unverified candidate')+(d.sourceDate?' · Observed: '+esc(d.sourceDate):'')+(d.lastVerified?' · Last checked: '+esc(d.lastVerified):'')+'</div>'
+ +'<div class="small">Source status: '+esc(({unverified:'Unverified candidate',active:'Confirmed active / actionable',historical:'Historical / expired',unknown:'Unknown'})[d.sourceStatus]||'Unverified candidate')+(d.sourceDate?' · Observed: '+esc(d.sourceDate):'')+(d.lastVerified?' · Last checked: '+esc(d.lastVerified):'')+'</div>'
  +(d.targetBuyerId&&buyers.some(b=>b.id===d.targetBuyerId)?'<div class="small">Buyer-first target: '+esc(buyers.find(b=>b.id===d.targetBuyerId).name)+'</div>':'')
  +(d.notes?'<p class="small" style="white-space:pre-wrap">'+esc(d.notes)+'</p>':'')+uwLine
  +'<div class="actions" style="margin-top:10px"><select data-change="deal-status" data-id="'+esc(d.id)+'" aria-label="Status" style="width:auto;margin:0">'+statusOptions(d.status)+'</select>'
@@ -1325,6 +1325,7 @@ function approveOfferDraft(){
  const d=deals.find(x=>x.id===ctx.approve);if(!d)return;
  const o=d.offer||normOffer(null);
  if(!approved(d)){toast('Complete the due-diligence checklist and record overall deal approval first.',true);return}
+ if(d.sourceStatus!=='active'){toast('Confirm the source is active / actionable before approving the offer.',true);return}
  if(!o.recipientName||!o.recipientRole||(!o.email&&!o.phone)||o.offerPrice==null){toast('Save a complete offer draft before approving it.',true);return}
  if(!o.authorityConfirmed){toast('Confirm the recipient is authorized to receive or respond to this offer.',true);return}
  if(!confirm('Approve this offer draft for sending to '+o.recipientName+'? HouseChaser will record your approval but will NOT send it.'))return;
@@ -1340,6 +1341,7 @@ function recordDecision(){
  if(!reviewer)errs.push('Enter the reviewer name.');
  if(!decision)errs.push('Choose a decision.');
  if(decision==='approve'){
+  if(d.sourceStatus!=='active')errs.push('Set source / listing status to Confirmed active / actionable after independently verifying the lead.');
   const left=outstanding(r);
   if(left.length)errs.push('Cannot approve: '+left.length+' required checklist item'+(left.length===1?' is':'s are')+' still open (or marked N/A without a note).');
   if(!ack)errs.push('Tick the confirmation that you personally reviewed everything.');

@@ -1363,6 +1363,7 @@ async function runScoutAndImport(){
   say('Scout failed: '+e.message,true);
  }finally{
   if(btn)btn.disabled=false;
+  scoutTargetBuyerId='';
  }
 }
 

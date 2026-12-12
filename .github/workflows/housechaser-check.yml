@@ -17,5 +17,5 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Check inline app JavaScript and Buyer Vault markup
+      - name: Check app, shared API, and D1 safeguards
         run: node scripts/check-housechaser.mjs

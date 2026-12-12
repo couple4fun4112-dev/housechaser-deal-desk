@@ -76,12 +76,14 @@ Build and test one working vertical slice at a time: qualified buyer -> matching
 The following upgrades have been committed to `revamp/housechaser-core`; they are not yet merged into the published branch.
 
 ### Implemented in the branch
-- Buyer Vault now records active / paused / unconfirmed buying status, min/max price, acreage, multifamily unit count, park-pad count, strategy, assignment acceptance, proof-of-funds status, criteria verification date, and contact / source notes.
+- Buyer Vault now records active / paused / unconfirmed buying status, min/max price, acreage, multifamily unit count, park-pad count, year-built range, minimum occupancy, minimum cap rate, strategy, assignment acceptance, proof-of-funds status, criteria verification date, and contact / source notes.
 - Existing buyer records are normalized with safe defaults so older browser records remain readable.
-- Property records now support unit and pad counts; those counts are used by buyer matching and can be entered manually or imported when a Scout source supplies them.
-- Buyer matching excludes paused buyers and explicitly checks active buying status, assignment acceptance, location, type, price, acreage, units, and pads. Missing evidence stays unconfirmed rather than being treated as a pass.
+- Property records now support unit and pad counts, year built, and occupancy; these are used by buyer matching and can be entered manually or imported when a Scout source supplies them.
+- Buyer matching excludes paused buyers and explicitly checks active buying status, assignment acceptance, location, type, price, acreage, units, pads, year built, occupancy, and (when commercial underwriting exists) cap rate. Missing evidence stays unconfirmed rather than being treated as a pass.
 - Buyer-first Scout filters can be prefilled from a selected buyer's supported buy-box fields. Scout results retain the selected buyer ID for traceability. County selection remains required, and unsupported asset types / unit counts are called out for manual verification.
 - Buyer price matching uses seller ask plus the saved target assignment fee as an indicative all-in buyer price. Until underwriting is saved, the price criterion remains unconfirmed.
+- The calculator now supports a separate income approach for multifamily and parks: effective gross income, NOI, target cap rate, income-based value, repairs / capital expenditures, closing costs, assignment fee, and maximum acquisition price. Commercial results are not run through the residential 65% / 70% / 75% rule.
+- Buyer profiles can set a minimum cap rate; the matching engine compares that requirement against NOI divided by the indicative buyer price when commercial underwriting is saved.
 - The approval desk now creates a preliminary, non-binding offer discussion draft with recipient role, contact route, price, earnest money, closing target, proposed structure, terms, and recipient-authority confirmation.
 - Offer approval is a separate human action and requires the overall deal to have been approved first. Reopening or holding/passing the deal revokes the offer approval. Copying the draft does not send it.
 - Matched buyers now have a buyer-specific disposition package preview containing the property facts, underwriting inputs, match reasons, open diligence items, notes, and source. Copying the package does not contact the buyer.

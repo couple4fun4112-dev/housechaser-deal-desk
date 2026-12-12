@@ -4,10 +4,12 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 
 const html = fs.readFileSync('index.html', 'utf8');
-const scriptMatch = html.match(/<script>([\\s\\S]*?)<\\/script>/i);
-if (!scriptMatch) throw new Error('No inline application script found.');
+const openTag = html.indexOf('<script>');
+const closeTag = html.indexOf('</script>', openTag + 8);
+if (openTag < 0 || closeTag < 0) throw new Error('Could not locate the inline application script.');
+const appScript = html.slice(openTag + 8, closeTag);
 
-const ids = [...html.matchAll(/\\bid=["']([^"']+)["']/g)].map(m => m[1]);
+const ids = [...html.matchAll(/\bid=["']([^"']+)["']/g)].map(m => m[1]);
 const duplicates = ids.filter((id, i) => ids.indexOf(id) !== i);
 if (duplicates.length) throw new Error('Duplicate HTML IDs: ' + [...new Set(duplicates)].join(', '));
 
@@ -22,11 +24,11 @@ for (const id of requiredBuyerFields) {
 }
 
 const temp = path.join(os.tmpdir(), 'housechaser-inline-check.js');
-fs.writeFileSync(temp, scriptMatch[1], 'utf8');
+fs.writeFileSync(temp, appScript, 'utf8');
 const check = spawnSync(process.execPath, ['--check', temp], { encoding: 'utf8' });
 fs.rmSync(temp, { force: true });
 if (check.status !== 0) {
   process.stderr.write(check.stderr || check.stdout);
   process.exit(check.status || 1);
 }
-console.log('HouseChaser smoke checks passed: inline JavaScript parses and Buyer Vault controls are present with unique HTML IDs.');
+console.log('HouseChaser smoke checks passed: inline JavaScript parses, HTML IDs are unique, and Buyer Vault controls are present.');

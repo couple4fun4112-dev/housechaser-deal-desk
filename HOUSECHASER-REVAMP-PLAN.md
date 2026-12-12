@@ -71,3 +71,36 @@ HouseChaser is an acquisition and disposition operating system. It is not a prop
 
 ## Release principle
 Build and test one working vertical slice at a time: qualified buyer -> matching candidate -> evidence-backed underwriting -> human-approved offer package -> disposition-ready buyer package. Preserve existing functionality and local records throughout migration.
+
+## Revamp implementation status (development branch)
+The following upgrades have been committed to `revamp/housechaser-core`; they are not yet merged into the published branch.
+
+### Implemented in the branch
+- Buyer Vault now records active / paused / unconfirmed buying status, min/max price, acreage, multifamily unit count, park-pad count, strategy, assignment acceptance, proof-of-funds status, criteria verification date, and contact / source notes.
+- Existing buyer records are normalized with safe defaults so older browser records remain readable.
+- Property records now support unit and pad counts; those counts are used by buyer matching and can be entered manually or imported when a Scout source supplies them.
+- Buyer matching excludes paused buyers and explicitly checks active buying status, assignment acceptance, location, type, price, acreage, units, and pads. Missing evidence stays unconfirmed rather than being treated as a pass.
+- Buyer-first Scout filters can be prefilled from a selected buyer's supported buy-box fields. Scout results retain the selected buyer ID for traceability. County selection remains required, and unsupported asset types / unit counts are called out for manual verification.
+- Buyer price matching uses seller ask plus the saved target assignment fee as an indicative all-in buyer price. Until underwriting is saved, the price criterion remains unconfirmed.
+- The approval desk now creates a preliminary, non-binding offer discussion draft with recipient role, contact route, price, earnest money, closing target, proposed structure, terms, and recipient-authority confirmation.
+- Offer approval is a separate human action and requires the overall deal to have been approved first. Reopening or holding/passing the deal revokes the offer approval. Copying the draft does not send it.
+- Matched buyers now have a buyer-specific disposition package preview containing the property facts, underwriting inputs, match reasons, open diligence items, notes, and source. Copying the package does not contact the buyer.
+- A GitHub Actions smoke-check workflow validates inline JavaScript syntax, unique HTML IDs, and required buyer / property / offer / disposition feature hooks.
+
+### Not yet implemented
+- The current browser-local storage model is still single-device and is not suitable for a shared multi-user SaaS release.
+- Buyer buy-box matching still needs year-built, occupancy, condition, NOI / cap rate, and asset-specific return requirements.
+- Buyer-first Scout currently pre-fills filters; it does not yet fan out across every buyer and every county automatically.
+- RentCast results are still listing / AVM evidence, not a comprehensive off-market, foreclosure, tax-delinquency, or commercial acquisition feed.
+- Commercial underwriting for multifamily and mobile-home parks still needs income, expenses, vacancy, cap rate, capital expenditure, and debt / financing assumptions.
+- Offer drafts are prepared and approval-tracked locally, but there is no connected email / SMS delivery, delivery-status tracking, or response automation yet.
+- Disposition packages are previews only. Buyer outreach, negotiation stages, contract-to-close, title / escrow, and transaction audit logs remain to be built.
+- No branch changes have been merged or deployed to the live GitHub Pages application by this work.
+
+## Next engineering priorities
+1. Finish and verify smoke checks for the complete buyer-first, offer, and disposition workflow.
+2. Add a transaction / disposition pipeline with explicit states: target buyer identified, package prepared, approved to market, sent, buyer response, negotiation, buyer commitment, contract, title / escrow, closed / fallout.
+3. Add structured evidence and data confidence to each property field.
+4. Add commercial underwriting for multifamily and mobile-home parks, distinct from residential MAO.
+5. Design the Cloudflare D1 multi-tenant data model and authenticated API migration while retaining local backup / restore.
+6. Integrate approved communications only after the recipient, authority, consent, and user approval gates are in place.

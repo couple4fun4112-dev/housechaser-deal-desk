@@ -201,6 +201,11 @@ details summary{cursor:pointer;color:var(--green);padding:6px 0}
 <div><label for="f_status">Status</label><select id="f_status" name="status"></select></div>
 </div>
 <label for="f_source">Source URL</label><input id="f_source" name="source" type="url" placeholder="https://..." inputmode="url" autocomplete="off">
+<div class="row">
+<div><label for="f_sourceStatus">Source / listing status</label><select id="f_sourceStatus"><option value="unverified">Unverified candidate</option><option value="active">Confirmed active</option><option value="historical">Historical / expired</option><option value="unknown">Unknown</option></select></div>
+<div><label for="f_sourceDate">Date source was observed</label><input id="f_sourceDate" type="date"></div>
+<div><label for="f_lastVerified">Last independently verified</label><input id="f_lastVerified" type="date"></div>
+</div>
 <label for="f_notes">Notes and unknowns</label><textarea id="f_notes" name="notes" rows="3" maxlength="5000"></textarea>
 <label class="check"><input type="checkbox" id="f_priority" name="priority"> Flag as priority to investigate</label>
 <div class="actions"><button class="primary" type="submit" id="dealSave">Save lead</button><button type="button" id="dealCancel" class="hidden" data-action="cancel-deal">Cancel edit</button></div>
@@ -443,7 +448,7 @@ function normDeal(d){
  if(!o.address&&!o.location)return null;
  o.ask=num(d.ask);o.acres=num(d.acres);o.units=num(d.units);o.pads=num(d.pads);o.targetBuyerId=str(d.targetBuyerId);o.askNote=str(d.askNote);
  o.type=TYPES.includes(d.type)?d.type:'';
- o.source=str(d.source).trim();o.notes=str(d.notes);
+ o.source=str(d.source).trim();o.sourceStatus=['unverified','active','historical','unknown'].includes(d.sourceStatus)?d.sourceStatus:'unverified';o.sourceDate=str(d.sourceDate);o.lastVerified=str(d.lastVerified);o.notes=str(d.notes);
  o.status=STATUSES.includes(d.status)?d.status:'New';
  o.priority=!!d.priority;o.sample=!!d.sample;
  o.createdAt=num(d.createdAt);o.updatedAt=num(d.updatedAt);
@@ -568,6 +573,7 @@ function dealCard(d){
  +(d.units!=null?'<div><b>'+esc(fmtNum(d.units))+'</b><span>Units</span></div>':'')
  +(d.pads!=null?'<div><b>'+esc(fmtNum(d.pads))+'</b><span>Park pads</span></div>':'')+'</div>'
  +(src?'<div><a href="'+esc(src)+'" target="_blank" rel="noopener noreferrer">Open source</a></div>':(d.source?'<div class="small">Source saved but not a valid web link: '+esc(d.source)+'</div>':'<div class="small">No source URL recorded</div>'))
+ +'<div class="small">Source status: '+esc(({unverified:'Unverified candidate',active:'Confirmed active',historical:'Historical / expired',unknown:'Unknown'})[d.sourceStatus]||'Unverified candidate')+(d.sourceDate?' · Observed: '+esc(d.sourceDate):'')+(d.lastVerified?' · Last checked: '+esc(d.lastVerified):'')+'</div>'
  +(d.targetBuyerId&&buyers.some(b=>b.id===d.targetBuyerId)?'<div class="small">Buyer-first target: '+esc(buyers.find(b=>b.id===d.targetBuyerId).name)+'</div>':'')
  +(d.notes?'<p class="small" style="white-space:pre-wrap">'+esc(d.notes)+'</p>':'')+uwLine
  +'<div class="actions" style="margin-top:10px"><select data-change="deal-status" data-id="'+esc(d.id)+'" aria-label="Status" style="width:auto;margin:0">'+statusOptions(d.status)+'</select>'
@@ -604,7 +610,7 @@ function fillDealForm(d){
  $('f_units').value=d.units!=null?d.units:'';$('f_pads').value=d.pads!=null?d.pads:'';
  $('f_type').innerHTML='<option value="">Not set</option>'+TYPES.map(t=>'<option>'+esc(t)+'</option>').join('');$('f_type').value=d.type;
  $('f_status').innerHTML=statusOptions(d.status);
- $('f_source').value=d.source;$('f_notes').value=d.notes;$('f_priority').checked=d.priority;
+ $('f_source').value=d.source;$('f_sourceStatus').value=d.sourceStatus||'unverified';$('f_sourceDate').value=d.sourceDate||'';$('f_lastVerified').value=d.lastVerified||'';$('f_notes').value=d.notes;$('f_priority').checked=d.priority;
  $('dealFormTitle').textContent='Edit lead';$('dealSave').textContent='Save changes';$('dealCancel').classList.remove('hidden');
 }
 function markInvalid(id,bad){const el=$(id);if(bad)el.setAttribute('aria-invalid','true');else el.removeAttribute('aria-invalid')}
@@ -626,7 +632,7 @@ function validateDeal(){
   if(!s){errs.push('Source URL must be a valid web address starting with http:// or https://.');bad.push('f_source')}else source=s;
  }
  ['f_address','f_location','f_ask','f_acres','f_units','f_pads','f_source'].forEach(id=>markInvalid(id,bad.includes(id)));
- return {errs,bad,v:{address,location,county:$('f_county').value.trim(),ask,acres,units,pads,askNote:$('f_askNote').value.trim(),type:$('f_type').value,source,notes:$('f_notes').value,priority:$('f_priority').checked,status:$('f_status').value}};
+ return {errs,bad,v:{address,location,county:$('f_county').value.trim(),ask,acres,units,pads,askNote:$('f_askNote').value.trim(),type:$('f_type').value,source,sourceStatus:$('f_sourceStatus').value,sourceDate:$('f_sourceDate').value,lastVerified:$('f_lastVerified').value,notes:$('f_notes').value,priority:$('f_priority').checked,status:$('f_status').value}};
 }
 function setStatus(d,status){
  if(d.status===status)return true;
@@ -1088,6 +1094,9 @@ function buyerPackageText(d,b){
   ...ev.checks.map(c=>c[0]+': '+c[1].res.toUpperCase()+(c[1].detail?' | '+c[1].detail:'')),
   '','DUE DILIGENCE / OPEN ITEMS',...open.map(x=>'- '+x.t),
   '','Property notes / unknowns:',d.notes||'No notes entered.','Source: '+(d.source||'Not recorded'),
+  'Source status: '+(d.sourceStatus||'unverified'),
+  'Source observed: '+(d.sourceDate||'Not recorded'),
+  'Last independently verified: '+(d.lastVerified||'Not recorded'),
   '','IMPORTANT: Internal draft only. This is not a verified appraisal, title report, legal opinion, or buyer commitment. Estimates and source data require independent verification. Do not distribute or market the property unless you have the legal right and required authorization to do so. Buyer interest is not confirmed.'
  ].join(String.fromCharCode(10));
 }
@@ -1531,7 +1540,7 @@ function importScoutLeads(){
   const notes=str(x.notes||x.summary||x.description);
   const combined=[notes,details.join('\n')].filter(Boolean).join('\n\n');
   const now=Date.now();
-  deals.unshift(normDeal({id:uid(),address,location,county:str(x.county),ask,askNote:str(x.priceNote||x.priceStatus||''),acres,units:num(x.units??x.unitCount??x.numberOfUnits??x.unitsCount),pads:num(x.pads??x.padCount??x.numberOfPads??x.sites),targetBuyerId:scoutTargetBuyerId,type,source,notes:combined,status:'New',priority:!!x.priority||Number(x.score)>=70,createdAt:now,updatedAt:now,scoutImported:true}));
+  deals.unshift(normDeal({id:uid(),address,location,county:str(x.county),ask,askNote:str(x.priceNote||x.priceStatus||''),acres,units:num(x.units??x.unitCount??x.numberOfUnits??x.unitsCount),pads:num(x.pads??x.padCount??x.numberOfPads??x.sites),targetBuyerId:scoutTargetBuyerId,type,source,sourceStatus:'unverified',sourceDate:str(x.sourceDate||x.dateObserved||''),lastVerified:'',notes:combined,status:'New',priority:!!x.priority||Number(x.score)>=70,createdAt:now,updatedAt:now,scoutImported:true}));
   added++;
  });
  if(added){saveDeals();RENDER.deals();renderOverview();status.textContent='Imported '+added+' lead(s). Skipped '+dupes+' duplicate(s); '+invalid+' incomplete record(s).';box.value='';toast('Scout imported '+added+' leads');}

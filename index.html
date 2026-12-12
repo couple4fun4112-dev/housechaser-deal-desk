@@ -227,6 +227,13 @@ details summary{cursor:pointer;color:var(--green);padding:6px 0}
 <div><label for="fee">Assignment fee target ($)</label><input id="fee" type="number" min="0" step="any" inputmode="decimal" value="15000"></div>
 </div>
 <label for="arvSource">ARV source / comps notes (your own verified comps - link or note)</label><input id="arvSource" maxlength="500" autocomplete="off">
+<div class="card" id="commercialUWPanel"><h3>Income-based underwriting | Multifamily &amp; parks</h3><p class="small muted">Use annual operating figures for apartment buildings and mobile-home / RV parks. This calculates NOI, an income-based value, and a maximum acquisition price. Do not use the residential 70% rule as a substitute for commercial underwriting.</p>
+<div class="row">
+<div><label for="annualIncome">Annual gross scheduled income ($)</label><input id="annualIncome" type="number" min="0" step="any"></div>
+<div><label for="vacancyPct">Vacancy / credit loss (%)</label><input id="vacancyPct" type="number" min="0" max="100" step="0.1"></div>
+<div><label for="annualExpenses">Annual operating expenses ($)</label><input id="annualExpenses" type="number" min="0" step="any"></div>
+<div><label for="capRatePct">Target capitalization rate (%)</label><input id="capRatePct" type="number" min="0.1" max="30" step="0.1"></div>
+</div><div id="commercialResults" class="small">Enter annual income, vacancy, operating expenses, and a target cap rate to calculate the income approach.</div></div>
 <div id="compsSection" class="card" style="margin-top:12px">
 <h3>Comparable sales (comps)</h3>
 <p class="muted">Enter your own verified comparable sales. This app does not pull external listings or fabricate data. Comps help support your ARV estimate.</p>
@@ -425,7 +432,7 @@ function normUW(u){
  if(!u||typeof u!=='object')return null;
  const a=num(u.arv);if(a===null)return null;
  const comps=Array.isArray(u.comps)?u.comps.map(normComp).filter(Boolean):[];
- return Object.assign({},u,{arv:a,repairs:num(u.repairs)||0,costs:num(u.costs)||0,fee:num(u.fee)||0,arvSource:str(u.arvSource),savedAt:num(u.savedAt),comps:comps});
+ return Object.assign({},u,{arv:a,repairs:num(u.repairs)||0,costs:num(u.costs)||0,fee:num(u.fee)||0,annualIncome:num(u.annualIncome),vacancyPct:num(u.vacancyPct),annualExpenses:num(u.annualExpenses),capRatePct:num(u.capRatePct),noi:num(u.noi),incomeValue:num(u.incomeValue),commercial:!!u.commercial,arvSource:str(u.arvSource),savedAt:num(u.savedAt),comps:comps});
 }
 function normReview(r){
  const o={items:{},decision:'',reviewer:'',notes:'',ack:false,decidedAt:null};
@@ -677,11 +684,11 @@ function submitDeal(e){
 }
 
 /* ---------- UNDERWRITE ---------- */
-const UW_DEFAULT={arv:'',repairs:'',costs:'',fee:'',arvSource:''};
+const UW_DEFAULT={arv:'',repairs:'',costs:'',fee:'',arvSource:'',annualIncome:'',vacancyPct:'',annualExpenses:'',capRatePct:''};
 const RENTCAST_WORKER='https://housechaserapi.couple4fun4112.workers.dev';
 let rentcastCache={};let rentcastCurrent=null;let currentComps=[];
 let editingCompId='';
-function setUWFields(o){$('arv').value=o.arv??'';$('repairs').value=o.repairs??'';$('costs').value=o.costs??'';$('fee').value=o.fee??'';$('arvSource').value=o.arvSource||''}
+function setUWFields(o){$('arv').value=o.arv??'';$('repairs').value=o.repairs??'';$('costs').value=o.costs??'';$('fee').value=o.fee??'';$('arvSource').value=o.arvSource||'';$('annualIncome').value=o.annualIncome??'';$('vacancyPct').value=o.vacancyPct??'';$('annualExpenses').value=o.annualExpenses??'';$('capRatePct').value=o.capRatePct??''}
 function resetCompForm(){
  editingCompId='';
  $('c_address').value='';$('c_price').value='';$('c_distance').value='';$('c_sqft').value='';
@@ -786,16 +793,36 @@ function useCompsForArv(){
  toast('ARV set from comps average');
 }
 function readUW(){
- const errs=[];const out={};
- [['arv','Estimated ARV',true],['repairs','Estimated repairs',false],['costs','Closing & other costs',false],['fee','Assignment fee',false]].forEach(([id,label,req])=>{
+ const errs=[],out={};
+ [['arv','Estimated ARV',false],['repairs','Estimated repairs',false],['costs','Closing & other costs',false],['fee','Assignment fee',false]].forEach(([id,label,req])=>{
   const raw=$(id).value.trim();
-  if(raw===''){if(req){errs.push(label+' is required.');out[id]=null}else out[id]=0;markInvalid(id,req);return}
+  if(raw===''){out[id]=0;if(id==='arv')out[id]=null;markInvalid(id,false);return}
   const n=num(raw);
   if(n===null||n<0||n>1e10){errs.push(label+' must be a number from 0 to 10,000,000,000.');out[id]=null;markInvalid(id,true)}
   else{out[id]=n;markInvalid(id,false)}
  });
- if(out.arv!==null&&out.arv<=0){errs.push('Estimated ARV must be greater than 0.');out.arv=null;markInvalid('arv',true)}
- return {errs,v:out};
+ const optional=[['annualIncome','Annual gross scheduled income',0,1e10],['vacancyPct','Vacancy / credit loss',0,100],['annualExpenses','Annual operating expenses',0,1e10],['capRatePct','Target cap rate',0.1,30]];
+ let anyCommercial=false;
+ optional.forEach(([id,label,min,max])=>{
+  const raw=$(id).value.trim();if(raw!=='')anyCommercial=true;
+  if(raw===''){out[id]=null;markInvalid(id,false);return}
+  const n=num(raw);
+  if(n===null||n<min||n>max){errs.push(label+' must be between '+min+' and '+max+'.');out[id]=null;markInvalid(id,true)}
+  else{out[id]=n;markInvalid(id,false)}
+ });
+ const commercialValid=optional.every(([id])=>out[id]!==null);
+ if(anyCommercial&&!commercialValid)errs.push('Complete all four income-based inputs to calculate a commercial value.');
+ if(commercialValid){
+  const egi=out.annualIncome*(1-out.vacancyPct/100);
+  out.noi=egi-out.annualExpenses;
+  out.incomeValue=out.noi/(out.capRatePct/100);
+  out.commercial=true;
+  if(out.incomeValue<=0)errs.push('Income-based value is zero or negative. Review income, expenses, and cap rate.');
+  if(out.arv==null){out.arv=out.incomeValue;if(!$('arvSource').value.trim())$('arvSource').value='Income approach: NOI divided by target cap rate ('+out.capRatePct+'%).'}
+ }else{out.noi=null;out.incomeValue=null;out.commercial=false}
+ if(out.arv==null&&!commercialValid)errs.push('Enter an ARV estimate or complete all four income-based underwriting inputs.');
+ if(out.arv!=null&&out.arv<=0){errs.push('Estimated ARV / income value must be greater than 0.');out.arv=null;markInvalid('arv',true)}
+ return {errs,v:out,commercialValid};
 }
 function calcAndRender(){
  const {errs,v}=readUW();

@@ -318,6 +318,7 @@ details summary{cursor:pointer;color:var(--green);padding:6px 0}
 <div><label for="b_minYear">Minimum year built</label><input id="b_minYear" type="number" min="1800" max="2100" step="1"></div>
 <div><label for="b_maxYear">Maximum year built</label><input id="b_maxYear" type="number" min="1800" max="2100" step="1"></div>
 <div><label for="b_minOccupancy">Minimum occupancy (%)</label><input id="b_minOccupancy" type="number" min="0" max="100" step="0.1"></div>
+<div><label for="b_minCapRate">Minimum cap rate (%)</label><input id="b_minCapRate" type="number" min="0.1" max="30" step="0.1"></div>
 </div>
 <div class="row">
 <div><label for="b_strategy">Preferred strategy</label><select id="b_strategy"><option value="any">Not specified / flexible</option><option value="value-add">Value-add</option><option value="stabilized">Stabilized / cash flow</option><option value="development">Development / land</option><option value="distressed">Distressed / turnaround</option><option value="wholesale">Wholesale / quick acquisition</option></select></div>
@@ -477,7 +478,7 @@ function normBuyer(b){
  o.market=str(b.market);o.type=str(b.type);o.max=num(b.max);o.criteria=str(b.criteria);
  o.minPrice=num(b.minPrice);o.minAcres=num(b.minAcres);o.maxAcres=num(b.maxAcres);
  o.status=['active','paused','unknown'].includes(b.status)?b.status:'unknown';
- o.minUnits=num(b.minUnits);o.maxUnits=num(b.maxUnits);o.minPads=num(b.minPads);o.maxPads=num(b.maxPads);o.minYearBuilt=num(b.minYearBuilt);o.maxYearBuilt=num(b.maxYearBuilt);o.minOccupancy=num(b.minOccupancy);
+ o.minUnits=num(b.minUnits);o.maxUnits=num(b.maxUnits);o.minPads=num(b.minPads);o.maxPads=num(b.maxPads);o.minYearBuilt=num(b.minYearBuilt);o.maxYearBuilt=num(b.maxYearBuilt);o.minOccupancy=num(b.minOccupancy);o.minCapRate=num(b.minCapRate);
  o.strategy=['any','value-add','stabilized','development','distressed','wholesale'].includes(b.strategy)?b.strategy:'any';
  o.acceptsAssignment=['yes','no','depends','unknown'].includes(b.acceptsAssignment)?b.acceptsAssignment:'unknown';
  o.pofStatus=['not-requested','unverified','verified'].includes(b.pofStatus)?b.pofStatus:'not-requested';
@@ -942,6 +943,7 @@ function buyerCard(b){
  +((b.minPads!=null||b.maxPads!=null)?'<div class="small">Park pads: '+(b.minPads??'Any')+' to '+(b.maxPads??'Any')+'</div>':'')
  +((b.minYearBuilt!=null||b.maxYearBuilt!=null)?'<div class="small">Year built: '+(b.minYearBuilt??'Any')+' to '+(b.maxYearBuilt??'Any')+'</div>':'')
  +(b.minOccupancy!=null?'<div class="small">Minimum occupancy: '+esc(fmtNum(b.minOccupancy))+'%</div>':'')
+ +(b.minCapRate!=null?'<div class="small">Minimum cap rate: '+esc(fmtNum(b.minCapRate))+'%</div>':'')
  +'<div class="small">Assignment: '+esc(({yes:'Accepts',no:'Does not accept',depends:'Depends on structure',unknown:'Not confirmed'})[b.acceptsAssignment]||'Not confirmed')+' · POF: '+esc(b.pofStatus||'not requested')+'</div>'
  +(b.lastVerified?'<div class="small">Criteria last checked: '+esc(b.lastVerified)+'</div>':'')
  +(b.contact?'<div class="small">Contact: '+esc(b.contact)+'</div>':'')
@@ -960,7 +962,7 @@ function submitBuyer(e){
  const errs=[],bad=[];
  const name=$('b_name').value.trim();
  if(!name){errs.push('Buyer / business name is required.');bad.push('b_name')}
- const fields=[['b_max','Max purchase price'],['b_min','Min purchase price'],['b_minAcres','Min acreage'],['b_maxAcres','Max acreage'],['b_minUnits','Minimum units'],['b_maxUnits','Maximum units'],['b_minPads','Minimum pads'],['b_maxPads','Maximum pads'],['b_minYear','Minimum year built'],['b_maxYear','Maximum year built'],['b_minOccupancy','Minimum occupancy']];
+ const fields=[['b_max','Max purchase price'],['b_min','Min purchase price'],['b_minAcres','Min acreage'],['b_maxAcres','Max acreage'],['b_minUnits','Minimum units'],['b_maxUnits','Maximum units'],['b_minPads','Minimum pads'],['b_maxPads','Maximum pads'],['b_minYear','Minimum year built'],['b_maxYear','Maximum year built'],['b_minOccupancy','Minimum occupancy'],['b_minCapRate','Minimum cap rate']];
  const vals={};
  fields.forEach(([id,label])=>{const raw=$(id).value.trim();if(raw===''){vals[id]=null;return}const n=num(raw);if(n===null||n<0||n>1e10){errs.push(label+' must be a number of 0 or more.');bad.push(id)}else vals[id]=n});
  if(vals.b_max!=null&&vals.b_min!=null&&vals.b_min>vals.b_max){errs.push('Min price cannot be greater than max price.');bad.push('b_min')}
@@ -971,10 +973,11 @@ function submitBuyer(e){
  if(vals.b_maxYear!=null&&(vals.b_maxYear<1800||vals.b_maxYear>2100||!Number.isInteger(vals.b_maxYear))){errs.push('Maximum year built must be a whole year no later than 2100.');bad.push('b_maxYear')}
  if(vals.b_minYear!=null&&vals.b_maxYear!=null&&vals.b_minYear>vals.b_maxYear){errs.push('Minimum year built cannot be greater than maximum year built.');bad.push('b_minYear')}
  if(vals.b_minOccupancy!=null&&vals.b_minOccupancy>100){errs.push('Minimum occupancy cannot exceed 100%.');bad.push('b_minOccupancy')}
- ['b_name','b_max','b_min','b_minAcres','b_maxAcres','b_minUnits','b_maxUnits','b_minPads','b_maxPads','b_minYear','b_maxYear','b_minOccupancy'].forEach(id=>markInvalid(id,bad.includes(id)));
+ if(vals.b_minCapRate!=null&&(vals.b_minCapRate<=0||vals.b_minCapRate>30)){errs.push('Minimum cap rate must be greater than 0 and no more than 30%.');bad.push('b_minCapRate')}
+ ['b_name','b_max','b_min','b_minAcres','b_maxAcres','b_minUnits','b_maxUnits','b_minPads','b_maxPads','b_minYear','b_maxYear','b_minOccupancy','b_minCapRate'].forEach(id=>markInvalid(id,bad.includes(id)));
  showErrors('buyerErr',errs);
  if(errs.length){$(bad[0]).focus();return}
- const rec={name,market:$('b_market').value.trim(),type:$('b_type').value,max:vals.b_max,minPrice:vals.b_min,minAcres:vals.b_minAcres,maxAcres:vals.b_maxAcres,status:$('b_status').value,minUnits:vals.b_minUnits,maxUnits:vals.b_maxUnits,minPads:vals.b_minPads,maxPads:vals.b_maxPads,minYearBuilt:vals.b_minYear,maxYearBuilt:vals.b_maxYear,minOccupancy:vals.b_minOccupancy,strategy:$('b_strategy').value,acceptsAssignment:$('b_assignment').value,pofStatus:$('b_pof').value,lastVerified:$('b_lastVerified').value,contact:$('b_contact').value.trim(),criteria:$('b_criteria').value,verified:$('b_verified').checked,verifiedNote:$('b_vnote').value.trim()};
+ const rec={name,market:$('b_market').value.trim(),type:$('b_type').value,max:vals.b_max,minPrice:vals.b_min,minAcres:vals.b_minAcres,maxAcres:vals.b_maxAcres,status:$('b_status').value,minUnits:vals.b_minUnits,maxUnits:vals.b_maxUnits,minPads:vals.b_minPads,maxPads:vals.b_maxPads,minYearBuilt:vals.b_minYear,maxYearBuilt:vals.b_maxYear,minOccupancy:vals.b_minOccupancy,minCapRate:vals.b_minCapRate,strategy:$('b_strategy').value,acceptsAssignment:$('b_assignment').value,pofStatus:$('b_pof').value,lastVerified:$('b_lastVerified').value,contact:$('b_contact').value.trim(),criteria:$('b_criteria').value,verified:$('b_verified').checked,verifiedNote:$('b_vnote').value.trim()};
  if(editingBuyer){const b=buyers.find(x=>x.id===editingBuyer);if(b)Object.assign(b,rec);toast('Buyer profile updated')}
  else{buyers.push(normBuyer(Object.assign({id:uid(),createdAt:Date.now()},rec)));toast('Buyer profile saved')}
  saveBuyers();resetBuyerForm();renderBuyerList();renderScoutBuyerOptions();
@@ -989,7 +992,7 @@ function editBuyer(id){
  $('b_minAcres').value=b.minAcres!=null?b.minAcres:'';$('b_maxAcres').value=b.maxAcres!=null?b.maxAcres:'';
  $('b_status').value=b.status||'unknown';$('b_minUnits').value=b.minUnits??'';$('b_maxUnits').value=b.maxUnits??'';
  $('b_minPads').value=b.minPads??'';$('b_maxPads').value=b.maxPads??'';
- $('b_minYear').value=b.minYearBuilt??'';$('b_maxYear').value=b.maxYearBuilt??'';$('b_minOccupancy').value=b.minOccupancy??'';
+ $('b_minYear').value=b.minYearBuilt??'';$('b_maxYear').value=b.maxYearBuilt??'';$('b_minOccupancy').value=b.minOccupancy??'';$('b_minCapRate').value=b.minCapRate??'';
  $('b_strategy').value=b.strategy||'any';$('b_assignment').value=b.acceptsAssignment||'unknown';
  $('b_pof').value=b.pofStatus||'not-requested';$('b_lastVerified').value=b.lastVerified||'';
  $('b_contact').value=b.contact;$('b_criteria').value=b.criteria;$('b_verified').checked=b.verified;$('b_vnote').value=b.verifiedNote;
@@ -1094,6 +1097,15 @@ function evalOccupancy(b,d){
  if(d.occupancy<b.minOccupancy)return {res:'fail',detail:'Occupancy '+fmtNum(d.occupancy)+'% is below buyer minimum '+fmtNum(b.minOccupancy)+'%'};
  return {res:'pass',detail:'Occupancy '+fmtNum(d.occupancy)+'% meets buyer minimum'};
 }
+function evalCapRate(b,d){
+ if(b.minCapRate==null)return {res:'na'};
+ if(!d.uw||!d.uw.commercial||d.uw.noi==null)return {res:'unknown',detail:'Income-based underwriting is not saved; buyer cap-rate fit cannot be calculated'};
+ const price=d.ask!=null?d.ask+(num(d.uw.fee)||0):null;
+ if(price==null||price<=0)return {res:'unknown',detail:'Seller ask and target assignment fee are needed to estimate buyer cap rate'};
+ const actual=d.uw.noi/price*100;
+ if(actual<b.minCapRate)return {res:'fail',detail:'Indicative cap rate '+fmtNum(actual)+'% is below buyer minimum '+fmtNum(b.minCapRate)+'%'};
+ return {res:'pass',detail:'Indicative cap rate '+fmtNum(actual)+'% meets buyer minimum '+fmtNum(b.minCapRate)+'%'};
+}
 function evalBuyingStatus(b){
  if(b.status==='active')return {res:'pass',detail:'Buyer is marked as actively buying'};
  if(b.status==='paused')return {res:'fail',detail:'Buyer is marked as paused'};
@@ -1105,7 +1117,7 @@ function evalAssignment(b){
  return {res:'unknown',detail:b.acceptsAssignment==='depends'?'Buyer requires deal-specific confirmation of the transaction structure':'Assignment acceptance has not been confirmed'};
 }
 function evaluate(b,d){
- const checks=[['Buying status',evalBuyingStatus(b)],['Assignment terms',evalAssignment(b)],['Geography',evalGeo(b,d)],['Property type',evalType(b,d)],['Price',evalPrice(b,d)],['Acreage',evalAcres(b,d)],['Multifamily units',evalUnits(b,d)],['Park pads',evalPads(b,d)],['Year built',evalYearBuilt(b,d)],['Occupancy',evalOccupancy(b,d)]];
+ const checks=[['Buying status',evalBuyingStatus(b)],['Assignment terms',evalAssignment(b)],['Geography',evalGeo(b,d)],['Property type',evalType(b,d)],['Price',evalPrice(b,d)],['Acreage',evalAcres(b,d)],['Multifamily units',evalUnits(b,d)],['Park pads',evalPads(b,d)],['Year built',evalYearBuilt(b,d)],['Occupancy',evalOccupancy(b,d)],['Cap rate',evalCapRate(b,d)]];
  const active=checks.filter(c=>c[1].res!=='na');
  let status;
  if(!active.length)status='nocrit';

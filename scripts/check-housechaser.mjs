@@ -32,7 +32,7 @@ if (check.status !== 0) {
   process.stderr.write(check.stderr || check.stdout);
   process.exit(check.status || 1);
 }
-for (const required of ['function evalUnits(b,d)', 'function evalPads(b,d)', 'function applyBuyerScoutFilters()', 'targetBuyerId:scoutTargetBuyerId', 'function normOffer(o)', 'function offerDraftText(d,o)', 'function saveOfferDraft(copyAfter)', 'function approveOfferDraft()', 'function buyerPackageText(d,b)', 'function copyDispositionPackage()']) {
+for (const required of ['function evalUnits(b,d)', 'function evalPads(b,d)', 'function applyBuyerScoutFilters()', 'targetBuyerId:scoutTargetBuyerId', 'function normOffer(o)', 'function offerDraftText(d,o)', 'function saveOfferDraft(copyAfter)', 'function approveOfferDraft()', 'function buyerPackageText(d,b)', 'function copyDispositionPackage()', "d.sourceStatus!=='active"]) {
   if (!appScript.includes(required)) throw new Error('Missing buyer-first acquisition feature: ' + required);
 }
 console.log('HouseChaser smoke checks passed: inline JavaScript parses, HTML IDs are unique, and buyer/property acquisition controls and matching functions are present.');

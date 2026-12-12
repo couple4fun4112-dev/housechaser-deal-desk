@@ -16,7 +16,7 @@ if (duplicates.length) throw new Error('Duplicate HTML IDs: ' + [...new Set(dupl
 const requiredBuyerFields = [
   'b_name','b_market','b_type','b_max','b_min','b_minAcres','b_maxAcres',
   'b_status','b_minUnits','b_maxUnits','b_minPads','b_maxPads',
-  'b_strategy','b_assignment','b_pof','b_lastVerified','b_minYear','b_maxYear','b_minOccupancy','b_minCapRate',
+  'b_strategy','b_assignment','b_pof','b_lastVerified','b_minYear','b_maxYear','b_minOccupancy','b_minCapRate','b_minCapRate',
   'b_contact','b_criteria','b_verified','b_vnote',
   'f_address','f_location','f_county','f_ask','f_acres','f_units','f_pads','f_type','f_sourceStatus','f_sourceDate','f_lastVerified','f_yearBuilt','f_occupancy','annualIncome','vacancyPct','annualExpenses','capRatePct','commercialResults'
 ];

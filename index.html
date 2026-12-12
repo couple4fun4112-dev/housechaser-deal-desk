@@ -631,8 +631,9 @@ function validateDeal(){
 function setStatus(d,status){
  if(d.status===status)return true;
  if(d.status==='Approved'&&approved(d)){
-  if(!confirm('This lead is human-approved. Changing its status will reopen the approval review. Continue?'))return false;
+  if(!confirm('This lead is human-approved. Changing its status will reopen the approval review and revoke any offer approval. Continue?'))return false;
   d.review.decision='';d.review.decidedAt=null;d.review.ack=false;
+  if(d.offer){d.offer.approved=false;d.offer.approvedAt=null;d.offer.approvedBy=''};
  }
  if(status==='Approved'&&!approved(d))return false;
  if(d.status==='Passed'&&d.review&&d.review.decision==='pass'){d.review.decision='';d.review.decidedAt=null}

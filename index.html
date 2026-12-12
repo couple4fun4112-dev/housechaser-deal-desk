@@ -1628,7 +1628,7 @@ document.addEventListener('change',e=>{
  if(t.id==='importFile'){importData(t.files[0]);t.value='';return}
  const c=t.dataset&&t.dataset.change;if(!c)return;
  if(c==='deal-status'){const d=deals.find(x=>x.id===t.dataset.id);if(!d)return;if(!setStatus(d,t.value)){t.value=d.status;return}d.updatedAt=Date.now();saveDeals();renderDealList();return}
- if(c==='match-select'){ctx.match=t.value;interestForm=null;renderMatchOut();return}
+ if(c==='match-select'){ctx.match=t.value;interestForm=null;dispositionBuyerId='';renderMatchOut();return}
  if(c==='approve-select'){ctx.approve=t.value;renderApproveOut();return}
  if(c==='chk-state'||c==='chk-note'){const d=deals.find(x=>x.id===ctx.approve);if(!d||isLocked(getReview(d)))return;const r=ensureReview(d);const id=t.dataset.item;const cur=r.items[id]||{state:'',note:''};if(c==='chk-state')cur.state=t.value;else cur.note=t.value;r.items[id]=cur;saveDeals();updateApproveSummary();return}
  }catch(err){toast('Something went wrong. Please try again.',true)}

@@ -833,8 +833,8 @@ function calcAndRender(){
  $('uwErr').innerHTML=(errs.length?'<div class="err" role="alert"><ul>'+errs.map(e=>'<li>'+esc(e)+'</li>').join('')+'</ul></div>':'')+warns.map(w=>'<div class="warn">'+esc(w)+'</div>').join('');
  if(commercialValid){
   const maxAcq=v.incomeValue-v.repairs-v.costs-v.fee;
-  $('commercialResults').innerHTML='<div class="facts"><div><b>'+esc(money(v.annualIncome*(1-v.vacancyPct/100)))+'</b><span>Effective gross income</span></div><div><b>'+esc(money(v.noi))+'</b><span>Net operating income (NOI)</span></div><div><b>'+esc(money(v.incomeValue))+'</b><span>Income-based value</span></div><div><b>'+esc(money(maxAcq))+'</b><span>Maximum acquisition price</span></div></div><div class="small">Formula: (gross income − vacancy loss − operating expenses) ÷ cap rate = income value. Then subtract repairs / capital expenditures, closing costs, and assignment fee. This is a screening estimate; verify trailing financials, rent roll, taxes, insurance, utilities, payroll, reserves, and market cap rates.</div>';
   $('results').innerHTML='<div class="card"><h3>Commercial acquisition analysis</h3><div class="metric">'+esc(money(v.noi))+'</div><div class="small">Annual net operating income</div><hr><div class="metric sec">'+esc(money(v.incomeValue))+'</div><div class="small">Income-based value at '+esc(fmtNum(v.capRatePct))+'% cap rate</div><div class="math"><div><span>Effective gross income</span><span>'+esc(money(v.annualIncome*(1-v.vacancyPct/100)))+'</span></div><div><span>− Operating expenses</span><span>'+esc(money(v.annualExpenses))+'</span></div><div class="tot"><span>= NOI</span><span>'+esc(money(v.noi))+'</span></div><div><span>÷ Cap rate</span><span>'+esc(fmtNum(v.capRatePct))+'%</span></div><div class="tot"><span>= Income value</span><span>'+esc(money(v.incomeValue))+'</span></div><div><span>− Repairs / capital expenditures</span><span>'+esc(money(v.repairs))+'</span></div><div><span>− Closing &amp; other costs</span><span>'+esc(money(v.costs))+'</span></div><div><span>− Assignment fee</span><span>'+esc(money(v.fee))+'</span></div><div class="tot"><span>= Maximum acquisition price</span><span>'+esc(money(maxAcq))+'</span></div></div><div class="warn">This income approach replaces the residential 65% / 70% / 75% rule for this calculation. It is only as reliable as the income, expense, vacancy, and cap-rate inputs.</div></div>';
+  if(errs.length)return null;
   return Object.assign(v,{maxAcquisition:maxAcq});
  }
  $('commercialResults').textContent='Enter all four income-based inputs to calculate NOI and an income-based value. The residential MAO scenarios remain separate.';
@@ -1713,7 +1713,7 @@ document.addEventListener('change',e=>{
 });
 document.addEventListener('input',e=>{
  const t=e.target;
- if(['arv','repairs','costs','fee'].includes(t.id))calcAndRender();
+ if(['arv','repairs','costs','fee','annualIncome','vacancyPct','annualExpenses','capRatePct'].includes(t.id))calcAndRender();
  else if(t.id==='q'){leadView.q=t.value;renderDealList()}
 });
 $('matchDeal').setAttribute('data-change','match-select');

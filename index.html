@@ -574,7 +574,8 @@ function dealCard(d){
  const src=safeUrl(d.source);
  const vi=verifiedCount(d.id);
  let uwLine='';
- if(d.uw){const m=calcMao(d.uw,70);uwLine='<div class="small">Underwriting saved'+(d.uw.savedAt?' '+esc(fmtDate(d.uw.savedAt)):'')+': ARV '+esc(money(d.uw.arv))+' &middot; 70% investor MAO '+esc(money(m.investor))+' &middot; 70% max acquisition '+esc(money(m.contract))+'</div>'}
+ if(d.uw&&d.uw.commercial){const max=d.uw.incomeValue-d.uw.repairs-d.uw.costs-d.uw.fee;uwLine='<div class="small">Commercial underwriting saved'+(d.uw.savedAt?' '+esc(fmtDate(d.uw.savedAt)):'')+': NOI '+esc(money(d.uw.noi))+' &middot; Income value '+esc(money(d.uw.incomeValue))+' &middot; Max acquisition '+esc(money(max))+'</div>'}
+ else if(d.uw){const m=calcMao(d.uw,70);uwLine='<div class="small">Underwriting saved'+(d.uw.savedAt?' '+esc(fmtDate(d.uw.savedAt)):'')+': ARV '+esc(money(d.uw.arv))+' &middot; 70% investor MAO '+esc(money(m.investor))+' &middot; 70% max acquisition '+esc(money(m.contract))+'</div>'}
  const rv=d.review&&d.review.decision;
  return '<div class="card lead" data-id="'+esc(d.id)+'">'
  +'<h3>'+esc(d.address||'(no address)')+(d.priority?' <span class="badge prio">PRIORITY</span>':'')+(d.sample?' <span class="badge sample">SAMPLE - UNVERIFIED</span>':'')+'</h3>'
@@ -1145,7 +1146,8 @@ function interestBadge(i){return i.status==='verified'?'<span class="badge verif
 let interestForm=null;
 let dispositionBuyerId='';
 function buyerPackageText(d,b){
- const ev=evaluate(b,d),m=d.uw?calcMao(d.uw,70):null;
+ const ev=evaluate(b,d),m=d.uw&&!d.uw.commercial?calcMao(d.uw,70):null;
+ const commercialMax=d.uw&&d.uw.commercial?d.uw.incomeValue-d.uw.repairs-d.uw.costs-d.uw.fee:null;
  const buyerPrice=d.uw&&d.ask!=null?d.ask+(num(d.uw.fee)||0):null;
  const open=outstanding(getReview(d)),comps=d.uw&&Array.isArray(d.uw.comps)?d.uw.comps:[];
  return [
@@ -1158,10 +1160,12 @@ function buyerPackageText(d,b){
   'Seller asking price: '+money(d.ask),
   'Indicative buyer price (ask + target assignment fee): '+(buyerPrice!=null?money(buyerPrice):'Not calculated'),
   '','UNDERWRITING (70% screening scenario)',
-  'ARV / value input: '+(d.uw?money(d.uw.arv):'Not entered'),
+  'ARV / value input: '+(d.uw?money(d.uw.commercial?d.uw.incomeValue:d.uw.arv):'Not entered'),
   'ARV source: '+(d.uw&&d.uw.arvSource?d.uw.arvSource:'Not recorded'),
-  'Investor MAO: '+(m?money(m.investor):'Not calculated'),
-  'Maximum acquisition price after target assignment fee: '+(m?money(m.contract):'Not calculated'),
+  'Annual NOI: '+(d.uw&&d.uw.commercial?money(d.uw.noi):'Not calculated'),
+  'Income-based value: '+(d.uw&&d.uw.commercial?money(d.uw.incomeValue):'Not applicable'),
+  'Investor MAO: '+(m?money(m.investor):'Not applicable / not calculated'),
+  'Maximum acquisition price after costs and target assignment fee: '+(commercialMax!=null?money(commercialMax):m?money(m.contract):'Not calculated'),
   'Repairs estimate: '+(d.uw?money(d.uw.repairs):'Not entered'),
   'Closing / other costs: '+(d.uw?money(d.uw.costs):'Not entered'),
   'Target assignment fee: '+(d.uw?money(d.uw.fee):'Not entered'),
@@ -1299,7 +1303,7 @@ function renderApproveOut(){
  const mc=buyers.length?computeMatches(d).fit.length:0;
  let h='<div class="card"><h3>'+esc(d.address)+'</h3><div class="muted">'+esc(d.location)+'</div><div style="margin-top:6px"><span class="badge status">'+esc(d.status.toUpperCase())+'</span></div>'
   +'<div class="small" style="margin-top:6px"><b>System indicators (informational only - you must still check each item yourself):</b><br>'
-  +'Underwriting: '+(d.uw?'saved'+(d.uw.savedAt?' '+esc(fmtDate(d.uw.savedAt)):'')+' (70% max acquisition '+esc(money(calcMao(d.uw,70).contract))+')':'not saved yet')
+  +'Underwriting: '+(d.uw?(d.uw.commercial?'commercial saved · NOI '+esc(money(d.uw.noi))+' · max acquisition '+esc(money(d.uw.incomeValue-d.uw.repairs-d.uw.costs-d.uw.fee)):'saved'+(d.uw.savedAt?' '+esc(fmtDate(d.uw.savedAt)):'')+' (70% max acquisition '+esc(money(calcMao(d.uw,70).contract))+')'):'not saved yet')
   +' &middot; Possible buyer matches: '+mc+' &middot; Verified buyer interest recorded: '+verifiedCount(d.id)+'</div>'
   +'<div class="actions" style="margin-top:8px"><button class="sm" data-action="uw-deal" data-id="'+esc(d.id)+'">Open underwriting</button><button class="sm" data-action="match-deal" data-id="'+esc(d.id)+'">Open buyer match</button></div></div>';
  if(r.decision==='approve')h+='<div class="notice"><b>APPROVED TO PROCEED</b> by '+esc(r.reviewer)+' on '+esc(fmtDate(r.decidedAt))+'. This is a human decision recorded in this browser; the app has not contacted any seller or buyer.'+(r.notes?'<br>Notes: '+esc(r.notes):'')+'<div class="actions" style="margin-top:8px"><button data-action="reopen-review">Reopen review</button></div></div>';

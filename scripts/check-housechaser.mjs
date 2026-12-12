@@ -45,6 +45,11 @@ syntaxCheck(worker, 'housechaser-data-worker-check.mjs');
 for (const required of ['async function authenticate(request, env)', 'claims.iss !== issuer', 'claims.aud.includes(aud)', 'WHERE tenant_id=? AND record_type=?', 'function canWrite(role)', 'record.created', 'record.updated', 'record.deleted', 'x-housechaser-tenant', 'requestedTenant', 'access-control-allow-credentials']) {
   if (!worker.includes(required)) throw new Error('Missing shared-data API security feature: ' + required);
 }
+const client = fs.readFileSync('backend/client.mjs', 'utf8');
+syntaxCheck(client, 'housechaser-api-client-check.mjs');
+for (const required of ['export class HouseChaserAPI', 'credentials: \'include\'', 'x-housechaser-tenant', 'async request(path', 'update(type, id, payload, version)', 'assertType(type)']) {
+  if (!client.includes(required)) throw new Error('Missing shared API client safeguard: ' + required);
+}
 const schema = fs.readFileSync('backend/schema.sql', 'utf8');
 for (const required of ['CREATE TABLE IF NOT EXISTS tenants', 'CREATE TABLE IF NOT EXISTS memberships', 'CREATE TABLE IF NOT EXISTS records', 'CREATE TABLE IF NOT EXISTS audit_log', 'PRIMARY KEY (tenant_id, record_type, id)']) {
   if (!schema.includes(required)) throw new Error('Missing D1 schema component: ' + required);

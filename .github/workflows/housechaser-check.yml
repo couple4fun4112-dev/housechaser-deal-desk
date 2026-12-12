@@ -1,0 +1,21 @@
+name: HouseChaser smoke checks
+
+on:
+  push:
+    branches:
+      - "revamp/**"
+  pull_request:
+    branches:
+      - main
+      - "revamp/**"
+
+jobs:
+  smoke-check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Check inline app JavaScript and Buyer Vault markup
+        run: node scripts/check-housechaser.mjs

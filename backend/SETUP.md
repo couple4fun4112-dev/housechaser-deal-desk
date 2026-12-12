@@ -10,7 +10,8 @@ This is a separate Cloudflare Worker and D1 database. It does not modify the exi
 - Every record query and write is scoped by the authenticated tenant ID.
 - Roles: owner/admin/member/viewer. Viewers are read-only; only owner/admin can delete.
 - Every create/update/delete writes an audit event.
-- The API never accepts a tenant ID from the browser. Tenant identity comes from the verified membership.
+- The browser may request a workspace using `X-HouseChaser-Tenant`, but the Worker independently verifies that the authenticated email has an active membership in that tenant. An arbitrary tenant ID is rejected.
+- Credentialed CORS is restricted to the exact configured `APP_ORIGIN`; the browser must use credentialed requests through the Cloudflare Access-protected hostname.
 - Record payloads are JSON so the existing browser data can be migrated without losing its current shape.
 
 ## Before deployment
@@ -42,7 +43,7 @@ Do not put Access secrets, API keys, or user credentials in Git. The Access JWT 
 
 All routes except `/health` require a valid Cloudflare Access JWT.
 
-- `GET /api/me`: current authenticated user and tenant.
+- `GET /api/me`: current authenticated user and tenant. Send `X-HouseChaser-Tenant: <tenant-id>` to select another workspace the user belongs to; the server verifies membership before returning data.
 - `GET /api/records/deal`, `/buyer`, `/interest`, `/offer`, `/transaction`: list up to 500 tenant-scoped records.
 - `GET /api/records/{type}/{id}`: retrieve one record.
 - `POST /api/records/{type}`: body `{"id":"optional-existing-id","payload":{...}}`.
@@ -54,7 +55,7 @@ Allowed types are deal, buyer, interest, offer, and transaction. Payloads are JS
 ## Important release gates
 
 - This is an initial shared-record API, not a complete production SaaS security review.
-- A user with memberships in multiple tenants is currently mapped to the oldest membership; implement explicit tenant switching before inviting multi-tenant users.
+- Validate Cloudflare Access browser-cookie behavior and preflight requests on the actual configured hostname before connecting the app. Use `credentials: 'include'` in browser fetch requests and the `X-HouseChaser-Tenant` header when selecting a workspace.
 - Add rate limiting, backup/restore drills, monitoring, subscription/billing, and formal security review before commercial launch.
 - The browser app is not connected to this API yet. Do not switch app storage or migrate local records until a tested import/export and conflict-resolution flow is built.
 - Never expose a database binding, Access audience secret, or provider API key in frontend code.

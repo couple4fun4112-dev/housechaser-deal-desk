@@ -1318,7 +1318,7 @@ function renderApproveOut(){
   +'<div><label for="ofRole">Recipient role *</label><select id="ofRole">'+roleOpts.map(x=>'<option value="'+x[0]+'"'+(of.recipientRole===x[0]?' selected':'')+'>'+esc(x[1])+'</option>').join('')+'</select></div>'
   +'<div><label for="ofEmail">Email</label><input id="ofEmail" type="email" maxlength="200" value="'+esc(of.email)+'"></div>'
   +'<div><label for="ofPhone">Phone</label><input id="ofPhone" type="tel" maxlength="40" value="'+esc(of.phone)+'"></div></div>'
-  +'<div class="row"><div><label for="ofPrice">Proposed purchase price ($) *</label><input id="ofPrice" type="number" min="0" step="any" value="'+(of.offerPrice!=null?esc(of.offerPrice):d.uw?esc(calcMao(d.uw,70).contract):'')+'"></div>'
+  +'<div class="row"><div><label for="ofPrice">Proposed purchase price ($) *</label><input id="ofPrice" type="number" min="0" step="any" value="'+(of.offerPrice!=null?esc(of.offerPrice):d.uw?(d.uw.commercial?esc(d.uw.incomeValue-d.uw.repairs-d.uw.costs-d.uw.fee):esc(calcMao(d.uw,70).contract)):'')+'"></div>'
   +'<div><label for="ofEarnest">Earnest money ($)</label><input id="ofEarnest" type="number" min="0" step="any" value="'+(of.earnestMoney!=null?esc(of.earnestMoney):'')+'"></div>'
   +'<div><label for="ofCloseDays">Target closing days</label><input id="ofCloseDays" type="number" min="1" max="365" step="1" value="'+(of.closeDays!=null?esc(of.closeDays):'')+'"></div>'
   +'<div><label for="ofFinancing">Proposed structure</label><select id="ofFinancing">'+financingOpts.map(x=>'<option value="'+x[0]+'"'+(of.financing===x[0]?' selected':'')+'>'+esc(x[1])+'</option>').join('')+'</select></div></div>'

@@ -17,7 +17,8 @@ const requiredBuyerFields = [
   'b_name','b_market','b_type','b_max','b_min','b_minAcres','b_maxAcres',
   'b_status','b_minUnits','b_maxUnits','b_minPads','b_maxPads',
   'b_strategy','b_assignment','b_pof','b_lastVerified',
-  'b_contact','b_criteria','b_verified','b_vnote'
+  'b_contact','b_criteria','b_verified','b_vnote',
+  'f_address','f_location','f_county','f_ask','f_acres','f_units','f_pads','f_type'
 ];
 for (const id of requiredBuyerFields) {
   if (!ids.includes(id)) throw new Error('Missing Buyer Vault control: ' + id);
@@ -31,4 +32,7 @@ if (check.status !== 0) {
   process.stderr.write(check.stderr || check.stdout);
   process.exit(check.status || 1);
 }
-console.log('HouseChaser smoke checks passed: inline JavaScript parses, HTML IDs are unique, and Buyer Vault controls are present.');
+for (const required of ['function evalUnits(b,d)', 'function evalPads(b,d)', 'function applyBuyerScoutFilters()', 'targetBuyerId:scoutTargetBuyerId']) {
+  if (!appScript.includes(required)) throw new Error('Missing buyer-first acquisition feature: ' + required);
+}
+console.log('HouseChaser smoke checks passed: inline JavaScript parses, HTML IDs are unique, and buyer/property acquisition controls and matching functions are present.');

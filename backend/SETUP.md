@@ -52,6 +52,10 @@ All routes except `/health` require a valid Cloudflare Access JWT.
 
 Allowed types are deal, buyer, interest, offer, and transaction. Payloads are JSON objects. The API enforces a 1 MB request limit.
 
+## Browser client adapter
+
+`backend/client.mjs` exports `HouseChaserAPI`. It accepts an API base URL, optional tenant ID, and optional fetch implementation. It provides identity, list, get, create, update, and delete methods. Requests use `credentials: 'include'`, no-store caching, and the membership-checked workspace header. The adapter is not imported by the current Pages app yet; it is a staged integration component and has no configured API hostname.
+
 ## Important release gates
 
 - This is an initial shared-record API, not a complete production SaaS security review.

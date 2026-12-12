@@ -38,9 +38,11 @@ syntaxCheck(appScript, 'housechaser-inline-check.js');
 for (const required of ['function evalUnits(b,d)', 'function evalPads(b,d)', 'function evalYearBuilt(b,d)', 'function evalOccupancy(b,d)', 'function evalCapRate(b,d)', 'function readUW()', 'function buyerPackageText(d,b)', 'function applyBuyerScoutFilters()', 'targetBuyerId:scoutTargetBuyerId', 'function normOffer(o)', 'function offerDraftText(d,o)', 'function saveOfferDraft(copyAfter)', 'function approveOfferDraft()', 'function buyerPackageText(d,b)', 'function copyDispositionPackage()', 'function recordMarketingAuthorization()', 'const DISPO_STAGES=', "d.dispositionAuthorized=true", "d.sourceStatus!=='active"]) {
   if (!appScript.includes(required)) throw new Error('Missing buyer-first acquisition feature: ' + required);
 }
+if (!appScript.includes("version:3,exportedAt:new Date().toISOString(),deals,buyers,interest,meta")) throw new Error('Backup export must preserve metadata.');
+if (!appScript.includes("meta=(data.meta&&typeof data.meta==='object'&&!Array.isArray(data.meta))?data.meta:{}")) throw new Error('Backup import must restore metadata safely.');
 const worker = fs.readFileSync('backend/worker.js', 'utf8');
 syntaxCheck(worker, 'housechaser-data-worker-check.mjs');
-for (const required of ['async function authenticate(request, env)', 'claims.iss !== issuer', 'claims.aud.includes(aud)', 'WHERE tenant_id=? AND record_type=?', 'function canWrite(role)', 'record.created', 'record.updated', 'record.deleted']) {
+for (const required of ['async function authenticate(request, env)', 'claims.iss !== issuer', 'claims.aud.includes(aud)', 'WHERE tenant_id=? AND record_type=?', 'function canWrite(role)', 'record.created', 'record.updated', 'record.deleted', 'x-housechaser-tenant', 'requestedTenant', 'access-control-allow-credentials']) {
   if (!worker.includes(required)) throw new Error('Missing shared-data API security feature: ' + required);
 }
 const schema = fs.readFileSync('backend/schema.sql', 'utf8');

@@ -1756,13 +1756,15 @@ document.addEventListener('change',e=>{
   const d=deals.find(x=>x.id===t.dataset.id);if(!d)return;
   const next=t.value;
   const idx=DISPO_STAGES.indexOf(next);
-  const buyerInterest=interest.find(i=>i.dealId===d.id&&i.buyerId===d.dispositionBuyerId);
+  const buyerResponses=interest.filter(i=>i.dealId===d.id&&i.buyerId===d.dispositionBuyerId);
+  const hasBuyerResponse=buyerResponses.some(i=>i.status!=='contacted');
+  const hasVerifiedBuyerInterest=buyerResponses.some(i=>i.status==='verified');
   if(['Marketing authorized','Sent to buyer','Buyer responded','Negotiating','Buyer committed','Contract / assignment','Closing','Closed'].includes(next)&&!d.dispositionAuthorized){toast('Record marketing authority before moving this deal into buyer outreach stages.',true);t.value=d.dispositionStage||'Not started';return}
   if(idx>=DISPO_STAGES.indexOf('Sent to buyer')&&!approved(d)){toast('Complete and approve the acquisition diligence review before buyer outreach.',true);t.value=d.dispositionStage||'Not started';return}
   if(next==='Sent to buyer'&&d.dispositionStage!=='Marketing authorized'){toast('Record marketing authorization before marking the package as sent.',true);t.value=d.dispositionStage||'Not started';return}
-  if(next==='Buyer responded'&&(d.dispositionStage!=='Sent to buyer'||!buyerInterest||buyerInterest.status==='contacted')){toast('Record an actual buyer response after the package has been sent.',true);t.value=d.dispositionStage||'Not started';return}
-  if(next==='Negotiating'&&(d.dispositionStage!=='Buyer responded'||!buyerInterest||buyerInterest.status!=='verified')){toast('Record verified buyer interest before moving into negotiation.',true);t.value=d.dispositionStage||'Not started';return}
-  if(next==='Buyer committed'&&(!buyerInterest||buyerInterest.status!=='verified')){toast('Record verified buyer interest for the selected buyer before advancing.',true);t.value=d.dispositionStage||'Not started';return}
+  if(next==='Buyer responded'&&(d.dispositionStage!=='Sent to buyer'||!hasBuyerResponse)){toast('Record an actual buyer response after the package has been sent.',true);t.value=d.dispositionStage||'Not started';return}
+  if(next==='Negotiating'&&(d.dispositionStage!=='Buyer responded'||!hasVerifiedBuyerInterest)){toast('Record verified buyer interest before moving into negotiation.',true);t.value=d.dispositionStage||'Not started';return}
+  if(next==='Buyer committed'&&!hasVerifiedBuyerInterest){toast('Record verified buyer interest for the selected buyer before advancing.',true);t.value=d.dispositionStage||'Not started';return}
   if(next==='Buyer committed'&&d.dispositionStage!=='Negotiating'){toast('Record negotiation before marking the buyer committed.',true);t.value=d.dispositionStage||'Not started';return}
   if(next==='Contract / assignment'&&d.dispositionStage!=='Buyer committed'){toast('Record verified buyer commitment before contract / assignment.',true);t.value=d.dispositionStage||'Not started';return}
   if(['Closing','Closed'].includes(next)&&d.dispositionStage!=='Contract / assignment'&&d.dispositionStage!=='Closing'){toast('Record contract / assignment before closing.',true);t.value=d.dispositionStage||'Not started';return}

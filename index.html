@@ -1062,6 +1062,44 @@ function buyerMini(b){
 }
 function interestBadge(i){return i.status==='verified'?'<span class="badge verified">VERIFIED INTEREST</span>':i.status==='declined'?'<span class="badge declined">DECLINED</span>':'<span class="badge possible">CONTACTED - NOT YET VERIFIED</span>'}
 let interestForm=null;
+let dispositionBuyerId='';
+function buyerPackageText(d,b){
+ const ev=evaluate(b,d),m=d.uw?calcMao(d.uw,70):null;
+ const buyerPrice=d.uw&&d.ask!=null?d.ask+(num(d.uw.fee)||0):null;
+ const open=outstanding(getReview(d)),comps=d.uw&&Array.isArray(d.uw.comps)?d.uw.comps:[];
+ return [
+  'HOUSECHASER | PRIVATE BUYER OPPORTUNITY BRIEF','','Prepared for: '+b.name,
+  'Property: '+d.address,'Location: '+d.location+(d.county?' | '+d.county+' County':''),
+  'Property type: '+(d.type||'Not verified'),'Acreage: '+(d.acres!=null?fmtNum(d.acres):'Not entered'),
+  'Units: '+(d.units!=null?d.units:'Not entered'),'Park pads: '+(d.pads!=null?d.pads:'Not entered'),
+  'Seller asking price: '+money(d.ask),
+  'Indicative buyer price (ask + target assignment fee): '+(buyerPrice!=null?money(buyerPrice):'Not calculated'),
+  '','UNDERWRITING (70% screening scenario)',
+  'ARV / value input: '+(d.uw?money(d.uw.arv):'Not entered'),
+  'ARV source: '+(d.uw&&d.uw.arvSource?d.uw.arvSource:'Not recorded'),
+  'Investor MAO: '+(m?money(m.investor):'Not calculated'),
+  'Maximum acquisition price after target assignment fee: '+(m?money(m.contract):'Not calculated'),
+  'Repairs estimate: '+(d.uw?money(d.uw.repairs):'Not entered'),
+  'Closing / other costs: '+(d.uw?money(d.uw.costs):'Not entered'),
+  'Target assignment fee: '+(d.uw?money(d.uw.fee):'Not entered'),
+  'Comparable sales entered: '+comps.length,
+  ...comps.map((c,i)=>(i+1)+'. '+c.address+' | '+money(c.salePrice)+(c.saleDate?' | '+c.saleDate:'')),
+  '','BUYER BUY-BOX CHECK','Match status: '+ev.status.toUpperCase(),
+  ...ev.checks.map(c=>c[0]+': '+c[1].res.toUpperCase()+(c[1].detail?' | '+c[1].detail:'')),
+  '','DUE DILIGENCE / OPEN ITEMS',...open.map(x=>'- '+x.t),
+  '','Property notes / unknowns:',d.notes||'No notes entered.','Source: '+(d.source||'Not recorded'),
+  '','IMPORTANT: Internal draft only. This is not a verified appraisal, title report, legal opinion, or buyer commitment. Estimates and source data require independent verification. Do not distribute or market the property unless you have the legal right and required authorization to do so. Buyer interest is not confirmed.'
+ ].join(String.fromCharCode(10));
+}
+function copyDispositionPackage(){
+ const d=deals.find(x=>x.id===ctx.match),b=buyers.find(x=>x.id===dispositionBuyerId);
+ if(!d||!b){toast('Select a matched buyer first.',true);return}
+ const p=$('buyerPackagePreview');if(!p)return;
+ p.value=buyerPackageText(d,b);
+ if(navigator.clipboard&&navigator.clipboard.writeText){
+  navigator.clipboard.writeText(p.value).then(()=>toast('Buyer package copied. Nothing was sent.')).catch(()=>{p.focus();p.select();toast('Select and copy the buyer package preview.')});
+ }else{p.focus();p.select();toast('Select and copy the buyer package preview.')}
+}
 function interestFormHtml(d){
  const f=interestForm;const rec=f.id?interest.find(i=>i.id===f.id):null;
  const cur=rec||{buyerId:f.buyerId||'',status:'verified',method:'',date:todayStr(),note:''};
@@ -1092,8 +1130,12 @@ function renderMatchOut(){
  const m=computeMatches(d);
  h+='<div class="card possible-box"><h3><span class="badge possible">POSSIBLE MATCHES</span> '+m.fit.length+' buyer profile'+(m.fit.length===1?'':'s')+' fit on paper</h3>'
   +'<div class="warn">Criteria comparison only. These buyers have <b>not</b> been contacted and have <b>not</b> confirmed interest. When underwriting is saved, price matching uses seller ask plus target assignment fee as an indicative buyer price. Without underwriting, price remains unconfirmed.</div>';
- h+=m.fit.length?m.fit.map(ev=>'<div class="card"><div>'+buyerMini(ev.buyer)+'</div><div><span class="badge possible">'+(ev.status==='fit'?'FITS ALL ENTERED CRITERIA':'POSSIBLE - '+ev.unknown+' CRITERIA UNCONFIRMED')+'</span></div>'+chipsHtml(ev)+'<button class="sm" data-action="open-interest" data-buyer="'+esc(ev.buyer.id)+'">Record buyer response</button></div>').join(''):'<p class="muted">No buyer profiles fit this property\'s details.</p>';
+ h+=m.fit.length?m.fit.map(ev=>'<div class="card"><div>'+buyerMini(ev.buyer)+'</div><div><span class="badge possible">'+(ev.status==='fit'?'FITS ALL ENTERED CRITERIA':'POSSIBLE - '+ev.unknown+' CRITERIA UNCONFIRMED')+'</span></div>'+chipsHtml(ev)+'<div class="actions"><button class="sm" data-action="package-buyer" data-buyer="'+esc(ev.buyer.id)+'">Prepare buyer package</button><button class="sm" data-action="open-interest" data-buyer="'+esc(ev.buyer.id)+'">Record buyer response</button></div></div>').join(''):'<p class="muted">No buyer profiles fit this property.</p>';
  h+='</div>';
+ if(dispositionBuyerId){
+  const target=buyers.find(b=>b.id===dispositionBuyerId),fit=m.fit.find(x=>x.buyer.id===dispositionBuyerId);
+  if(target&&fit)h+='<div class="card"><h3>Buyer-specific disposition package</h3><p class="small">Internal draft for '+esc(target.name)+'. Review assumptions and confirm your legal right to market before sharing.</p><textarea id="buyerPackagePreview" rows="16" readonly>'+esc(buyerPackageText(d,target))+'</textarea><div class="actions"><button class="primary" data-action="copy-buyer-package">Copy buyer package</button><button class="sm" data-action="clear-buyer-package">Close preview</button></div></div>';
+ }
  if(m.excluded.length)h+='<details class="card"><summary>Excluded by criteria ('+m.excluded.length+')</summary>'+m.excluded.map(ev=>'<div class="card"><div>'+buyerMini(ev.buyer)+'</div>'+chipsHtml(ev)+'</div>').join('')+'</details>';
  if(m.nocrit.length)h+='<details class="card"><summary>Buyers with no structured criteria to compare ('+m.nocrit.length+')</summary>'+m.nocrit.map(ev=>'<div class="card">'+buyerMini(ev.buyer)+'<div class="small">Add a market, property type, price or acreage to this buyer\'s profile so it can be compared.</div></div>').join('')+'</details>';
  const recs=interest.filter(i=>i.dealId===d.id).sort((a,b)=>(b.createdAt||0)-(a.createdAt||0));
@@ -1559,6 +1601,9 @@ document.addEventListener('click',e=>{
   case 'edit-buyer':editBuyer(id);break;
   case 'delete-buyer':deleteBuyer(id);break;
   case 'cancel-buyer':resetBuyerForm();break;
+  case 'package-buyer':dispositionBuyerId=t.dataset.buyer||'';renderMatchOut();break;
+  case 'copy-buyer-package':copyDispositionPackage();break;
+  case 'clear-buyer-package':dispositionBuyerId='';renderMatchOut();break;
   case 'open-interest':interestForm={id:'',buyerId:t.dataset.buyer||''};renderMatchOut();break;
   case 'edit-interest':interestForm={id:id,buyerId:''};renderMatchOut();break;
   case 'cancel-interest':interestForm=null;renderMatchOut();break;

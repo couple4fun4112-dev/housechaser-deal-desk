@@ -894,7 +894,7 @@ function submitBuyer(e){
  if(vals.b_minAcres!=null&&vals.b_maxAcres!=null&&vals.b_minAcres>vals.b_maxAcres){errs.push('Min acreage cannot be greater than max acreage.');bad.push('b_minAcres')}
  if(vals.b_minUnits!=null&&vals.b_maxUnits!=null&&vals.b_minUnits>vals.b_maxUnits){errs.push('Minimum units cannot be greater than maximum units.');bad.push('b_minUnits')}
  if(vals.b_minPads!=null&&vals.b_maxPads!=null&&vals.b_minPads>vals.b_maxPads){errs.push('Minimum pads cannot be greater than maximum pads.');bad.push('b_minPads')}
- ['b_name','b_max','b_min','b_minAcres','b_maxAcres'].forEach(id=>markInvalid(id,bad.includes(id)));
+ ['b_name','b_max','b_min','b_minAcres','b_maxAcres','b_minUnits','b_maxUnits','b_minPads','b_maxPads'].forEach(id=>markInvalid(id,bad.includes(id)));
  showErrors('buyerErr',errs);
  if(errs.length){$(bad[0]).focus();return}
  const rec={name,market:$('b_market').value.trim(),type:$('b_type').value,max:vals.b_max,minPrice:vals.b_min,minAcres:vals.b_minAcres,maxAcres:vals.b_maxAcres,status:$('b_status').value,minUnits:vals.b_minUnits,maxUnits:vals.b_maxUnits,minPads:vals.b_minPads,maxPads:vals.b_maxPads,strategy:$('b_strategy').value,acceptsAssignment:$('b_assignment').value,pofStatus:$('b_pof').value,lastVerified:$('b_lastVerified').value,contact:$('b_contact').value.trim(),criteria:$('b_criteria').value,verified:$('b_verified').checked,verifiedNote:$('b_vnote').value.trim()};

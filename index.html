@@ -1070,7 +1070,8 @@ function renderMatchOut(){
  let h='<div class="card"><h3>'+esc(d.address)+'</h3><div class="muted">'+esc(d.location)+(d.county?' &middot; '+esc(d.county):'')+'</div>'
   +'<div class="facts"><div><b>'+esc(money(d.ask))+'</b><span>Ask'+(d.askNote?' ('+esc(d.askNote)+')':'')+'</span></div><div><b>'+esc(fmtNum(d.acres))+'</b><span>Acres</span></div><div><b>'+esc(d.type||'Not set')+'</b><span>Type</span></div>'
   +(d.units!=null?'<div><b>'+esc(fmtNum(d.units))+'</b><span>Units</span></div>':'')
-  +(d.pads!=null?'<div><b>'+esc(fmtNum(d.pads))+'</b><span>Park pads</span></div>':'')+'</div>'
+  +(d.pads!=null?'<div><b>'+esc(fmtNum(d.pads))+'</b><span>Park pads</span></div>':'')
+  +'<div><b>'+esc(d.uw&&d.ask!=null?money(d.ask+(num(d.uw.fee)||0)):'Not calculated')+'</b><span>Indicative buyer price</span></div></div>'
   +'<div class="actions"><button class="sm" data-action="edit-deal" data-id="'+esc(d.id)+'">Edit lead details</button></div>'
   +(!d.type||d.acres==null||!d.county?'<div class="small" style="margin-top:8px">Matching sharpens when these are filled in: '+[!d.type?'property type':'',d.acres==null?'acreage':'',!d.county?'county':''].filter(Boolean).join(', ')+'.</div>':'')+'</div>';
  if(!buyers.length){

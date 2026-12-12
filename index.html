@@ -906,6 +906,8 @@ function buyerCard(b){
  +'<div class="small">Buying status: '+esc(({active:'Actively buying',paused:'Paused',unknown:'Not confirmed'})[b.status]||'Not confirmed')+' · Strategy: '+esc(b.strategy||'any')+'</div>'
  +((b.minUnits!=null||b.maxUnits!=null)?'<div class="small">Multifamily units: '+(b.minUnits??'Any')+' to '+(b.maxUnits??'Any')+'</div>':'')
  +((b.minPads!=null||b.maxPads!=null)?'<div class="small">Park pads: '+(b.minPads??'Any')+' to '+(b.maxPads??'Any')+'</div>':'')
+ +((b.minYearBuilt!=null||b.maxYearBuilt!=null)?'<div class="small">Year built: '+(b.minYearBuilt??'Any')+' to '+(b.maxYearBuilt??'Any')+'</div>':'')
+ +(b.minOccupancy!=null?'<div class="small">Minimum occupancy: '+esc(fmtNum(b.minOccupancy))+'%</div>':'')
  +'<div class="small">Assignment: '+esc(({yes:'Accepts',no:'Does not accept',depends:'Depends on structure',unknown:'Not confirmed'})[b.acceptsAssignment]||'Not confirmed')+' · POF: '+esc(b.pofStatus||'not requested')+'</div>'
  +(b.lastVerified?'<div class="small">Criteria last checked: '+esc(b.lastVerified)+'</div>':'')
  +(b.contact?'<div class="small">Contact: '+esc(b.contact)+'</div>':'')
@@ -931,8 +933,8 @@ function submitBuyer(e){
  if(vals.b_minAcres!=null&&vals.b_maxAcres!=null&&vals.b_minAcres>vals.b_maxAcres){errs.push('Min acreage cannot be greater than max acreage.');bad.push('b_minAcres')}
  if(vals.b_minUnits!=null&&vals.b_maxUnits!=null&&vals.b_minUnits>vals.b_maxUnits){errs.push('Minimum units cannot be greater than maximum units.');bad.push('b_minUnits')}
  if(vals.b_minPads!=null&&vals.b_maxPads!=null&&vals.b_minPads>vals.b_maxPads){errs.push('Minimum pads cannot be greater than maximum pads.');bad.push('b_minPads')}
- if(vals.b_minYear!=null&&(vals.b_minYear<1800||!Number.isInteger(vals.b_minYear))){errs.push('Minimum year built must be a whole year of 1800 or later.');bad.push('b_minYear')}
- if(vals.b_maxYear!=null&&(vals.b_maxYear>2100||!Number.isInteger(vals.b_maxYear))){errs.push('Maximum year built must be a whole year no later than 2100.');bad.push('b_maxYear')}
+ if(vals.b_minYear!=null&&(vals.b_minYear<1800||vals.b_minYear>2100||!Number.isInteger(vals.b_minYear))){errs.push('Minimum year built must be a whole year of 1800 or later.');bad.push('b_minYear')}
+ if(vals.b_maxYear!=null&&(vals.b_maxYear<1800||vals.b_maxYear>2100||!Number.isInteger(vals.b_maxYear))){errs.push('Maximum year built must be a whole year no later than 2100.');bad.push('b_maxYear')}
  if(vals.b_minYear!=null&&vals.b_maxYear!=null&&vals.b_minYear>vals.b_maxYear){errs.push('Minimum year built cannot be greater than maximum year built.');bad.push('b_minYear')}
  if(vals.b_minOccupancy!=null&&vals.b_minOccupancy>100){errs.push('Minimum occupancy cannot exceed 100%.');bad.push('b_minOccupancy')}
  ['b_name','b_max','b_min','b_minAcres','b_maxAcres','b_minUnits','b_maxUnits','b_minPads','b_maxPads','b_minYear','b_maxYear','b_minOccupancy'].forEach(id=>markInvalid(id,bad.includes(id)));
@@ -1158,6 +1160,8 @@ function renderMatchOut(){
   +'<div class="facts"><div><b>'+esc(money(d.ask))+'</b><span>Ask'+(d.askNote?' ('+esc(d.askNote)+')':'')+'</span></div><div><b>'+esc(fmtNum(d.acres))+'</b><span>Acres</span></div><div><b>'+esc(d.type||'Not set')+'</b><span>Type</span></div>'
   +(d.units!=null?'<div><b>'+esc(fmtNum(d.units))+'</b><span>Units</span></div>':'')
   +(d.pads!=null?'<div><b>'+esc(fmtNum(d.pads))+'</b><span>Park pads</span></div>':'')
+  +(d.yearBuilt!=null?'<div><b>'+esc(fmtNum(d.yearBuilt))+'</b><span>Year built</span></div>':'')
+  +(d.occupancy!=null?'<div><b>'+esc(fmtNum(d.occupancy))+'%</b><span>Occupancy</span></div>':'')
   +'<div><b>'+esc(d.uw&&d.ask!=null?money(d.ask+(num(d.uw.fee)||0)):'Not calculated')+'</b><span>Indicative buyer price</span></div></div>'
   +'<div class="actions"><button class="sm" data-action="edit-deal" data-id="'+esc(d.id)+'">Edit lead details</button></div>'
   +(!d.type||d.acres==null||!d.county?'<div class="small" style="margin-top:8px">Matching sharpens when these are filled in: '+[!d.type?'property type':'',d.acres==null?'acreage':'',!d.county?'county':''].filter(Boolean).join(', ')+'.</div>':'')+'</div>';

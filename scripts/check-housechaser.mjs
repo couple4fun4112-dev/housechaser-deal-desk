@@ -18,7 +18,7 @@ const requiredBuyerFields = [
   'b_status','b_minUnits','b_maxUnits','b_minPads','b_maxPads',
   'b_strategy','b_assignment','b_pof','b_lastVerified',
   'b_contact','b_criteria','b_verified','b_vnote',
-  'f_address','f_location','f_county','f_ask','f_acres','f_units','f_pads','f_type'
+  'f_address','f_location','f_county','f_ask','f_acres','f_units','f_pads','f_type','f_sourceStatus','f_sourceDate','f_lastVerified'
 ];
 for (const id of requiredBuyerFields) {
   if (!ids.includes(id)) throw new Error('Missing Buyer Vault control: ' + id);

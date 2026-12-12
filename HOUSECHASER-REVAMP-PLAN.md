@@ -96,7 +96,8 @@ The following upgrades have been committed to `revamp/housechaser-core`; they ar
 - RentCast results are still listing / AVM evidence, not a comprehensive off-market, foreclosure, tax-delinquency, or commercial acquisition feed.
 - Commercial underwriting for multifamily and mobile-home parks still needs income, expenses, vacancy, cap rate, capital expenditure, and debt / financing assumptions.
 - Offer drafts are prepared and approval-tracked locally, but there is no connected email / SMS delivery, delivery-status tracking, or response automation yet.
-- Disposition packages are previews only. Buyer outreach, negotiation stages, contract-to-close, title / escrow, and transaction audit logs remain to be built.
+- The disposition pipeline now tracks buyer identified, package prepared, marketing authorized, sent to buyer, buyer responded, negotiating, buyer committed, contract / assignment, closing, closed, and fallout. Progression is gated by overall deal approval, recorded marketing authority, and recorded buyer responses. Stage changes are tracking records only and do not send messages or create contracts.
+- Disposition packages are still previews only. Buyer outreach delivery, negotiation communications, contract documents, title / escrow integrations, and full transaction audit logs remain to be built.
 - No branch changes have been merged or deployed to the live GitHub Pages application by this work.
 
 ## Next engineering priorities

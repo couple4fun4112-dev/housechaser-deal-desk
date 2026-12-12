@@ -431,7 +431,7 @@ function normDeal(d){
  o.id=(typeof d.id==='string'&&d.id)?d.id:uid();
  o.address=str(d.address).trim();o.location=str(d.location).trim();o.county=str(d.county).trim();
  if(!o.address&&!o.location)return null;
- o.ask=num(d.ask);o.acres=num(d.acres);o.units=num(d.units);o.pads=num(d.pads);o.askNote=str(d.askNote);
+ o.ask=num(d.ask);o.acres=num(d.acres);o.units=num(d.units);o.pads=num(d.pads);o.targetBuyerId=str(d.targetBuyerId);o.askNote=str(d.askNote);
  o.type=TYPES.includes(d.type)?d.type:'';
  o.source=str(d.source).trim();o.notes=str(d.notes);
  o.status=STATUSES.includes(d.status)?d.status:'New';
@@ -558,6 +558,7 @@ function dealCard(d){
  +(d.units!=null?'<div><b>'+esc(fmtNum(d.units))+'</b><span>Units</span></div>':'')
  +(d.pads!=null?'<div><b>'+esc(fmtNum(d.pads))+'</b><span>Park pads</span></div>':'')+'</div>'
  +(src?'<div><a href="'+esc(src)+'" target="_blank" rel="noopener noreferrer">Open source</a></div>':(d.source?'<div class="small">Source saved but not a valid web link: '+esc(d.source)+'</div>':'<div class="small">No source URL recorded</div>'))
+ +(d.targetBuyerId&&buyers.some(b=>b.id===d.targetBuyerId)?'<div class="small">Buyer-first target: '+esc(buyers.find(b=>b.id===d.targetBuyerId).name)+'</div>':'')
  +(d.notes?'<p class="small" style="white-space:pre-wrap">'+esc(d.notes)+'</p>':'')+uwLine
  +'<div class="actions" style="margin-top:10px"><select data-change="deal-status" data-id="'+esc(d.id)+'" aria-label="Status" style="width:auto;margin:0">'+statusOptions(d.status)+'</select>'
  +'<button class="sm" data-action="edit-deal" data-id="'+esc(d.id)+'">Edit</button>'
@@ -910,7 +911,7 @@ function submitBuyer(e){
  const rec={name,market:$('b_market').value.trim(),type:$('b_type').value,max:vals.b_max,minPrice:vals.b_min,minAcres:vals.b_minAcres,maxAcres:vals.b_maxAcres,status:$('b_status').value,minUnits:vals.b_minUnits,maxUnits:vals.b_maxUnits,minPads:vals.b_minPads,maxPads:vals.b_maxPads,strategy:$('b_strategy').value,acceptsAssignment:$('b_assignment').value,pofStatus:$('b_pof').value,lastVerified:$('b_lastVerified').value,contact:$('b_contact').value.trim(),criteria:$('b_criteria').value,verified:$('b_verified').checked,verifiedNote:$('b_vnote').value.trim()};
  if(editingBuyer){const b=buyers.find(x=>x.id===editingBuyer);if(b)Object.assign(b,rec);toast('Buyer profile updated')}
  else{buyers.push(normBuyer(Object.assign({id:uid(),createdAt:Date.now()},rec)));toast('Buyer profile saved')}
- saveBuyers();resetBuyerForm();renderBuyerList();
+ saveBuyers();resetBuyerForm();renderBuyerList();renderScoutBuyerOptions();
 }
 function editBuyer(id){
  const b=buyers.find(x=>x.id===id);if(!b)return;
@@ -934,7 +935,7 @@ function deleteBuyer(id){
  if(!confirm('Remove buyer "'+b.name+'"?'+(n?' This also deletes '+n+' recorded buyer response'+(n===1?'':'s')+'.':'')))return;
  buyers=buyers.filter(x=>x.id!==id);interest=interest.filter(i=>i.buyerId!==id);
  if(editingBuyer===id)resetBuyerForm();
- saveBuyers();saveInterest();renderBuyerList();toast('Buyer removed');
+ saveBuyers();saveInterest();renderBuyerList();renderScoutBuyerOptions();toast('Buyer removed');
 }
 
 /* ---------- MATCH ---------- */
@@ -1240,7 +1241,8 @@ function importData(file){
 }
 const SCOUT_BASE = "https://housechaserapi.couple4fun4112.workers.dev";
 
-async function renderScoutBuyerOptions(){
+async let scoutTargetBuyerId='';
+function renderScoutBuyerOptions(){
  const select=$('scoutBuyer');if(!select)return;
  const current=select.value;
  select.innerHTML='<option value="">General market scouting</option>'+buyers.map(b=>'<option value="'+esc(b.id)+'">'+esc(b.name)+(b.status==='active'?' · active':b.status==='paused'?' · paused':' · unconfirmed')+'</option>').join('');
@@ -1270,7 +1272,7 @@ function applyBuyerScoutFilters(){
  const countySelect=$('scoutCounty');
  const countyMatch=[...countySelect.options].find(o=>{
   if(!o.value)return false;
-  const name=o.textContent.toLowerCase().replace(/\\s+county$/,'').trim();
+  const name=o.textContent.toLowerCase().replace(' county','').trim();
   return name.length>2&&market.includes(name);
  });
  if(countyMatch)countySelect.value=countyMatch.value;
@@ -1324,6 +1326,7 @@ async function runScoutAndImport(){
  const county=$('scoutCounty')?.value||'';
  if(!county){say('Select a county first.',true);return;}
  const targetBuyer=buyers.find(b=>b.id===($('scoutBuyer')?.value||''))||null;
+ scoutTargetBuyerId=targetBuyer?targetBuyer.id:'';
  if(!jsonBox){say('Scout results box was not found.',true);return;}
  const params=new URLSearchParams({county,limit:'25'});
  const add=(key,id)=>{
@@ -1388,11 +1391,12 @@ function importScoutLeads(){
   const notes=str(x.notes||x.summary||x.description);
   const combined=[notes,details.join('\n')].filter(Boolean).join('\n\n');
   const now=Date.now();
-  deals.unshift(normDeal({id:uid(),address,location,county:str(x.county),ask,askNote:str(x.priceNote||x.priceStatus||''),acres,units:num(x.units??x.unitCount??x.numberOfUnits??x.unitsCount),pads:num(x.pads??x.padCount??x.numberOfPads??x.sites),type,source,notes:combined,status:'New',priority:!!x.priority||Number(x.score)>=70,createdAt:now,updatedAt:now,scoutImported:true}));
+  deals.unshift(normDeal({id:uid(),address,location,county:str(x.county),ask,askNote:str(x.priceNote||x.priceStatus||''),acres,units:num(x.units??x.unitCount??x.numberOfUnits??x.unitsCount),pads:num(x.pads??x.padCount??x.numberOfPads??x.sites),targetBuyerId:scoutTargetBuyerId,type,source,notes:combined,status:'New',priority:!!x.priority||Number(x.score)>=70,createdAt:now,updatedAt:now,scoutImported:true}));
   added++;
  });
  if(added){saveDeals();RENDER.deals();renderOverview();status.textContent='Imported '+added+' lead(s). Skipped '+dupes+' duplicate(s); '+invalid+' incomplete record(s).';box.value='';toast('Scout imported '+added+' leads');}
  else{status.textContent='Nothing imported. '+dupes+' duplicates skipped, '+invalid+' incomplete records.';toast('No new leads imported',true)}
+ scoutTargetBuyerId='';
 }
 function scoutTaskPrompt(){
  return [

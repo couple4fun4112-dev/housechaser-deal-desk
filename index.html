@@ -987,8 +987,18 @@ function evalAcres(b,d){
  if(b.maxAcres!=null&&d.acres>b.maxAcres)return {res:'fail',detail:fmtNum(d.acres)+' acres is above buyer maximum '+fmtNum(b.maxAcres)};
  return {res:'pass',detail:fmtNum(d.acres)+' acres is within range'};
 }
+function evalBuyingStatus(b){
+ if(b.status==='active')return {res:'pass',detail:'Buyer is marked as actively buying'};
+ if(b.status==='paused')return {res:'fail',detail:'Buyer is marked as paused'};
+ return {res:'unknown',detail:'Confirm that this buyer is currently acquiring'};
+}
+function evalAssignment(b){
+ if(b.acceptsAssignment==='yes')return {res:'pass',detail:'Buyer confirms assignment contracts are acceptable'};
+ if(b.acceptsAssignment==='no')return {res:'fail',detail:'Buyer does not accept assignment contracts'};
+ return {res:'unknown',detail:b.acceptsAssignment==='depends'?'Buyer requires deal-specific confirmation of the transaction structure':'Assignment acceptance has not been confirmed'};
+}
 function evaluate(b,d){
- const checks=[['Geography',evalGeo(b,d)],['Property type',evalType(b,d)],['Price',evalPrice(b,d)],['Acreage',evalAcres(b,d)]];
+ const checks=[['Buying status',evalBuyingStatus(b)],['Assignment terms',evalAssignment(b)],['Geography',evalGeo(b,d)],['Property type',evalType(b,d)],['Price',evalPrice(b,d)],['Acreage',evalAcres(b,d)]];
  const active=checks.filter(c=>c[1].res!=='na');
  let status;
  if(!active.length)status='nocrit';
@@ -998,9 +1008,9 @@ function evaluate(b,d){
  return {buyer:b,checks,status,unknown:active.filter(c=>c[1].res==='unknown').length};
 }
 function computeMatches(d){
- const all=buyers.map(b=>evaluate(b,d));
+ const all=buyers.filter(b=>b.status!=='paused').map(b=>evaluate(b,d));
  const rank=x=>x.status==='fit'?0:1;
- return {fit:all.filter(x=>x.status==='fit'||x.status==='possible').sort((a,b)=>rank(a)-rank(b)||a.unknown-b.unknown||(b.buyer.verified?1:0)-(a.buyer.verified?1:0)),excluded:all.filter(x=>x.status==='excluded'),nocrit:all.filter(x=>x.status==='nocrit')};
+ return {fit:all.filter(x=>x.status==='fit'||x.status==='possible').sort((a,b)=>rank(a)-rank(b)||(b.buyer.status==='active'?1:0)-(a.buyer.status==='active'?1:0)||a.unknown-b.unknown||(b.buyer.pofStatus==='verified'?1:0)-(a.buyer.pofStatus==='verified'?1:0)||(b.buyer.verified?1:0)-(a.buyer.verified?1:0)),excluded:all.filter(x=>x.status==='excluded'),nocrit:all.filter(x=>x.status==='nocrit')};
 }
 function chipsHtml(ev){
  const lab={pass:'OK',fail:'No',unknown:'Unconfirmed',na:'Not set'};

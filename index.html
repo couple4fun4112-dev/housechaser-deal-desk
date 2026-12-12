@@ -425,6 +425,16 @@ function normReview(r){
  o.reviewer=str(r.reviewer);o.notes=str(r.notes);o.ack=!!r.ack;o.decidedAt=num(r.decidedAt);
  return o;
 }
+function normOffer(o){
+ if(!o||typeof o!=='object'||Array.isArray(o))o={};
+ return {
+  recipientName:str(o.recipientName),recipientRole:str(o.recipientRole),
+  email:str(o.email),phone:str(o.phone),offerPrice:num(o.offerPrice),
+  earnestMoney:num(o.earnestMoney),closeDays:num(o.closeDays),
+  financing:str(o.financing||'cash'),terms:str(o.terms),authorityConfirmed:!!o.authorityConfirmed,
+  approved:!!o.approved,approvedAt:num(o.approvedAt),approvedBy:str(o.approvedBy),updatedAt:num(o.updatedAt)
+ };
+}
 function normDeal(d){
  if(!d||typeof d!=='object'||Array.isArray(d))return null;
  const o=Object.assign({},d);
@@ -437,7 +447,7 @@ function normDeal(d){
  o.status=STATUSES.includes(d.status)?d.status:'New';
  o.priority=!!d.priority;o.sample=!!d.sample;
  o.createdAt=num(d.createdAt);o.updatedAt=num(d.updatedAt);
- o.uw=normUW(d.uw);o.review=normReview(d.review);
+ o.uw=normUW(d.uw);o.review=normReview(d.review);o.offer=normOffer(d.offer);
  if(o.review&&o.review.decision==='approve'&&o.status!=='Approved')o.status='Approved';
  if(o.status==='Approved'&&!(o.review&&o.review.decision==='approve'))o.status='Pending approval';
  return o;
@@ -1164,6 +1174,23 @@ function renderApproveOut(){
  if(r.decision==='approve')h+='<div class="notice"><b>APPROVED TO PROCEED</b> by '+esc(r.reviewer)+' on '+esc(fmtDate(r.decidedAt))+'. This is a human decision recorded in this browser; the app has not contacted any seller or buyer.'+(r.notes?'<br>Notes: '+esc(r.notes):'')+'<div class="actions" style="margin-top:8px"><button data-action="reopen-review">Reopen review</button></div></div>';
  if(r.decision==='pass')h+='<div class="warn"><b>PASSED</b> by '+esc(r.reviewer)+' on '+esc(fmtDate(r.decidedAt))+'.'+(r.notes?'<br>Notes: '+esc(r.notes):'')+'<div class="actions" style="margin-top:8px"><button data-action="reopen-review">Reopen review</button></div></div>';
  if(r.decision==='hold')h+='<div class="warn"><b>ON HOLD</b> - recorded by '+esc(r.reviewer)+' on '+esc(fmtDate(r.decidedAt))+'.'+(r.notes?'<br>Notes: '+esc(r.notes):'')+'</div>';
+ const of=d.offer||normOffer(null);
+ const roleOpts=[['','Select recipient role'],['owner','Owner / seller'],['agent','Listing agent'],['bank','Bank / REO asset manager'],['trustee','Trustee / auction representative'],['servicer','Loan servicer'],['other','Other authorized representative']];
+ const financingOpts=[['cash','Cash'],['conventional','Conventional financing'],['hard-money','Hard money'],['seller-finance','Seller financing'],['subject-to','Subject-to existing financing'],['other','Other / to be agreed']];
+ h+='<div class="card"><h3>Offer preparation desk</h3><p class="muted">Prepare a property-specific offer for the correct decision-maker. This creates a draft only. It does not email, text, submit, or bind anyone.</p>'
+  +'<div id="offerErr"></div><div class="row"><div><label for="ofRecipient">Recipient / decision-maker *</label><input id="ofRecipient" maxlength="160" value="'+esc(of.recipientName)+'"></div>'
+  +'<div><label for="ofRole">Recipient role *</label><select id="ofRole">'+roleOpts.map(x=>'<option value="'+x[0]+'"'+(of.recipientRole===x[0]?' selected':'')+'>'+esc(x[1])+'</option>').join('')+'</select></div>'
+  +'<div><label for="ofEmail">Email</label><input id="ofEmail" type="email" maxlength="200" value="'+esc(of.email)+'"></div>'
+  +'<div><label for="ofPhone">Phone</label><input id="ofPhone" type="tel" maxlength="40" value="'+esc(of.phone)+'"></div></div>'
+  +'<div class="row"><div><label for="ofPrice">Proposed purchase price ($) *</label><input id="ofPrice" type="number" min="0" step="any" value="'+(of.offerPrice!=null?esc(of.offerPrice):d.uw?esc(calcMao(d.uw,70).contract):'')+'"></div>'
+  +'<div><label for="ofEarnest">Earnest money ($)</label><input id="ofEarnest" type="number" min="0" step="any" value="'+(of.earnestMoney!=null?esc(of.earnestMoney):'')+'"></div>'
+  +'<div><label for="ofCloseDays">Target closing days</label><input id="ofCloseDays" type="number" min="1" max="365" step="1" value="'+(of.closeDays!=null?esc(of.closeDays):'')+'"></div>'
+  +'<div><label for="ofFinancing">Proposed structure</label><select id="ofFinancing">'+financingOpts.map(x=>'<option value="'+x[0]+'"'+(of.financing===x[0]?' selected':'')+'>'+esc(x[1])+'</option>').join('')+'</select></div></div>'
+  +'<label for="ofTerms">Offer terms / due-diligence conditions</label><textarea id="ofTerms" rows="3" maxlength="3000">'+esc(of.terms||'Subject to title review, property inspection, access, disclosures, and mutually acceptable written agreement.')+'</textarea>'
+  +'<label class="check"><input type="checkbox" id="ofAuthority"'+(of.authorityConfirmed?' checked':'')+'> I have independently confirmed this recipient is authorized to receive or respond to the offer.</label>'
+  +'<div class="actions"><button class="primary" data-action="save-offer">Save offer draft</button><button data-action="copy-offer">Copy draft</button><button data-action="approve-offer"'+(of.approved?' disabled':'')+'>Approve draft for sending</button></div>'
+  +'<div id="offerStatus" class="small" role="status">'+(of.approved?'Approved for sending by '+esc(of.approvedBy)+' on '+esc(fmtDate(of.approvedAt))+'. NOT SENT.':of.updatedAt?'Draft saved locally. Not sent.':'Draft not saved yet.')+'</div>'
+  +'<label for="offerPreview">Offer draft preview</label><textarea id="offerPreview" rows="10" readonly>'+esc(of.offerPrice!=null?offerDraftText(d,of):'Save a complete offer draft to generate the message.')+'</textarea></div>';
  h+='<div class="card"><h3>Checklist progress</h3><div id="apProg" class="small"></div><div class="bar"><div id="apBar"></div></div><div id="apLeft"></div></div>';
  CHECKLIST.forEach(g=>{
   h+='<div class="card"><h3>'+esc(g.g)+'</h3>'+g.items.map(it=>{
@@ -1187,6 +1214,70 @@ RENDER.approve=function(){
  if(!deals.some(d=>d.id===ctx.approve))ctx.approve='';
  $('approveDeal').value=ctx.approve;renderApproveOut();
 };
+function offerDraftText(d,o){
+ const role=({owner:'Owner / seller',agent:'Listing agent',bank:'Bank / REO asset manager',trustee:'Trustee / auction representative',servicer:'Loan servicer',other:'Authorized representative'})[o.recipientRole]||'Property representative';
+ const terms=o.terms||'Subject to mutually acceptable written agreement and due diligence';
+ return [
+  'HOUSECHASER | PURCHASE OFFER DISCUSSION',
+  '',
+  'To: '+o.recipientName,
+  'Role: '+role,
+  'Property: '+d.address+', '+d.location,
+  'Proposed purchase price: '+money(o.offerPrice),
+  'Earnest money: '+(o.earnestMoney!=null?money(o.earnestMoney):'To be agreed'),
+  'Target closing: '+(o.closeDays!=null?o.closeDays+' days after execution':'To be agreed'),
+  'Proposed structure: '+(o.financing||'Not specified'),
+  '',
+  'Proposed terms / conditions:',
+  terms,
+  '',
+  'This is a preliminary, non-binding offer discussion only. It is subject to verification of ownership and authority, title review, property condition, applicable disclosures, due diligence, and execution of a mutually acceptable written agreement. No contract is created by this message.',
+  '',
+  'Please confirm that you are authorized to review and respond to an offer for this property.',
+  'HouseChaser'
+ ].join('\\n');
+}
+function saveOfferDraft(copyAfter){
+ const d=deals.find(x=>x.id===ctx.approve);if(!d)return;
+ const o=normOffer(d.offer);
+ o.recipientName=$('ofRecipient').value.trim();o.recipientRole=$('ofRole').value;
+ o.email=$('ofEmail').value.trim();o.phone=$('ofPhone').value.trim();
+ o.offerPrice=num($('ofPrice').value);o.earnestMoney=num($('ofEarnest').value);o.closeDays=num($('ofCloseDays').value);
+ o.financing=$('ofFinancing').value;o.terms=$('ofTerms').value.trim();o.authorityConfirmed=$('ofAuthority').checked;
+ const errs=[];
+ if(!o.recipientName)errs.push('Enter the recipient name.');
+ if(!o.recipientRole)errs.push('Choose the recipient role.');
+ if(!o.email&&!o.phone)errs.push('Enter an email address or phone number for the recipient.');
+ if(o.offerPrice==null||o.offerPrice<=0)errs.push('Enter a proposed purchase price greater than zero.');
+ if(o.earnestMoney!=null&&o.earnestMoney<0)errs.push('Earnest money cannot be negative.');
+ if(o.closeDays!=null&&(!Number.isInteger(o.closeDays)||o.closeDays<1||o.closeDays>365))errs.push('Closing days must be a whole number from 1 to 365.');
+ showErrors('offerErr',errs);
+ if(errs.length)return null;
+ o.approved=false;o.approvedAt=null;o.approvedBy='';o.updatedAt=Date.now();
+ d.offer=o;d.updatedAt=Date.now();saveDeals();
+ const preview=$('offerPreview');if(preview)preview.value=offerDraftText(d,o);
+ const status=$('offerStatus');if(status)status.textContent='Draft saved locally. It has not been sent.';
+ toast('Offer draft saved');
+ if(copyAfter)copyOfferDraft();
+ return o;
+}
+function copyOfferDraft(){
+ const d=deals.find(x=>x.id===ctx.approve);if(!d||!d.offer||d.offer.offerPrice==null){toast('Save a complete offer draft first.',true);return}
+ const value=offerDraftText(d,d.offer);
+ if(navigator.clipboard&&navigator.clipboard.writeText){
+  navigator.clipboard.writeText(value).then(()=>toast('Offer draft copied. Nothing was sent.')).catch(()=>{const p=$('offerPreview');if(p){p.value=value;p.focus();p.select();toast('Select and copy the draft from the preview.')}});
+ }else{const p=$('offerPreview');if(p){p.value=value;p.focus();p.select();toast('Select and copy the draft from the preview.')}}
+}
+function approveOfferDraft(){
+ const d=deals.find(x=>x.id===ctx.approve);if(!d)return;
+ const o=d.offer||normOffer(null);
+ if(!approved(d)){toast('Complete the due-diligence checklist and record overall deal approval first.',true);return}
+ if(!o.recipientName||!o.recipientRole||(!o.email&&!o.phone)||o.offerPrice==null){toast('Save a complete offer draft before approving it.',true);return}
+ if(!o.authorityConfirmed){toast('Confirm the recipient is authorized to receive or respond to this offer.',true);return}
+ if(!confirm('Approve this offer draft for sending to '+o.recipientName+'? HouseChaser will record your approval but will NOT send it.'))return;
+ o.approved=true;o.approvedAt=Date.now();o.approvedBy=getReview(d).reviewer||'User';o.updatedAt=Date.now();
+ d.offer=o;saveDeals();renderApproveOut();toast('Offer approved for sending. It has not been sent.');
+}
 function recordDecision(){
  const d=deals.find(x=>x.id===ctx.approve);if(!d)return;
  syncChecklistFromDom(d);
@@ -1471,6 +1562,9 @@ document.addEventListener('click',e=>{
   case 'save-interest':saveInterest_();break;
   case 'delete-interest':if(confirm('Delete this buyer response?')){interest=interest.filter(i=>i.id!==id);saveInterest();renderMatchOut();renderOverview();toast('Response deleted')}break;
   case 'record-decision':recordDecision();break;
+  case 'save-offer':saveOfferDraft(false);renderApproveOut();break;
+  case 'copy-offer':saveOfferDraft(true);break;
+  case 'approve-offer':approveOfferDraft();break;
   case 'reopen-review':{const d=deals.find(x=>x.id===ctx.approve);if(!d||!d.review)break;if(!confirm('Reopen this review? The recorded decision will be cleared and the checklist unlocked.'))break;d.review.decision='';d.review.decidedAt=null;d.review.ack=false;d.status='Pending approval';saveDeals();renderApproveOut();toast('Review reopened');break}
   case 'export':exportData();break;
   case 'import':$('importFile').click();break;

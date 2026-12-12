@@ -852,6 +852,7 @@ function calcAndRender(){
   +'<div class="math"><div><span>ARV &times; '+p+'%</span><span>'+esc(money(m.base))+'</span></div><div><span>&minus; Repairs</span><span>'+esc(money(v.repairs))+'</span></div><div><span>&minus; Closing &amp; other costs</span><span>'+esc(money(v.costs))+'</span></div><div class="tot"><span>= Investor MAO</span><span>'+esc(money(m.investor))+'</span></div><div><span>&minus; Assignment fee</span><span>'+esc(money(v.fee))+'</span></div><div class="tot"><span>= Max acquisition</span><span>'+esc(money(m.contract))+'</span></div></div>'
   +cmp+'</div>';
  }).join('');
+ if(errs.length)return null;
  return v;
 }
 /* ---------- RentCast API integration ---------- */

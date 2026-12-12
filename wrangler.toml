@@ -5,7 +5,7 @@ compatibility_date = "2026-12-01"
 # Dedicated KV namespace for HouseChaser Scout.
 [[kv_namespaces]]
 binding = "SCOUT_KV"
-id = "a06de51588f64d3c801724b78c7b452a"
+id = "0379383c409f4dedb41e4d03386f10a0"
 
 [vars]
 SCOUT_FEEDS = "[]"

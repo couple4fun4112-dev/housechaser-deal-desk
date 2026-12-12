@@ -10,7 +10,8 @@ function json(data, status = 200, origin = "") {
       "cache-control": "no-store",
       "access-control-allow-origin": origin,
       "access-control-allow-methods": "GET,POST,PATCH,DELETE,OPTIONS",
-      "access-control-allow-headers": "content-type,cf-access-jwt-assertion",
+      "access-control-allow-headers": "content-type,cf-access-jwt-assertion,x-housechaser-tenant",
+      "access-control-allow-credentials": "true",
       "vary": "Origin"
     }
   });

@@ -192,6 +192,8 @@ details summary{cursor:pointer;color:var(--green);padding:6px 0}
 <div><label for="f_ask">Asking price ($)</label><input id="f_ask" name="ask" type="number" min="0" step="any" inputmode="decimal"></div>
 <div><label for="f_askNote">Price note (e.g. historical, reduced)</label><input id="f_askNote" name="askNote" maxlength="80"></div>
 <div><label for="f_acres">Acreage</label><input id="f_acres" name="acres" type="number" min="0" step="any" inputmode="decimal"></div>
+<div><label for="f_units">Multifamily units (if applicable)</label><input id="f_units" name="units" type="number" min="1" step="1" inputmode="numeric"></div>
+<div><label for="f_pads">Mobile-home / RV park pads (if applicable)</label><input id="f_pads" name="pads" type="number" min="1" step="1" inputmode="numeric"></div>
 <div><label for="f_type">Property type</label><select id="f_type" name="type"></select></div>
 <div><label for="f_status">Status</label><select id="f_status" name="status"></select></div>
 </div>
@@ -426,7 +428,7 @@ function normDeal(d){
  o.id=(typeof d.id==='string'&&d.id)?d.id:uid();
  o.address=str(d.address).trim();o.location=str(d.location).trim();o.county=str(d.county).trim();
  if(!o.address&&!o.location)return null;
- o.ask=num(d.ask);o.acres=num(d.acres);o.askNote=str(d.askNote);
+ o.ask=num(d.ask);o.acres=num(d.acres);o.units=num(d.units);o.pads=num(d.pads);o.askNote=str(d.askNote);
  o.type=TYPES.includes(d.type)?d.type:'';
  o.source=str(d.source).trim();o.notes=str(d.notes);
  o.status=STATUSES.includes(d.status)?d.status:'New';
@@ -549,7 +551,9 @@ function dealCard(d){
  +'<div style="margin-top:6px"><span class="badge status">'+esc(d.status.toUpperCase())+'</span>'+(d.type?'<span class="badge">'+esc(d.type)+'</span>':'')+(vi?'<span class="badge verified">'+vi+' VERIFIED BUYER INTEREST</span>':'')+(rv==='approve'?'<span class="badge verified">HUMAN-APPROVED</span>':'')+'</div>'
  +'<div class="facts"><div><b>'+esc(d.ask!=null?money(d.ask):'Not entered')+'</b><span>Ask'+(d.askNote?' ('+esc(d.askNote)+')':'')+'</span></div>'
  +'<div><b>'+(d.acres!=null?esc(fmtNum(d.acres)):'Not entered')+'</b><span>Acres</span></div>'
- +(ppa!=null?'<div><b>'+esc(money(ppa))+'</b><span>Ask per acre (calculated)</span></div>':'')+'</div>'
+ +(ppa!=null?'<div><b>'+esc(money(ppa))+'</b><span>Ask per acre (calculated)</span></div>':'')
+ +(d.units!=null?'<div><b>'+esc(fmtNum(d.units))+'</b><span>Units</span></div>':'')
+ +(d.pads!=null?'<div><b>'+esc(fmtNum(d.pads))+'</b><span>Park pads</span></div>':'')+'</div>'
  +(src?'<div><a href="'+esc(src)+'" target="_blank" rel="noopener noreferrer">Open source</a></div>':(d.source?'<div class="small">Source saved but not a valid web link: '+esc(d.source)+'</div>':'<div class="small">No source URL recorded</div>'))
  +(d.notes?'<p class="small" style="white-space:pre-wrap">'+esc(d.notes)+'</p>':'')+uwLine
  +'<div class="actions" style="margin-top:10px"><select data-change="deal-status" data-id="'+esc(d.id)+'" aria-label="Status" style="width:auto;margin:0">'+statusOptions(d.status)+'</select>'
@@ -583,6 +587,7 @@ function fillDealForm(d){
  editingDeal=d.id;showErrors('dealErr',[]);
  $('f_address').value=d.address;$('f_location').value=d.location;$('f_county').value=d.county;
  $('f_ask').value=d.ask!=null?d.ask:'';$('f_askNote').value=d.askNote;$('f_acres').value=d.acres!=null?d.acres:'';
+ $('f_units').value=d.units!=null?d.units:'';$('f_pads').value=d.pads!=null?d.pads:'';
  $('f_type').innerHTML='<option value="">Not set</option>'+TYPES.map(t=>'<option>'+esc(t)+'</option>').join('');$('f_type').value=d.type;
  $('f_status').innerHTML=statusOptions(d.status);
  $('f_source').value=d.source;$('f_notes').value=d.notes;$('f_priority').checked=d.priority;
@@ -594,18 +599,20 @@ function validateDeal(){
  const address=$('f_address').value.trim(),location=$('f_location').value.trim();
  if(!address){errs.push('Property address is required.');bad.push('f_address')}
  if(!location){errs.push('City / State is required.');bad.push('f_location')}
- const askRaw=$('f_ask').value.trim(),acRaw=$('f_acres').value.trim();
- let ask=null,acres=null;
+ const askRaw=$('f_ask').value.trim(),acRaw=$('f_acres').value.trim(),unitsRaw=$('f_units').value.trim(),padsRaw=$('f_pads').value.trim();
+ let ask=null,acres=null,units=null,pads=null;
  if(askRaw!==''){ask=num(askRaw);if(ask===null||ask<0||ask>1e10){errs.push('Asking price must be a number from 0 to 10,000,000,000.');bad.push('f_ask')}}
  if(acRaw!==''){acres=num(acRaw);if(acres===null||acres<0||acres>1e6){errs.push('Acreage must be a number from 0 to 1,000,000.');bad.push('f_acres')}}
+ if(unitsRaw!==''){units=num(unitsRaw);if(units===null||!Number.isInteger(units)||units<1||units>1000000){errs.push('Multifamily units must be a whole number from 1 to 1,000,000.');bad.push('f_units')}}
+ if(padsRaw!==''){pads=num(padsRaw);if(pads===null||!Number.isInteger(pads)||pads<1||pads>1000000){errs.push('Park pads must be a whole number from 1 to 1,000,000.');bad.push('f_pads')}}
  let source=$('f_source').value.trim();
  if(source){
   let s=safeUrl(source);
   if(!s&&!/^[a-z][a-z0-9+.-]*:/i.test(source))s=safeUrl('https://'+source);
   if(!s){errs.push('Source URL must be a valid web address starting with http:// or https://.');bad.push('f_source')}else source=s;
  }
- ['f_address','f_location','f_ask','f_acres','f_source'].forEach(id=>markInvalid(id,bad.includes(id)));
- return {errs,bad,v:{address,location,county:$('f_county').value.trim(),ask,acres,askNote:$('f_askNote').value.trim(),type:$('f_type').value,source,notes:$('f_notes').value,priority:$('f_priority').checked,status:$('f_status').value}};
+ ['f_address','f_location','f_ask','f_acres','f_units','f_pads','f_source'].forEach(id=>markInvalid(id,bad.includes(id)));
+ return {errs,bad,v:{address,location,county:$('f_county').value.trim(),ask,acres,units,pads,askNote:$('f_askNote').value.trim(),type:$('f_type').value,source,notes:$('f_notes').value,priority:$('f_priority').checked,status:$('f_status').value}};
 }
 function setStatus(d,status){
  if(d.status===status)return true;
@@ -987,6 +994,20 @@ function evalAcres(b,d){
  if(b.maxAcres!=null&&d.acres>b.maxAcres)return {res:'fail',detail:fmtNum(d.acres)+' acres is above buyer maximum '+fmtNum(b.maxAcres)};
  return {res:'pass',detail:fmtNum(d.acres)+' acres is within range'};
 }
+function evalUnits(b,d){
+ if(b.minUnits==null&&b.maxUnits==null)return {res:'na'};
+ if(d.units==null)return {res:'unknown',detail:'Property unit count is not entered or verified'};
+ if(b.minUnits!=null&&d.units<b.minUnits)return {res:'fail',detail:d.units+' units is below buyer minimum '+b.minUnits};
+ if(b.maxUnits!=null&&d.units>b.maxUnits)return {res:'fail',detail:d.units+' units is above buyer maximum '+b.maxUnits};
+ return {res:'pass',detail:d.units+' units is within buyer range'};
+}
+function evalPads(b,d){
+ if(b.minPads==null&&b.maxPads==null)return {res:'na'};
+ if(d.pads==null)return {res:'unknown',detail:'Park pad count is not entered or verified'};
+ if(b.minPads!=null&&d.pads<b.minPads)return {res:'fail',detail:d.pads+' pads is below buyer minimum '+b.minPads};
+ if(b.maxPads!=null&&d.pads>b.maxPads)return {res:'fail',detail:d.pads+' pads is above buyer maximum '+b.maxPads};
+ return {res:'pass',detail:d.pads+' pads is within buyer range'};
+}
 function evalBuyingStatus(b){
  if(b.status==='active')return {res:'pass',detail:'Buyer is marked as actively buying'};
  if(b.status==='paused')return {res:'fail',detail:'Buyer is marked as paused'};
@@ -998,7 +1019,7 @@ function evalAssignment(b){
  return {res:'unknown',detail:b.acceptsAssignment==='depends'?'Buyer requires deal-specific confirmation of the transaction structure':'Assignment acceptance has not been confirmed'};
 }
 function evaluate(b,d){
- const checks=[['Buying status',evalBuyingStatus(b)],['Assignment terms',evalAssignment(b)],['Geography',evalGeo(b,d)],['Property type',evalType(b,d)],['Price',evalPrice(b,d)],['Acreage',evalAcres(b,d)]];
+ const checks=[['Buying status',evalBuyingStatus(b)],['Assignment terms',evalAssignment(b)],['Geography',evalGeo(b,d)],['Property type',evalType(b,d)],['Price',evalPrice(b,d)],['Acreage',evalAcres(b,d)],['Multifamily units',evalUnits(b,d)],['Park pads',evalPads(b,d)]];
  const active=checks.filter(c=>c[1].res!=='na');
  let status;
  if(!active.length)status='nocrit';
@@ -1041,7 +1062,9 @@ function renderMatchOut(){
  const d=deals.find(x=>x.id===ctx.match);
  if(!d){out.innerHTML='<div class="card muted">'+(deals.length?'Select a property above to compare it with your buyer profiles.':'No properties yet. Add a lead first.')+'</div>';return}
  let h='<div class="card"><h3>'+esc(d.address)+'</h3><div class="muted">'+esc(d.location)+(d.county?' &middot; '+esc(d.county):'')+'</div>'
-  +'<div class="facts"><div><b>'+esc(money(d.ask))+'</b><span>Ask'+(d.askNote?' ('+esc(d.askNote)+')':'')+'</span></div><div><b>'+esc(fmtNum(d.acres))+'</b><span>Acres</span></div><div><b>'+esc(d.type||'Not set')+'</b><span>Type</span></div></div>'
+  +'<div class="facts"><div><b>'+esc(money(d.ask))+'</b><span>Ask'+(d.askNote?' ('+esc(d.askNote)+')':'')+'</span></div><div><b>'+esc(fmtNum(d.acres))+'</b><span>Acres</span></div><div><b>'+esc(d.type||'Not set')+'</b><span>Type</span></div>'
+  +(d.units!=null?'<div><b>'+esc(fmtNum(d.units))+'</b><span>Units</span></div>':'')
+  +(d.pads!=null?'<div><b>'+esc(fmtNum(d.pads))+'</b><span>Park pads</span></div>':'')+'</div>'
   +'<div class="actions"><button class="sm" data-action="edit-deal" data-id="'+esc(d.id)+'">Edit lead details</button></div>'
   +(!d.type||d.acres==null||!d.county?'<div class="small" style="margin-top:8px">Matching sharpens when these are filled in: '+[!d.type?'property type':'',d.acres==null?'acreage':'',!d.county?'county':''].filter(Boolean).join(', ')+'.</div>':'')+'</div>';
  if(!buyers.length){
@@ -1316,7 +1339,7 @@ function importScoutLeads(){
   const notes=str(x.notes||x.summary||x.description);
   const combined=[notes,details.join('\n')].filter(Boolean).join('\n\n');
   const now=Date.now();
-  deals.unshift(normDeal({id:uid(),address,location,county:str(x.county),ask,askNote:str(x.priceNote||x.priceStatus||''),acres,type,source,notes:combined,status:'New',priority:!!x.priority||Number(x.score)>=70,createdAt:now,updatedAt:now,scoutImported:true}));
+  deals.unshift(normDeal({id:uid(),address,location,county:str(x.county),ask,askNote:str(x.priceNote||x.priceStatus||''),acres,units:num(x.units??x.unitCount??x.numberOfUnits??x.unitsCount),pads:num(x.pads??x.padCount??x.numberOfPads??x.sites),type,source,notes:combined,status:'New',priority:!!x.priority||Number(x.score)>=70,createdAt:now,updatedAt:now,scoutImported:true}));
   added++;
  });
  if(added){saveDeals();RENDER.deals();renderOverview();status.textContent='Imported '+added+' lead(s). Skipped '+dupes+' duplicate(s); '+invalid+' incomplete record(s).';box.value='';toast('Scout imported '+added+' leads');}

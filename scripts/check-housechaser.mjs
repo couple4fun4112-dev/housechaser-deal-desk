@@ -24,15 +24,27 @@ for (const id of requiredBuyerFields) {
   if (!ids.includes(id)) throw new Error('Missing Buyer Vault control: ' + id);
 }
 
-const temp = path.join(os.tmpdir(), 'housechaser-inline-check.js');
-fs.writeFileSync(temp, appScript, 'utf8');
-const check = spawnSync(process.execPath, ['--check', temp], { encoding: 'utf8' });
-fs.rmSync(temp, { force: true });
-if (check.status !== 0) {
-  process.stderr.write(check.stderr || check.stdout);
-  process.exit(check.status || 1);
+function syntaxCheck(source, filename) {
+  const temp = path.join(os.tmpdir(), filename);
+  fs.writeFileSync(temp, source, 'utf8');
+  const result = spawnSync(process.execPath, ['--check', temp], { encoding: 'utf8' });
+  fs.rmSync(temp, { force: true });
+  if (result.status !== 0) {
+    process.stderr.write(result.stderr || result.stdout);
+    process.exit(result.status || 1);
+  }
 }
+syntaxCheck(appScript, 'housechaser-inline-check.js');
 for (const required of ['function evalUnits(b,d)', 'function evalPads(b,d)', 'function evalYearBuilt(b,d)', 'function evalOccupancy(b,d)', 'function evalCapRate(b,d)', 'function readUW()', 'function buyerPackageText(d,b)', 'function applyBuyerScoutFilters()', 'targetBuyerId:scoutTargetBuyerId', 'function normOffer(o)', 'function offerDraftText(d,o)', 'function saveOfferDraft(copyAfter)', 'function approveOfferDraft()', 'function buyerPackageText(d,b)', 'function copyDispositionPackage()', 'function recordMarketingAuthorization()', 'const DISPO_STAGES=', "d.dispositionAuthorized=true", "d.sourceStatus!=='active"]) {
   if (!appScript.includes(required)) throw new Error('Missing buyer-first acquisition feature: ' + required);
 }
-console.log('HouseChaser smoke checks passed: inline JavaScript parses, HTML IDs are unique, and buyer/property acquisition controls and matching functions are present.');
+const worker = fs.readFileSync('backend/worker.js', 'utf8');
+syntaxCheck(worker, 'housechaser-data-worker-check.mjs');
+for (const required of ['async function authenticate(request, env)', 'claims.iss !== issuer', 'claims.aud.includes(aud)', 'WHERE tenant_id=? AND record_type=?', 'function canWrite(role)', 'record.created', 'record.updated', 'record.deleted']) {
+  if (!worker.includes(required)) throw new Error('Missing shared-data API security feature: ' + required);
+}
+const schema = fs.readFileSync('backend/schema.sql', 'utf8');
+for (const required of ['CREATE TABLE IF NOT EXISTS tenants', 'CREATE TABLE IF NOT EXISTS memberships', 'CREATE TABLE IF NOT EXISTS records', 'CREATE TABLE IF NOT EXISTS audit_log', 'PRIMARY KEY (tenant_id, record_type, id)']) {
+  if (!schema.includes(required)) throw new Error('Missing D1 schema component: ' + required);
+}
+console.log('HouseChaser checks passed: app JavaScript parses, HTML IDs are unique, acquisition features exist, data Worker parses, and tenant/auth/audit safeguards are present.');

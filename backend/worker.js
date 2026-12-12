@@ -65,14 +65,25 @@ async function authenticate(request, env) {
   );
   if (!valid) throw new Response("Identity token signature is invalid", { status: 401 });
   const email = String(claims.email).trim().toLowerCase();
-  const member = await env.DATA_DB.prepare(`
-    SELECT u.id AS user_id, u.email, u.display_name, m.tenant_id, m.role, t.name AS tenant_name
-    FROM users u JOIN memberships m ON m.user_id=u.id
-    JOIN tenants t ON t.id=m.tenant_id
-    WHERE lower(u.email)=? AND u.status='active' AND t.status='active'
-    ORDER BY m.created_at LIMIT 1
-  `).bind(email).first();
-  if (!member) throw new Response("This account has not been invited to HouseChaser", { status: 403 });
+  const requestedTenant = request.headers.get("x-housechaser-tenant");
+  let member;
+  if (requestedTenant) {
+    member = await env.DATA_DB.prepare(`
+      SELECT u.id AS user_id, u.email, u.display_name, m.tenant_id, m.role, t.name AS tenant_name
+      FROM users u JOIN memberships m ON m.user_id=u.id
+      JOIN tenants t ON t.id=m.tenant_id
+      WHERE lower(u.email)=? AND m.tenant_id=? AND u.status='active' AND t.status='active'
+    `).bind(email, requestedTenant).first();
+  } else {
+    member = await env.DATA_DB.prepare(`
+      SELECT u.id AS user_id, u.email, u.display_name, m.tenant_id, m.role, t.name AS tenant_name
+      FROM users u JOIN memberships m ON m.user_id=u.id
+      JOIN tenants t ON t.id=m.tenant_id
+      WHERE lower(u.email)=? AND u.status='active' AND t.status='active'
+      ORDER BY m.created_at LIMIT 1
+    `).bind(email).first();
+  }
+  if (!member) throw new Response("This account has no active membership in the requested HouseChaser workspace", { status: 403 });
   return member;
 }
 async function readBody(request) {
@@ -157,7 +168,8 @@ export default {
       return new Response(null,{status:204,headers:{
         "access-control-allow-origin":origin,
         "access-control-allow-methods":"GET,POST,PATCH,DELETE,OPTIONS",
-        "access-control-allow-headers":"content-type,cf-access-jwt-assertion",
+        "access-control-allow-headers":"content-type,cf-access-jwt-assertion,x-housechaser-tenant",
+        "access-control-allow-credentials":"true",
         "access-control-max-age":"86400","vary":"Origin"
       }});
     }

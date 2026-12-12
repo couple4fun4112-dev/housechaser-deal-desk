@@ -149,6 +149,7 @@ details summary{cursor:pointer;color:var(--green);padding:6px 0}
 <div class="notice" id="scoutEnginePanel">
  <b>⚙️ Live RentCast Scout</b>
  <div class="grid" style="margin-top:10px">
+  <div><label for="scoutBuyer">Scout for buyer (optional)</label><select id="scoutBuyer"><option value="">General market scouting</option></select></div>
   <div><label for="scoutCounty">County</label><select id="scoutCounty"><option value="">Loading counties…</option></select></div>
   <div><label for="scoutPropertyType">Property type</label><select id="scoutPropertyType"><option value="">Any property type</option></select></div>
   <div><label for="scoutMinPrice">Minimum price</label><input id="scoutMinPrice" type="number" min="0" step="1000" placeholder="Any"></div>
@@ -157,6 +158,8 @@ details summary{cursor:pointer;color:var(--green);padding:6px 0}
   <div><label for="scoutMinAcres">Minimum acres</label><input id="scoutMinAcres" type="number" min="0" step="0.1" placeholder="Any"></div>
   <div><label for="scoutMaxAcres">Maximum acres</label><input id="scoutMaxAcres" type="number" min="0" step="0.1" placeholder="Any"></div>
  </div>
+ <div class="actions"><button type="button" class="sm" data-action="apply-buyer-scout">Load selected buyer's buy box into Scout filters</button></div>
+ <p class="small" id="scoutBuyerHint">Choose a buyer to prefill the supported search filters. County selection remains required. Multifamily unit counts and park pads must be verified separately because this listing feed does not provide reliable coverage for every commercial asset.</p>
  <p class="small">Listings are active RentCast market records, not verified distressed properties or confirmed wholesale opportunities. Verify each property and its source before acting.</p>
  <div class="actions"><button class="primary" id="runScoutBtn" data-action="scout-live-run">🚀 Run Scout &amp; Import</button></div>
  <div class="small" id="scoutStatus" role="status" aria-live="polite">Loading Scout configuration…</div>
@@ -1237,7 +1240,51 @@ function importData(file){
 }
 const SCOUT_BASE = "https://housechaserapi.couple4fun4112.workers.dev";
 
-async function loadScoutConfig(){
+async function renderScoutBuyerOptions(){
+ const select=$('scoutBuyer');if(!select)return;
+ const current=select.value;
+ select.innerHTML='<option value="">General market scouting</option>'+buyers.map(b=>'<option value="'+esc(b.id)+'">'+esc(b.name)+(b.status==='active'?' · active':b.status==='paused'?' · paused':' · unconfirmed')+'</option>').join('');
+ if(buyers.some(b=>b.id===current))select.value=current;
+}
+function applyBuyerScoutFilters(){
+ const id=$('scoutBuyer')?.value||'',b=buyers.find(x=>x.id===id);
+ const hint=$('scoutBuyerHint');
+ if(!b){if(hint)hint.textContent='Choose a buyer to prefill supported search filters. County selection remains required.';return}
+ $('scoutMinPrice').value=b.minPrice??'';
+ $('scoutMaxPrice').value=b.max??'';
+ $('scoutMinAcres').value=b.minAcres??'';
+ $('scoutMaxAcres').value=b.maxAcres??'';
+ const typeMap={
+  'Single-family':['Single Family'],
+  'Land / acreage':['Land'],
+  'Manufactured home':['Manufactured'],
+  'Multifamily':[b.minUnits!=null&&b.minUnits<=4?'Multi-Family':'Apartment'],
+  'RV park':[],
+  'Other':[]
+ };
+ const wanted=typeMap[b.type]||[];
+ const typeSelect=$('scoutPropertyType');
+ const match=[...typeSelect.options].find(o=>wanted.some(w=>o.value.toLowerCase()===w.toLowerCase()||o.textContent.toLowerCase()===w.toLowerCase()));
+ typeSelect.value=match?match.value:'';
+ const market=str(b.market).toLowerCase();
+ const countySelect=$('scoutCounty');
+ const countyMatch=[...countySelect.options].find(o=>{
+  if(!o.value)return false;
+  const name=o.textContent.toLowerCase().replace(/\\s+county$/,'').trim();
+  return name.length>2&&market.includes(name);
+ });
+ if(countyMatch)countySelect.value=countyMatch.value;
+ if(hint){
+  const warnings=[];
+  if(b.status!=='active')warnings.push('Buyer buying status is not confirmed active.');
+  if(b.type==='RV park')warnings.push('RentCast does not offer a dedicated RV-park property type.');
+  if(b.minUnits!=null||b.maxUnits!=null)warnings.push('Unit count will need independent verification after scouting.');
+  if(b.minPads!=null||b.maxPads!=null)warnings.push('Pad count will need independent verification after scouting.');
+  if(!countyMatch)warnings.push('Select a county covered by this buyer\'s market manually.');
+  hint.textContent='Filters loaded for '+b.name+'. '+(warnings.join(' ')||'Review the selected county and filters before running Scout.');
+ }
+}
+function loadScoutConfig(){
  const status=$('scoutStatus'),county=$('scoutCounty'),ptype=$('scoutPropertyType');
  try{
   const res=await fetch(SCOUT_BASE+'/scout/config',{headers:{'Accept':'application/json'}});
@@ -1259,6 +1306,7 @@ async function loadScoutConfig(){
   (cfg.propertyTypes||[]).forEach(type=>{
    const opt=document.createElement('option');opt.value=type;opt.textContent=type;ptype.appendChild(opt);
   });
+  renderScoutBuyerOptions();
   status.textContent='Scout ready. Choose a county and set any filters.';
   status.classList.remove('err');
  }catch(e){
@@ -1275,6 +1323,7 @@ async function runScoutAndImport(){
  };
  const county=$('scoutCounty')?.value||'';
  if(!county){say('Select a county first.',true);return;}
+ const targetBuyer=buyers.find(b=>b.id===($('scoutBuyer')?.value||''))||null;
  if(!jsonBox){say('Scout results box was not found.',true);return;}
  const params=new URLSearchParams({county,limit:'25'});
  const add=(key,id)=>{
@@ -1383,6 +1432,7 @@ document.addEventListener('click',e=>{
  const id=t.dataset.id,a=t.dataset.action;
  switch(a){
   case 'scout-live-run':runScoutAndImport();break;
+  case 'apply-buyer-scout':applyBuyerScoutFilters();break;
    case 'run-scout':{const p=scoutTaskPrompt();navigator.clipboard.writeText(p).then(()=>{$('scoutImportStatus').textContent='Scout task copied. Paste it into ChatGPT and request web research; return the JSON here to import.';toast('Scout task copied to clipboard');}).catch(()=>{$('scoutJson').value=p;$('scoutImportStatus').textContent='Scout task displayed in the import box. Copy it and run in ChatGPT.';toast('Scout task displayed in import box');});break;}
   case 'import-scout-batch':loadScoutBatch001();importScoutLeads();break;
   case 'new-lead':editingDeal='';resetDealForm();$('dealFormCard').scrollIntoView({behavior:'smooth',block:'start'});$('f_address').focus();break;

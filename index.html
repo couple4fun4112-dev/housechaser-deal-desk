@@ -986,10 +986,12 @@ function evalType(b,d){
 }
 function evalPrice(b,d){
  if(b.max==null&&b.minPrice==null)return {res:'na'};
- if(d.ask==null)return {res:'unknown',detail:'Lead asking price is not entered'};
- if(b.max!=null&&d.ask>b.max)return {res:'fail',detail:'Asking '+money(d.ask)+' is above buyer max '+money(b.max)};
- if(b.minPrice!=null&&d.ask<b.minPrice)return {res:'fail',detail:'Asking '+money(d.ask)+' is below buyer min '+money(b.minPrice)};
- return {res:'pass',detail:'Asking '+money(d.ask)+' is within the buyer\'s range (asking price, not your assignment price)'};
+ if(d.ask==null)return {res:'unknown',detail:'Seller asking price is not entered'};
+ if(!d.uw)return {res:'unknown',detail:'Underwriting and target assignment fee are not saved yet; seller asking price alone is not the buyer\\'s estimated all-in price'};
+ const buyerPrice=d.ask+(num(d.uw.fee)||0);
+ if(b.max!=null&&buyerPrice>b.max)return {res:'fail',detail:'Indicative buyer price '+money(buyerPrice)+' (seller ask plus target assignment fee) is above buyer max '+money(b.max)};
+ if(b.minPrice!=null&&buyerPrice<b.minPrice)return {res:'fail',detail:'Indicative buyer price '+money(buyerPrice)+' is below buyer minimum '+money(b.minPrice)};
+ return {res:'pass',detail:'Indicative buyer price '+money(buyerPrice)+' (seller ask plus target assignment fee) is within buyer range; final contract price is not confirmed'};
 }
 function evalAcres(b,d){
  if(b.minAcres==null&&b.maxAcres==null)return {res:'na'};
@@ -1077,7 +1079,7 @@ function renderMatchOut(){
  }
  const m=computeMatches(d);
  h+='<div class="card possible-box"><h3><span class="badge possible">POSSIBLE MATCHES</span> '+m.fit.length+' buyer profile'+(m.fit.length===1?'':'s')+' fit on paper</h3>'
-  +'<div class="warn">Criteria comparison only. These buyers have <b>not</b> been contacted and have <b>not</b> confirmed interest in this property. Price is compared against the seller\'s asking price, not your assignment price.</div>';
+  +'<div class="warn">Criteria comparison only. These buyers have <b>not</b> been contacted and have <b>not</b> confirmed interest. When underwriting is saved, price matching uses seller ask plus target assignment fee as an indicative buyer price. Without underwriting, price remains unconfirmed.</div>';
  h+=m.fit.length?m.fit.map(ev=>'<div class="card"><div>'+buyerMini(ev.buyer)+'</div><div><span class="badge possible">'+(ev.status==='fit'?'FITS ALL ENTERED CRITERIA':'POSSIBLE - '+ev.unknown+' CRITERIA UNCONFIRMED')+'</span></div>'+chipsHtml(ev)+'<button class="sm" data-action="open-interest" data-buyer="'+esc(ev.buyer.id)+'">Record buyer response</button></div>').join(''):'<p class="muted">No buyer profiles fit this property\'s details.</p>';
  h+='</div>';
  if(m.excluded.length)h+='<details class="card"><summary>Excluded by criteria ('+m.excluded.length+')</summary>'+m.excluded.map(ev=>'<div class="card"><div>'+buyerMini(ev.buyer)+'</div>'+chipsHtml(ev)+'</div>').join('')+'</details>';

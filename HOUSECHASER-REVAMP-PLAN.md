@@ -107,3 +107,14 @@ The following upgrades have been committed to `revamp/housechaser-core`; they ar
 4. Add commercial underwriting for multifamily and mobile-home parks, distinct from residential MAO.
 5. Design the Cloudflare D1 multi-tenant data model and authenticated API migration while retaining local backup / restore.
 6. Integrate approved communications only after the recipient, authority, consent, and user approval gates are in place.
+
+
+### Shared SaaS backend foundation (staged on revamp branch)
+- Added an isolated `backend/` Cloudflare Worker project and D1 schema. The existing RentCast Worker and root Pages app are untouched.
+- Added tenant, user, membership, tenant-scoped record, and audit-log tables.
+- Added Cloudflare Access JWT signature / issuer / audience / expiry validation and email-to-membership lookup.
+- Added tenant-scoped CRUD routes for deals, buyers, buyer interest, offers, and transactions, with role checks and optimistic version conflict detection.
+- Added setup documentation with explicit D1, Access, origin, and initial-owner configuration steps.
+- Extended GitHub Actions checks to parse the backend Worker and verify core tenant/auth/audit safeguards.
+- This is a staged backend foundation only. It has not been deployed, the browser app is not connected, no D1 database has been created, and no existing localStorage data has been migrated.
+- Before a production release: test Access JWT behavior against the actual Cloudflare Access app, add tenant switching for users in multiple workspaces, rate limiting, backup/restore drills, monitoring, formal security review, and a tested local-data import/export flow.

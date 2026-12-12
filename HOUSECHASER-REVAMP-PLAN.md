@@ -118,3 +118,8 @@ The following upgrades have been committed to `revamp/housechaser-core`; they ar
 - Extended GitHub Actions checks to parse the backend Worker and verify core tenant/auth/audit safeguards.
 - This is a staged backend foundation only. It has not been deployed, the browser app is not connected, no D1 database has been created, and no existing localStorage data has been migrated.
 - Before a production release: test Access JWT behavior against the actual Cloudflare Access app, add tenant switching for users in multiple workspaces, rate limiting, backup/restore drills, monitoring, formal security review, and a tested local-data import/export flow.
+
+- Workspace selection is now membership-verified by the API using an optional `X-HouseChaser-Tenant` header; the server rejects tenant IDs for which the signed-in email has no active membership.
+- Credentialed CORS is restricted to the configured exact app origin and supports the workspace header.
+- Added a standalone browser API adapter for identity, tenant-scoped record list/read/create/update/delete calls. It uses Cloudflare Access browser credentials and optimistic version updates. It is not yet imported into the app.
+- Upgraded the local JSON backup to version 3 so it also preserves app metadata, while retaining compatibility with older backups that do not contain metadata.

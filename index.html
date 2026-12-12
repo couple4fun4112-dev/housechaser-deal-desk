@@ -197,6 +197,8 @@ details summary{cursor:pointer;color:var(--green);padding:6px 0}
 <div><label for="f_acres">Acreage</label><input id="f_acres" name="acres" type="number" min="0" step="any" inputmode="decimal"></div>
 <div><label for="f_units">Multifamily units (if applicable)</label><input id="f_units" name="units" type="number" min="1" step="1" inputmode="numeric"></div>
 <div><label for="f_pads">Mobile-home / RV park pads (if applicable)</label><input id="f_pads" name="pads" type="number" min="1" step="1" inputmode="numeric"></div>
+<div><label for="f_yearBuilt">Year built</label><input id="f_yearBuilt" type="number" min="1800" max="2100" step="1"></div>
+<div><label for="f_occupancy">Occupancy (%)</label><input id="f_occupancy" type="number" min="0" max="100" step="0.1"></div>
 <div><label for="f_type">Property type</label><select id="f_type" name="type"></select></div>
 <div><label for="f_status">Status</label><select id="f_status" name="status"></select></div>
 </div>
@@ -306,6 +308,9 @@ details summary{cursor:pointer;color:var(--green);padding:6px 0}
 <div><label for="b_maxUnits">Maximum multifamily units</label><input id="b_maxUnits" type="number" min="0" step="1"></div>
 <div><label for="b_minPads">Minimum park pads</label><input id="b_minPads" type="number" min="0" step="1"></div>
 <div><label for="b_maxPads">Maximum park pads</label><input id="b_maxPads" type="number" min="0" step="1"></div>
+<div><label for="b_minYear">Minimum year built</label><input id="b_minYear" type="number" min="1800" max="2100" step="1"></div>
+<div><label for="b_maxYear">Maximum year built</label><input id="b_maxYear" type="number" min="1800" max="2100" step="1"></div>
+<div><label for="b_minOccupancy">Minimum occupancy (%)</label><input id="b_minOccupancy" type="number" min="0" max="100" step="0.1"></div>
 </div>
 <div class="row">
 <div><label for="b_strategy">Preferred strategy</label><select id="b_strategy"><option value="any">Not specified / flexible</option><option value="value-add">Value-add</option><option value="stabilized">Stabilized / cash flow</option><option value="development">Development / land</option><option value="distressed">Distressed / turnaround</option><option value="wholesale">Wholesale / quick acquisition</option></select></div>
@@ -446,7 +451,7 @@ function normDeal(d){
  o.id=(typeof d.id==='string'&&d.id)?d.id:uid();
  o.address=str(d.address).trim();o.location=str(d.location).trim();o.county=str(d.county).trim();
  if(!o.address&&!o.location)return null;
- o.ask=num(d.ask);o.acres=num(d.acres);o.units=num(d.units);o.pads=num(d.pads);o.targetBuyerId=str(d.targetBuyerId);o.askNote=str(d.askNote);
+ o.ask=num(d.ask);o.acres=num(d.acres);o.units=num(d.units);o.pads=num(d.pads);o.yearBuilt=num(d.yearBuilt);o.occupancy=num(d.occupancy);o.targetBuyerId=str(d.targetBuyerId);o.askNote=str(d.askNote);
  o.type=TYPES.includes(d.type)?d.type:'';
  o.source=str(d.source).trim();o.sourceStatus=['unverified','active','historical','unknown'].includes(d.sourceStatus)?d.sourceStatus:'unverified';o.sourceDate=str(d.sourceDate);o.lastVerified=str(d.lastVerified);o.notes=str(d.notes);
  o.status=STATUSES.includes(d.status)?d.status:'New';
@@ -465,7 +470,7 @@ function normBuyer(b){
  o.market=str(b.market);o.type=str(b.type);o.max=num(b.max);o.criteria=str(b.criteria);
  o.minPrice=num(b.minPrice);o.minAcres=num(b.minAcres);o.maxAcres=num(b.maxAcres);
  o.status=['active','paused','unknown'].includes(b.status)?b.status:'unknown';
- o.minUnits=num(b.minUnits);o.maxUnits=num(b.maxUnits);o.minPads=num(b.minPads);o.maxPads=num(b.maxPads);
+ o.minUnits=num(b.minUnits);o.maxUnits=num(b.maxUnits);o.minPads=num(b.minPads);o.maxPads=num(b.maxPads);o.minYearBuilt=num(b.minYearBuilt);o.maxYearBuilt=num(b.maxYearBuilt);o.minOccupancy=num(b.minOccupancy);
  o.strategy=['any','value-add','stabilized','development','distressed','wholesale'].includes(b.strategy)?b.strategy:'any';
  o.acceptsAssignment=['yes','no','depends','unknown'].includes(b.acceptsAssignment)?b.acceptsAssignment:'unknown';
  o.pofStatus=['not-requested','unverified','verified'].includes(b.pofStatus)?b.pofStatus:'not-requested';
@@ -574,6 +579,7 @@ function dealCard(d){
  +(d.pads!=null?'<div><b>'+esc(fmtNum(d.pads))+'</b><span>Park pads</span></div>':'')+'</div>'
  +(src?'<div><a href="'+esc(src)+'" target="_blank" rel="noopener noreferrer">Open source</a></div>':(d.source?'<div class="small">Source saved but not a valid web link: '+esc(d.source)+'</div>':'<div class="small">No source URL recorded</div>'))
  +'<div class="small">Source status: '+esc(({unverified:'Unverified candidate',active:'Confirmed active / actionable',historical:'Historical / expired',unknown:'Unknown'})[d.sourceStatus]||'Unverified candidate')+(d.sourceDate?' · Observed: '+esc(d.sourceDate):'')+(d.lastVerified?' · Last checked: '+esc(d.lastVerified):'')+'</div>'
+ +(d.yearBuilt!=null||d.occupancy!=null?'<div class="small">Year built: '+(d.yearBuilt!=null?esc(d.yearBuilt):'Not entered')+' · Occupancy: '+(d.occupancy!=null?esc(fmtNum(d.occupancy))+'%':'Not entered')+'</div>':'')
  +(d.targetBuyerId&&buyers.some(b=>b.id===d.targetBuyerId)?'<div class="small">Buyer-first target: '+esc(buyers.find(b=>b.id===d.targetBuyerId).name)+'</div>':'')
  +(d.notes?'<p class="small" style="white-space:pre-wrap">'+esc(d.notes)+'</p>':'')+uwLine
  +'<div class="actions" style="margin-top:10px"><select data-change="deal-status" data-id="'+esc(d.id)+'" aria-label="Status" style="width:auto;margin:0">'+statusOptions(d.status)+'</select>'
@@ -608,6 +614,7 @@ function fillDealForm(d){
  $('f_address').value=d.address;$('f_location').value=d.location;$('f_county').value=d.county;
  $('f_ask').value=d.ask!=null?d.ask:'';$('f_askNote').value=d.askNote;$('f_acres').value=d.acres!=null?d.acres:'';
  $('f_units').value=d.units!=null?d.units:'';$('f_pads').value=d.pads!=null?d.pads:'';
+ $('f_yearBuilt').value=d.yearBuilt!=null?d.yearBuilt:'';$('f_occupancy').value=d.occupancy!=null?d.occupancy:'';
  $('f_type').innerHTML='<option value="">Not set</option>'+TYPES.map(t=>'<option>'+esc(t)+'</option>').join('');$('f_type').value=d.type;
  $('f_status').innerHTML=statusOptions(d.status);
  $('f_source').value=d.source;$('f_sourceStatus').value=d.sourceStatus||'unverified';$('f_sourceDate').value=d.sourceDate||'';$('f_lastVerified').value=d.lastVerified||'';$('f_notes').value=d.notes;$('f_priority').checked=d.priority;
@@ -619,20 +626,22 @@ function validateDeal(){
  const address=$('f_address').value.trim(),location=$('f_location').value.trim();
  if(!address){errs.push('Property address is required.');bad.push('f_address')}
  if(!location){errs.push('City / State is required.');bad.push('f_location')}
- const askRaw=$('f_ask').value.trim(),acRaw=$('f_acres').value.trim(),unitsRaw=$('f_units').value.trim(),padsRaw=$('f_pads').value.trim();
- let ask=null,acres=null,units=null,pads=null;
+ const askRaw=$('f_ask').value.trim(),acRaw=$('f_acres').value.trim(),unitsRaw=$('f_units').value.trim(),padsRaw=$('f_pads').value.trim(),yearRaw=$('f_yearBuilt').value.trim(),occRaw=$('f_occupancy').value.trim();
+ let ask=null,acres=null,units=null,pads=null,yearBuilt=null,occupancy=null;
  if(askRaw!==''){ask=num(askRaw);if(ask===null||ask<0||ask>1e10){errs.push('Asking price must be a number from 0 to 10,000,000,000.');bad.push('f_ask')}}
  if(acRaw!==''){acres=num(acRaw);if(acres===null||acres<0||acres>1e6){errs.push('Acreage must be a number from 0 to 1,000,000.');bad.push('f_acres')}}
  if(unitsRaw!==''){units=num(unitsRaw);if(units===null||!Number.isInteger(units)||units<1||units>1000000){errs.push('Multifamily units must be a whole number from 1 to 1,000,000.');bad.push('f_units')}}
  if(padsRaw!==''){pads=num(padsRaw);if(pads===null||!Number.isInteger(pads)||pads<1||pads>1000000){errs.push('Park pads must be a whole number from 1 to 1,000,000.');bad.push('f_pads')}}
+ if(yearRaw!==''){yearBuilt=num(yearRaw);if(yearBuilt===null||!Number.isInteger(yearBuilt)||yearBuilt<1800||yearBuilt>new Date().getFullYear()+1){errs.push('Year built must be a whole year between 1800 and next year.');bad.push('f_yearBuilt')}}
+ if(occRaw!==''){occupancy=num(occRaw);if(occupancy===null||occupancy<0||occupancy>100){errs.push('Occupancy must be a percentage from 0 to 100.');bad.push('f_occupancy')}}
  let source=$('f_source').value.trim();
  if(source){
   let s=safeUrl(source);
   if(!s&&!/^[a-z][a-z0-9+.-]*:/i.test(source))s=safeUrl('https://'+source);
   if(!s){errs.push('Source URL must be a valid web address starting with http:// or https://.');bad.push('f_source')}else source=s;
  }
- ['f_address','f_location','f_ask','f_acres','f_units','f_pads','f_source'].forEach(id=>markInvalid(id,bad.includes(id)));
- return {errs,bad,v:{address,location,county:$('f_county').value.trim(),ask,acres,units,pads,askNote:$('f_askNote').value.trim(),type:$('f_type').value,source,sourceStatus:$('f_sourceStatus').value,sourceDate:$('f_sourceDate').value,lastVerified:$('f_lastVerified').value,notes:$('f_notes').value,priority:$('f_priority').checked,status:$('f_status').value}};
+ ['f_address','f_location','f_ask','f_acres','f_units','f_pads','f_yearBuilt','f_occupancy','f_source'].forEach(id=>markInvalid(id,bad.includes(id)));
+ return {errs,bad,v:{address,location,county:$('f_county').value.trim(),ask,acres,units,pads,yearBuilt,occupancy,askNote:$('f_askNote').value.trim(),type:$('f_type').value,source,sourceStatus:$('f_sourceStatus').value,sourceDate:$('f_sourceDate').value,lastVerified:$('f_lastVerified').value,notes:$('f_notes').value,priority:$('f_priority').checked,status:$('f_status').value}};
 }
 function setStatus(d,status){
  if(d.status===status)return true;
@@ -915,17 +924,21 @@ function submitBuyer(e){
  const errs=[],bad=[];
  const name=$('b_name').value.trim();
  if(!name){errs.push('Buyer / business name is required.');bad.push('b_name')}
- const fields=[['b_max','Max purchase price'],['b_min','Min purchase price'],['b_minAcres','Min acreage'],['b_maxAcres','Max acreage'],['b_minUnits','Minimum units'],['b_maxUnits','Maximum units'],['b_minPads','Minimum pads'],['b_maxPads','Maximum pads']];
+ const fields=[['b_max','Max purchase price'],['b_min','Min purchase price'],['b_minAcres','Min acreage'],['b_maxAcres','Max acreage'],['b_minUnits','Minimum units'],['b_maxUnits','Maximum units'],['b_minPads','Minimum pads'],['b_maxPads','Maximum pads'],['b_minYear','Minimum year built'],['b_maxYear','Maximum year built'],['b_minOccupancy','Minimum occupancy']];
  const vals={};
  fields.forEach(([id,label])=>{const raw=$(id).value.trim();if(raw===''){vals[id]=null;return}const n=num(raw);if(n===null||n<0||n>1e10){errs.push(label+' must be a number of 0 or more.');bad.push(id)}else vals[id]=n});
  if(vals.b_max!=null&&vals.b_min!=null&&vals.b_min>vals.b_max){errs.push('Min price cannot be greater than max price.');bad.push('b_min')}
  if(vals.b_minAcres!=null&&vals.b_maxAcres!=null&&vals.b_minAcres>vals.b_maxAcres){errs.push('Min acreage cannot be greater than max acreage.');bad.push('b_minAcres')}
  if(vals.b_minUnits!=null&&vals.b_maxUnits!=null&&vals.b_minUnits>vals.b_maxUnits){errs.push('Minimum units cannot be greater than maximum units.');bad.push('b_minUnits')}
  if(vals.b_minPads!=null&&vals.b_maxPads!=null&&vals.b_minPads>vals.b_maxPads){errs.push('Minimum pads cannot be greater than maximum pads.');bad.push('b_minPads')}
- ['b_name','b_max','b_min','b_minAcres','b_maxAcres','b_minUnits','b_maxUnits','b_minPads','b_maxPads'].forEach(id=>markInvalid(id,bad.includes(id)));
+ if(vals.b_minYear!=null&&(vals.b_minYear<1800||!Number.isInteger(vals.b_minYear))){errs.push('Minimum year built must be a whole year of 1800 or later.');bad.push('b_minYear')}
+ if(vals.b_maxYear!=null&&(vals.b_maxYear>2100||!Number.isInteger(vals.b_maxYear))){errs.push('Maximum year built must be a whole year no later than 2100.');bad.push('b_maxYear')}
+ if(vals.b_minYear!=null&&vals.b_maxYear!=null&&vals.b_minYear>vals.b_maxYear){errs.push('Minimum year built cannot be greater than maximum year built.');bad.push('b_minYear')}
+ if(vals.b_minOccupancy!=null&&vals.b_minOccupancy>100){errs.push('Minimum occupancy cannot exceed 100%.');bad.push('b_minOccupancy')}
+ ['b_name','b_max','b_min','b_minAcres','b_maxAcres','b_minUnits','b_maxUnits','b_minPads','b_maxPads','b_minYear','b_maxYear','b_minOccupancy'].forEach(id=>markInvalid(id,bad.includes(id)));
  showErrors('buyerErr',errs);
  if(errs.length){$(bad[0]).focus();return}
- const rec={name,market:$('b_market').value.trim(),type:$('b_type').value,max:vals.b_max,minPrice:vals.b_min,minAcres:vals.b_minAcres,maxAcres:vals.b_maxAcres,status:$('b_status').value,minUnits:vals.b_minUnits,maxUnits:vals.b_maxUnits,minPads:vals.b_minPads,maxPads:vals.b_maxPads,strategy:$('b_strategy').value,acceptsAssignment:$('b_assignment').value,pofStatus:$('b_pof').value,lastVerified:$('b_lastVerified').value,contact:$('b_contact').value.trim(),criteria:$('b_criteria').value,verified:$('b_verified').checked,verifiedNote:$('b_vnote').value.trim()};
+ const rec={name,market:$('b_market').value.trim(),type:$('b_type').value,max:vals.b_max,minPrice:vals.b_min,minAcres:vals.b_minAcres,maxAcres:vals.b_maxAcres,status:$('b_status').value,minUnits:vals.b_minUnits,maxUnits:vals.b_maxUnits,minPads:vals.b_minPads,maxPads:vals.b_maxPads,minYearBuilt:vals.b_minYear,maxYearBuilt:vals.b_maxYear,minOccupancy:vals.b_minOccupancy,strategy:$('b_strategy').value,acceptsAssignment:$('b_assignment').value,pofStatus:$('b_pof').value,lastVerified:$('b_lastVerified').value,contact:$('b_contact').value.trim(),criteria:$('b_criteria').value,verified:$('b_verified').checked,verifiedNote:$('b_vnote').value.trim()};
  if(editingBuyer){const b=buyers.find(x=>x.id===editingBuyer);if(b)Object.assign(b,rec);toast('Buyer profile updated')}
  else{buyers.push(normBuyer(Object.assign({id:uid(),createdAt:Date.now()},rec)));toast('Buyer profile saved')}
  saveBuyers();resetBuyerForm();renderBuyerList();renderScoutBuyerOptions();
@@ -940,6 +953,7 @@ function editBuyer(id){
  $('b_minAcres').value=b.minAcres!=null?b.minAcres:'';$('b_maxAcres').value=b.maxAcres!=null?b.maxAcres:'';
  $('b_status').value=b.status||'unknown';$('b_minUnits').value=b.minUnits??'';$('b_maxUnits').value=b.maxUnits??'';
  $('b_minPads').value=b.minPads??'';$('b_maxPads').value=b.maxPads??'';
+ $('b_minYear').value=b.minYearBuilt??'';$('b_maxYear').value=b.maxYearBuilt??'';$('b_minOccupancy').value=b.minOccupancy??'';
  $('b_strategy').value=b.strategy||'any';$('b_assignment').value=b.acceptsAssignment||'unknown';
  $('b_pof').value=b.pofStatus||'not-requested';$('b_lastVerified').value=b.lastVerified||'';
  $('b_contact').value=b.contact;$('b_criteria').value=b.criteria;$('b_verified').checked=b.verified;$('b_vnote').value=b.verifiedNote;
@@ -1031,6 +1045,19 @@ function evalPads(b,d){
  if(b.maxPads!=null&&d.pads>b.maxPads)return {res:'fail',detail:d.pads+' pads is above buyer maximum '+b.maxPads};
  return {res:'pass',detail:d.pads+' pads is within buyer range'};
 }
+function evalYearBuilt(b,d){
+ if(b.minYearBuilt==null&&b.maxYearBuilt==null)return {res:'na'};
+ if(d.yearBuilt==null)return {res:'unknown',detail:'Year built is not entered or verified'};
+ if(b.minYearBuilt!=null&&d.yearBuilt<b.minYearBuilt)return {res:'fail',detail:'Year built '+d.yearBuilt+' is earlier than buyer minimum '+b.minYearBuilt};
+ if(b.maxYearBuilt!=null&&d.yearBuilt>b.maxYearBuilt)return {res:'fail',detail:'Year built '+d.yearBuilt+' is later than buyer maximum '+b.maxYearBuilt};
+ return {res:'pass',detail:'Year built '+d.yearBuilt+' is within buyer range'};
+}
+function evalOccupancy(b,d){
+ if(b.minOccupancy==null)return {res:'na'};
+ if(d.occupancy==null)return {res:'unknown',detail:'Occupancy percentage is not entered or verified'};
+ if(d.occupancy<b.minOccupancy)return {res:'fail',detail:'Occupancy '+fmtNum(d.occupancy)+'% is below buyer minimum '+fmtNum(b.minOccupancy)+'%'};
+ return {res:'pass',detail:'Occupancy '+fmtNum(d.occupancy)+'% meets buyer minimum'};
+}
 function evalBuyingStatus(b){
  if(b.status==='active')return {res:'pass',detail:'Buyer is marked as actively buying'};
  if(b.status==='paused')return {res:'fail',detail:'Buyer is marked as paused'};
@@ -1042,7 +1069,7 @@ function evalAssignment(b){
  return {res:'unknown',detail:b.acceptsAssignment==='depends'?'Buyer requires deal-specific confirmation of the transaction structure':'Assignment acceptance has not been confirmed'};
 }
 function evaluate(b,d){
- const checks=[['Buying status',evalBuyingStatus(b)],['Assignment terms',evalAssignment(b)],['Geography',evalGeo(b,d)],['Property type',evalType(b,d)],['Price',evalPrice(b,d)],['Acreage',evalAcres(b,d)],['Multifamily units',evalUnits(b,d)],['Park pads',evalPads(b,d)]];
+ const checks=[['Buying status',evalBuyingStatus(b)],['Assignment terms',evalAssignment(b)],['Geography',evalGeo(b,d)],['Property type',evalType(b,d)],['Price',evalPrice(b,d)],['Acreage',evalAcres(b,d)],['Multifamily units',evalUnits(b,d)],['Park pads',evalPads(b,d)],['Year built',evalYearBuilt(b,d)],['Occupancy',evalOccupancy(b,d)]];
  const active=checks.filter(c=>c[1].res!=='na');
  let status;
  if(!active.length)status='nocrit';
@@ -1078,6 +1105,8 @@ function buyerPackageText(d,b){
   'Property: '+d.address,'Location: '+d.location+(d.county?' | '+d.county+' County':''),
   'Property type: '+(d.type||'Not verified'),'Acreage: '+(d.acres!=null?fmtNum(d.acres):'Not entered'),
   'Units: '+(d.units!=null?d.units:'Not entered'),'Park pads: '+(d.pads!=null?d.pads:'Not entered'),
+  'Year built: '+(d.yearBuilt!=null?d.yearBuilt:'Not entered'),
+  'Occupancy: '+(d.occupancy!=null?fmtNum(d.occupancy)+'%':'Not entered'),
   'Seller asking price: '+money(d.ask),
   'Indicative buyer price (ask + target assignment fee): '+(buyerPrice!=null?money(buyerPrice):'Not calculated'),
   '','UNDERWRITING (70% screening scenario)',
@@ -1542,7 +1571,7 @@ function importScoutLeads(){
   const notes=str(x.notes||x.summary||x.description);
   const combined=[notes,details.join('\n')].filter(Boolean).join('\n\n');
   const now=Date.now();
-  deals.unshift(normDeal({id:uid(),address,location,county:str(x.county),ask,askNote:str(x.priceNote||x.priceStatus||''),acres,units:num(x.units??x.unitCount??x.numberOfUnits??x.unitsCount),pads:num(x.pads??x.padCount??x.numberOfPads??x.sites),targetBuyerId:scoutTargetBuyerId,type,source,sourceStatus:'unverified',sourceDate:str(x.sourceDate||x.dateObserved||''),lastVerified:'',notes:combined,status:'New',priority:!!x.priority||Number(x.score)>=70,createdAt:now,updatedAt:now,scoutImported:true}));
+  deals.unshift(normDeal({id:uid(),address,location,county:str(x.county),ask,askNote:str(x.priceNote||x.priceStatus||''),acres,units:num(x.units??x.unitCount??x.numberOfUnits??x.unitsCount),pads:num(x.pads??x.padCount??x.numberOfPads??x.sites),yearBuilt:num(x.yearBuilt),occupancy:num(x.occupancy??x.occupancyPercent),targetBuyerId:scoutTargetBuyerId,type,source,sourceStatus:'unverified',sourceDate:str(x.sourceDate||x.dateObserved||''),lastVerified:'',notes:combined,status:'New',priority:!!x.priority||Number(x.score)>=70,createdAt:now,updatedAt:now,scoutImported:true}));
   added++;
  });
  if(added){saveDeals();RENDER.deals();renderOverview();status.textContent='Imported '+added+' lead(s). Skipped '+dupes+' duplicate(s); '+invalid+' incomplete record(s).';box.value='';toast('Scout imported '+added+' leads');}

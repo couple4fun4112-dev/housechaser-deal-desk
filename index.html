@@ -825,13 +825,20 @@ function readUW(){
  return {errs,v:out,commercialValid};
 }
 function calcAndRender(){
- const {errs,v}=readUW();
+ const {errs,v,commercialValid}=readUW();
  const warns=[];
  const valid=v.arv!==null&&v.repairs!==null&&v.costs!==null&&v.fee!==null;
  if(valid&&v.repairs+v.costs>=v.arv)warns.push('Repairs plus closing costs are as large as the ARV. Double-check these inputs.');
  const sel=deals.find(d=>d.id===ctx.uw);
  $('uwErr').innerHTML=(errs.length?'<div class="err" role="alert"><ul>'+errs.map(e=>'<li>'+esc(e)+'</li>').join('')+'</ul></div>':'')+warns.map(w=>'<div class="warn">'+esc(w)+'</div>').join('');
- if(!valid){$('results').innerHTML='<div class="card muted">Enter valid numbers to see the 65%, 70% and 75% investor MAO.</div>';return null}
+ if(commercialValid){
+  const maxAcq=v.incomeValue-v.repairs-v.costs-v.fee;
+  $('commercialResults').innerHTML='<div class="facts"><div><b>'+esc(money(v.annualIncome*(1-v.vacancyPct/100)))+'</b><span>Effective gross income</span></div><div><b>'+esc(money(v.noi))+'</b><span>Net operating income (NOI)</span></div><div><b>'+esc(money(v.incomeValue))+'</b><span>Income-based value</span></div><div><b>'+esc(money(maxAcq))+'</b><span>Maximum acquisition price</span></div></div><div class="small">Formula: (gross income − vacancy loss − operating expenses) ÷ cap rate = income value. Then subtract repairs / capital expenditures, closing costs, and assignment fee. This is a screening estimate; verify trailing financials, rent roll, taxes, insurance, utilities, payroll, reserves, and market cap rates.</div>';
+  $('results').innerHTML='<div class="card"><h3>Commercial acquisition analysis</h3><div class="metric">'+esc(money(v.noi))+'</div><div class="small">Annual net operating income</div><hr><div class="metric sec">'+esc(money(v.incomeValue))+'</div><div class="small">Income-based value at '+esc(fmtNum(v.capRatePct))+'% cap rate</div><div class="math"><div><span>Effective gross income</span><span>'+esc(money(v.annualIncome*(1-v.vacancyPct/100)))+'</span></div><div><span>− Operating expenses</span><span>'+esc(money(v.annualExpenses))+'</span></div><div class="tot"><span>= NOI</span><span>'+esc(money(v.noi))+'</span></div><div><span>÷ Cap rate</span><span>'+esc(fmtNum(v.capRatePct))+'%</span></div><div class="tot"><span>= Income value</span><span>'+esc(money(v.incomeValue))+'</span></div><div><span>− Repairs / capital expenditures</span><span>'+esc(money(v.repairs))+'</span></div><div><span>− Closing &amp; other costs</span><span>'+esc(money(v.costs))+'</span></div><div><span>− Assignment fee</span><span>'+esc(money(v.fee))+'</span></div><div class="tot"><span>= Maximum acquisition price</span><span>'+esc(money(maxAcq))+'</span></div></div><div class="warn">This income approach replaces the residential 65% / 70% / 75% rule for this calculation. It is only as reliable as the income, expense, vacancy, and cap-rate inputs.</div></div>';
+  return Object.assign(v,{maxAcquisition:maxAcq});
+ }
+ $('commercialResults').textContent='Enter all four income-based inputs to calculate NOI and an income-based value. The residential MAO scenarios remain separate.';
+ if(!valid){$('results').innerHTML='<div class="card muted">Enter an ARV estimate or complete the income-based underwriting inputs.</div>';return null}
  $('results').innerHTML=[65,70,75].map(p=>{
   const m=calcMao(v,p);
   let cmp='';
@@ -918,7 +925,7 @@ function saveUW(){
  if(!d){toast('Choose a lead first to save its underwriting.',true);return}
  const v=calcAndRender();
  if(!v){toast('Fix the highlighted inputs before saving.',true);return}
- d.uw={arv:v.arv,repairs:v.repairs,costs:v.costs,fee:v.fee,arvSource:$('arvSource').value.trim(),savedAt:Date.now(),comps:currentComps.slice()};
+ d.uw={arv:v.arv,repairs:v.repairs,costs:v.costs,fee:v.fee,annualIncome:v.annualIncome,vacancyPct:v.vacancyPct,annualExpenses:v.annualExpenses,capRatePct:v.capRatePct,noi:v.noi,incomeValue:v.incomeValue,commercial:!!v.commercial,arvSource:$('arvSource').value.trim(),savedAt:Date.now(),comps:currentComps.slice()};
  d.updatedAt=Date.now();
  saveDeals();toast('Underwriting saved to lead');loadUWFor(d.id);
 }

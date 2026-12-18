@@ -152,7 +152,8 @@ details summary{cursor:pointer;color:var(--green);padding:6px 0}
 <div class="notice" id="scoutEnginePanel">
  <b>⚙️ Live RentCast Scout</b>
  <div class="grid" style="margin-top:10px">
-  <div><label for="scoutCounty">County</label><select id="scoutCounty"><option value="">Loading counties…</option></select></div>
+  <div><label for="scoutCounty">Single-county search</label><select id="scoutCounty"><option value="">Loading counties…</option></select></div>
+  <div><label for="scoutCounties">Multi-county buyer search</label><select id="scoutCounties" multiple size="5" aria-describedby="scoutCountyHelp"><option value="">Loading counties…</option></select><div class="small" id="scoutCountyHelp">Select several counties for a buyer-specific search. Hold Ctrl or use your device's multi-select gesture.</div></div>
   <div><label for="scoutPropertyType">Property type</label><select id="scoutPropertyType"><option value="">Any property type</option></select></div>
   <div><label for="scoutMinPrice">Minimum price</label><input id="scoutMinPrice" type="number" min="0" step="1000" placeholder="Any"></div>
   <div><label for="scoutMaxPrice">Maximum price</label><input id="scoutMaxPrice" type="number" min="0" step="1000" placeholder="Any"></div>
@@ -163,6 +164,7 @@ details summary{cursor:pointer;color:var(--green);padding:6px 0}
  <p class="small">Listings are active RentCast market records, not verified distressed properties or confirmed wholesale opportunities. Verify each property and its source before acting.</p>
  <div class="actions"><button class="primary" id="runScoutBtn" data-action="scout-live-run">🚀 Run Scout &amp; Import</button></div>
  <div class="small" id="scoutStatus" role="status" aria-live="polite">Loading Scout configuration…</div>
+ <div id="buyerScoutRunResults" class="small" aria-live="polite"></div>
 </div>
 <label for="scoutJson"><b>Manual Scout results (JSON)</b></label>
 <textarea id="scoutJson" rows="6" placeholder='Paste a JSON array of leads, or an object containing "leads": [ ... ]. Each lead should include address, city/state or location, source URL, price (if known), notes/distress signal.'></textarea>
@@ -1345,29 +1347,12 @@ function saveBuyerActivity(id,button){
 function loadBuyerIntoScout(id){
  const b=buyers.find(x=>x.id===id);if(!b)return;
  if(currentPage!=='deals')go('deals');
- const county=$('scoutCounty'),ptype=$('scoutPropertyType');
- if(!county||county.options.length<=1){toast('Scout county list is still loading. Try again in a moment.',true);return}
- const tokens=geoTokens(b.market).filter(t=>t.kind==='county'||t.kind==='text');
- let chosen=null;
- for(const token of tokens){
-  const needle=token.v||token.raw.toLowerCase();
-  chosen=[...county.options].find(o=>o.value&&o.textContent.toLowerCase().replace(/ county$/,'').includes(needle));
-  if(chosen)break;
- }
- if(chosen)county.value=chosen.value;
- if(ptype&&b.type){
-  const wanted=b.type.toLowerCase();
-  const match=[...ptype.options].find(o=>o.value&&(o.textContent.toLowerCase().includes(wanted)||wanted.includes(o.textContent.toLowerCase())));
-  if(match)ptype.value=match.value;
- }
- $('scoutMinPrice').value=b.minPrice??'';
- $('scoutMaxPrice').value=b.max??b.closeCapacity??'';
- $('scoutMinAcres').value=b.minAcres??'';
- $('scoutMaxAcres').value=b.maxAcres??'';
+ if(!$('scoutCounty')||$('scoutCounty').options.length<=1){toast('Scout county list is still loading. Try again in a moment.',true);return}
+ const matched=setScoutBuyerFilters(b);
  const status=$('scoutStatus');
- status.textContent=(chosen?'Loaded '+chosen.textContent+'; ':'No exact county match found. ')+(b.type?'Property type filter applied where supported. ':'')+'Buyer price and acreage filters loaded. Review filters, then run Scout. RentCast does not support every buyer criterion.';
+ status.textContent=(matched.length?'Loaded '+matched.length+' matching county filter(s). ':'No exact county match found. ')+(b.type?'Property type filter applied where supported. ':'')+'Buyer price and acreage filters loaded. Review filters or launch buyer-specific Scout.';
  $('scoutEnginePanel').scrollIntoView({behavior:'smooth',block:'start'});
- toast(chosen?'Buyer filters loaded into Scout':'Price and acreage loaded; choose a county manually',!chosen);
+ toast(matched.length?'Buyer filters loaded into Scout':'Price and acreage loaded; choose counties manually',!matched.length);
 }
 function copyBuyerBrief(id){
  const b=buyers.find(x=>x.id===id);if(!b)return;
@@ -2109,82 +2094,128 @@ function importData(file){
 const SCOUT_BASE = "https://housechaserapi.couple4fun4112.workers.dev";
 
 async function loadScoutConfig(){
- const status=$('scoutStatus'),county=$('scoutCounty'),ptype=$('scoutPropertyType');
+ const status=$('scoutStatus'),county=$('scoutCounty'),counties=$('scoutCounties'),ptype=$('scoutPropertyType');
  try{
   const res=await fetch(SCOUT_BASE+'/scout/config',{headers:{'Accept':'application/json'}});
   const cfg=await res.json().catch(()=>null);
   if(!res.ok)throw new Error(cfg?.error||('HTTP '+res.status));
   if(!county||!ptype)throw new Error('Scout filter controls were not found.');
-  county.innerHTML='<option value="">Select a county</option>';
-  const entries=Array.isArray(cfg.counties)
-   ? cfg.counties.map((v,i)=>[String(v.key||v.slug||v.county||i),v])
-   : Object.entries(cfg.counties||{});
+  const entries=Array.isArray(cfg.counties)?cfg.counties.map((v,i)=>[String(v.key||v.slug||v.county||i),v]):Object.entries(cfg.counties||{});
   entries.sort((a,b)=>String(a[1]?.county||a[1]?.name||a[0]).localeCompare(String(b[1]?.county||b[1]?.name||b[0])));
-  entries.forEach(([key,value])=>{
-   const opt=document.createElement('option');
-   opt.value=String(value?.key||value?.slug||key).toLowerCase();
-   opt.textContent=String(value?.county||value?.name||key)+' County';
-   county.appendChild(opt);
-  });
+  const options=entries.map(([key,value])=>({value:String(value?.key||value?.slug||key).toLowerCase(),label:String(value?.county||value?.name||key)+' County'}));
+  county.innerHTML='<option value="">Select a county</option>';
+  options.forEach(x=>{const opt=document.createElement('option');opt.value=x.value;opt.textContent=x.label;county.appendChild(opt)});
+  if(counties){counties.innerHTML='';options.forEach(x=>{const opt=document.createElement('option');opt.value=x.value;opt.textContent=x.label;counties.appendChild(opt)})}
   ptype.innerHTML='<option value="">Any property type</option>';
-  (cfg.propertyTypes||[]).forEach(type=>{
-   const opt=document.createElement('option');opt.value=type;opt.textContent=type;ptype.appendChild(opt);
-  });
-  status.textContent='Scout ready. Choose a county and set any filters.';
+  (cfg.propertyTypes||[]).forEach(type=>{const opt=document.createElement('option');opt.value=type;opt.textContent=type;ptype.appendChild(opt)});
+  status.textContent='Scout ready. Choose one county or select several for a buyer-specific search.';
   status.classList.remove('err');
- }catch(e){
-  if(status){status.textContent='Could not load Scout configuration: '+e.message;status.classList.add('err');}
- }
+ }catch(e){if(status){status.textContent='Could not load Scout configuration: '+e.message;status.classList.add('err')}}
 }
-
+function setScoutBuyerFilters(b){
+ const county=$('scoutCounty'),multi=$('scoutCounties'),ptype=$('scoutPropertyType');
+ if(!b)return [];
+ const tokens=geoTokens(b.market).filter(t=>t.kind==='county'||t.kind==='text');
+ const opts=multi?[...multi.options]:[];
+ const matched=opts.filter(o=>tokens.some(t=>{const n=o.textContent.toLowerCase().replace(/ county$/,'');return n===t.v||n.includes(t.v)||t.v.includes(n)}));
+ if(multi){[...multi.options].forEach(o=>o.selected=matched.some(m=>m.value===o.value))}
+ if(matched.length&&county)county.value=matched[0].value;
+ else if(county&&county.options.length>1){const first=[...county.options].find(o=>o.value&&tokens.some(t=>o.textContent.toLowerCase().replace(/ county$/,'').includes(t.v)));if(first)county.value=first.value}
+ if(ptype&&b.type){const wanted=b.type.toLowerCase();const match=[...ptype.options].find(o=>o.value&&(o.textContent.toLowerCase().includes(wanted)||wanted.includes(o.textContent.toLowerCase())));if(match)ptype.value=match.value}
+ $('scoutMinPrice').value=b.minPrice??'';
+ $('scoutMaxPrice').value=b.max??b.closeCapacity??'';
+ $('scoutMinAcres').value=b.minAcres??'';
+ $('scoutMaxAcres').value=b.maxAcres??'';
+ return matched.map(o=>o.value);
+}
+async function runBuyerScout(id){
+ const b=buyers.find(x=>x.id===id);
+ const status=$('scoutStatus'),results=$('buyerScoutRunResults'),btn=document.querySelector('[data-action="buyer-target-scout"][data-id="'+CSS.escape(id)+'"]');
+ const say=(message,isError)=>{if(status){status.textContent=message;status.classList.toggle('err',!!isError)}};
+ if(!b){say('Buyer profile not found.',true);return}
+ if(b.buyerStatus!=='Active'){say('Only active buyers can launch an automated buy-box search. Update and verify the buyer profile first.',true);return}
+ if(currentPage!=='deals')go('deals');
+ setScoutBuyerFilters(b);
+ $('scoutEnginePanel').scrollIntoView({behavior:'smooth',block:'start'});
+ const multi=$('scoutCounties');
+ let counties=multi?[...multi.selectedOptions].map(o=>o.value).filter(Boolean):[];
+ if(!counties.length&&$('scoutCounty').value)counties=[$('scoutCounty').value];
+ counties=[...new Set(counties)].slice(0,8);
+ if(!counties.length){say('No exact county match found for this buyer market. Select the counties manually in Multi-county buyer search, then run again.',true);return}
+ if(btn)btn.disabled=true;
+ if(results)results.textContent='Preparing buyer-specific search for '+b.name+'…';
+ const leads=[],warnings=[],seen=new Set(),errors=[];
+ const runId='buyer-scout-'+Date.now();
+ const paramsFor=county=>{
+  const p=new URLSearchParams({county,limit:'25'});
+  const add=(key,id)=>{const v=$(id)?.value?.trim();if(v)p.set(key,v)};
+  add('propertyType','scoutPropertyType');add('minPrice','scoutMinPrice');add('maxPrice','scoutMaxPrice');add('bedrooms','scoutBedrooms');add('minAcres','scoutMinAcres');add('maxAcres','scoutMaxAcres');
+  return p;
+ };
+ try{
+  for(let i=0;i<counties.length;i++){
+   const county=counties[i];
+   say('Searching '+county+' County for '+b.name+' ('+(i+1)+'/'+counties.length+')…',false);
+   try{
+    const res=await fetch(SCOUT_BASE+'/scout?'+paramsFor(county).toString(),{headers:{'Accept':'application/json'}});
+    const body=await res.json().catch(()=>null);
+    if(!res.ok)throw new Error((body?.error||'HTTP '+res.status)+(body?.upstreamStatus?' (RentCast '+body.upstreamStatus+')':''));
+    if(!body||!Array.isArray(body.leads))throw new Error('Unexpected Scout response');
+    (body.meta?.warnings||[]).forEach(w=>warnings.push(county+': '+w));
+    body.leads.forEach(raw=>{
+     const addr=str(raw.address||raw.propertyAddress||raw.street||raw.title).trim();
+     const key=addr.toLowerCase().replace(/[^a-z0-9]/g,'');
+     if(!addr||seen.has(key))return;
+     seen.add(key);
+     const rawType=str(raw.type||raw.propertyType);
+     const canonical=TYPES.find(t=>t.toLowerCase()===rawType.toLowerCase())||TYPES.find(t=>rawType.toLowerCase().includes(t.toLowerCase()))||'';
+     const d=normDeal({address:addr,location:str(raw.location||[raw.city,raw.state].filter(Boolean).join(', ')),county:str(raw.county||county),ask:num(raw.ask??raw.askingPrice??raw.price),acres:num(raw.acres??raw.lotSizeAcres),type:canonical});
+     if(!d)return;
+     const ev=evaluate(b,d);
+     if(ev.status==='fit'||ev.status==='possible')leads.push({raw,d,ev,county});
+    });
+   }catch(err){errors.push(county+': '+err.message)}
+  }
+  leads.sort((a,b)=>(a.ev.status==='fit'?0:1)-(b.ev.status==='fit'?0:1)||a.ev.unknown-b.ev.unknown||(num(a.raw.price??a.raw.ask)??Infinity)-(num(b.raw.price??b.raw.ask)??Infinity));
+  if(!leads.length){
+   say('Search complete. No candidate passed the entered buyer criteria across '+counties.length+' county/county searches.',false);
+   if(results)results.textContent='Counties searched: '+counties.join(', ')+'. '+(errors.length?'Search errors: '+errors.join(' | '):'No qualifying candidates returned.')+' Try widening price, acreage, or property type.';
+   return;
+  }
+  const importedRaw=leads.map(x=>Object.assign({},x.raw,{county:x.raw.county||x.county,houseChaserBuyerId:b.id,houseChaserBuyerName:b.name,houseChaserRunId:runId,houseChaserRunAt:new Date().toISOString(),houseChaserFit:x.ev.status,houseChaserUnknownCriteria:x.ev.unknown}));
+  scoutImportContext={buyerId:b.id,buyerName:b.name,runId,runAt:new Date().toISOString()};
+  $('scoutJson').value=JSON.stringify(importedRaw,null,2);
+  importScoutLeads();
+  scoutImportContext=null;
+  const fit=leads.filter(x=>x.ev.status==='fit').length,possible=leads.length-fit;
+  if(results)results.innerHTML='<b>Buyer search results · '+esc(b.name)+'</b><div>Counties searched: '+esc(counties.join(', '))+'</div><div>'+leads.length+' candidates passed or need data: '+fit+' buy-box fits, '+possible+' possible matches.</div><div>Only structured criteria were checked. Seller motivation, distress, current availability, buyer funds and buyer interest are not established by this search.</div><div class="small">'+leads.slice(0,8).map(x=>esc(x.d.address)+' · '+esc(x.d.location)+' · '+(x.ev.status==='fit'?'BUY-BOX FIT':'POSSIBLE / DATA GAP')+' · '+esc(x.d.ask!=null?money(x.d.ask):'price unknown')).join('<br>')+'</div>'+(warnings.length?'<div class="small">Provider warnings: '+warnings.map(esc).join(' | ')+'</div>':'')+(errors.length?'<div class="small">County errors: '+errors.map(esc).join(' | ')+'</div>':'');
+  say('Buyer search complete: '+leads.length+' candidates across '+counties.length+' counties. Imported candidates are tagged to '+b.name+'.',false);
+  renderBuyerDemand();
+ }catch(e){scoutImportContext=null;say('Buyer-specific Scout failed: '+e.message,true)}
+ finally{if(btn)btn.disabled=false}
+}
+let scoutImportContext=null;
 async function runScoutAndImport(){
  const btn=$('runScoutBtn'),status=$('scoutStatus'),jsonBox=$('scoutJson');
- const say=(message,isError)=>{
-  if(!status)return;
-  status.textContent=message;
-  status.classList.toggle('err',!!isError);
- };
+ const say=(message,isError)=>{if(!status)return;status.textContent=message;status.classList.toggle('err',!!isError)};
  const county=$('scoutCounty')?.value||'';
- if(!county){say('Select a county first.',true);return;}
- if(!jsonBox){say('Scout results box was not found.',true);return;}
+ if(!county){say('Select a county first.',true);return}
+ if(!jsonBox){say('Scout results box was not found.',true);return}
  const params=new URLSearchParams({county,limit:'25'});
- const add=(key,id)=>{
-  const value=$(id)?.value?.trim();
-  if(value)params.set(key,value);
- };
- add('propertyType','scoutPropertyType');
- add('minPrice','scoutMinPrice');
- add('maxPrice','scoutMaxPrice');
- add('bedrooms','scoutBedrooms');
- add('minAcres','scoutMinAcres');
- add('maxAcres','scoutMaxAcres');
- if(btn)btn.disabled=true;
- say('Searching '+county+' County…',false);
+ const add=(key,id)=>{const value=$(id)?.value?.trim();if(value)params.set(key,value)};
+ add('propertyType','scoutPropertyType');add('minPrice','scoutMinPrice');add('maxPrice','scoutMaxPrice');add('bedrooms','scoutBedrooms');add('minAcres','scoutMinAcres');add('maxAcres','scoutMaxAcres');
+ if(btn)btn.disabled=true;say('Searching '+county+' County…',false);
  try{
   const res=await fetch(SCOUT_BASE+'/scout?'+params.toString(),{headers:{'Accept':'application/json'}});
   const body=await res.json().catch(()=>null);
-  if(!res.ok){
-   const detail=body?.upstreamStatus?' (RentCast '+body.upstreamStatus+')':'';
-   throw new Error((body?.error||('Request failed: HTTP '+res.status))+detail);
-  }
+  if(!res.ok)throw new Error((body?.error||('Request failed: HTTP '+res.status))+(body?.upstreamStatus?' (RentCast '+body.upstreamStatus+')':''));
   if(!body||!Array.isArray(body.leads))throw new Error('The Scout Worker returned an unexpected response.');
-  const leads=body.leads;
-  if(!leads.length){
-   say('No listings matched those filters. Try another county or broaden the filters.',false);
-   return;
-  }
-  // Keep the existing importer unchanged: it reads the JSON text box.
-  jsonBox.value=JSON.stringify(leads,null,2);
-  importScoutLeads();
+  if(!body.leads.length){say('No listings matched those filters. Try another county or broaden the filters.',false);return}
+  jsonBox.value=JSON.stringify(body.leads,null,2);importScoutLeads();
   const warnings=body.meta?.warnings||[];
-  say('Scout returned '+leads.length+' listing'+(leads.length===1?'':'s')+'. Import results are shown below.'+(warnings.length?' '+warnings.join(' '):''),false);
- }catch(e){
-  say('Scout failed: '+e.message,true);
- }finally{
-  if(btn)btn.disabled=false;
- }
+  say('Scout returned '+body.leads.length+' listing'+(body.leads.length===1?'':'s')+'. Import results are shown below.'+(warnings.length?' '+warnings.join(' '):''),false);
+ }catch(e){say('Scout failed: '+e.message,true)}finally{if(btn)btn.disabled=false}
 }
-
 function importScoutLeads(){
  const box=$('scoutJson'),status=$('scoutImportStatus');
  let payload;
@@ -2210,7 +2241,7 @@ function importScoutLeads(){
   const notes=str(x.notes||x.summary||x.description);
   const combined=[notes,details.join('\n')].filter(Boolean).join('\n\n');
   const now=Date.now();
-  deals.unshift(normDeal({id:uid(),address,location,county:str(x.county),ask,askNote:str(x.priceNote||x.priceStatus||''),acres,type,source,notes:combined,status:'New',priority:!!x.priority||Number(x.score)>=70,createdAt:now,updatedAt:now,scoutImported:true}));
+  const rec=normDeal({id:uid(),address,location,county:str(x.county),ask,askNote:str(x.priceNote||x.priceStatus||''),acres,type,source,notes:combined,status:'New',priority:!!x.priority||Number(x.score)>=70,createdAt:now,updatedAt:now,scoutImported:true,scoutSourceDate:str(x.sourceDate),scoutRunId:str(x.houseChaserRunId||scoutImportContext?.runId),scoutRunAt:str(x.houseChaserRunAt||scoutImportContext?.runAt),scoutBuyerId:str(x.houseChaserBuyerId||scoutImportContext?.buyerId),scoutBuyerName:str(x.houseChaserBuyerName||scoutImportContext?.buyerName),scoutFitStatus:str(x.houseChaserFit),scoutUnknownCriteria:num(x.houseChaserUnknownCriteria)});if(rec)deals.unshift(rec);
   added++;
  });
  if(added){saveDeals();RENDER.deals();renderOverview();status.textContent='Imported '+added+' lead(s). Skipped '+dupes+' duplicate(s); '+invalid+' incomplete record(s).';box.value='';toast('Scout imported '+added+' leads');}
@@ -2298,7 +2329,7 @@ document.addEventListener('click',e=>{
   case 'save-buyer-activity':saveBuyerActivity(id,t);break;
   case 'copy-buyer-brief':copyBuyerBrief(id);break;
   case 'load-buyer-scout':loadBuyerIntoScout(id);break;
-  case 'buyer-target-scout':loadBuyerIntoScout(id);break;
+  case 'buyer-target-scout':runBuyerScout(id);break;
   case 'buyer-target-deal':go('match',id);break;
   case 'delete-buyer':deleteBuyer(id);break;
   case 'save-performance-event':savePerformanceEvent();break;

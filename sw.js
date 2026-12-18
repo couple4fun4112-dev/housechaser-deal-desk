@@ -1,8 +1,8 @@
-// HouseChaser Deal Desk service worker (v5)
+// HouseChaser Deal Desk service worker (v6)
 // Network-first for the app files so updates appear right after you push to GitHub,
 // with a cached copy used when offline. Same-origin GET requests only.
-const CACHE = 'housechaser-v5';
-const FILES = ['./', './index.html', './manifest.json', './icon-192.png', './icon-512.png', './icon-maskable-512.png'];
+const CACHE = 'housechaser-v6';
+const FILES = ['./', './index.html', './manifest.json', './icon-192.png', './icon-512.png', './icon-maskable-512.png', './buyer-hunter.js'];
 
 self.addEventListener('install', event => {
   event.waitUntil(

@@ -606,8 +606,9 @@ function validateDeal(){
  const address=$('f_address').value.trim(),location=$('f_location').value.trim();
  if(!address){errs.push('Property address is required.');bad.push('f_address')}
  if(!location){errs.push('City / State is required.');bad.push('f_location')}
- const askRaw=$('f_ask').value.trim(),acRaw=$('f_acres').value.trim();
- let ask=null,acres=null;
+ const askRaw=$('f_ask').value.trim(),acRaw=$('f_acres').value.trim(),unitRaw=$('f_units').value.trim();
+ let ask=null,acres=null,units=null;
+ if(unitRaw!==''){units=num(unitRaw);if(units===null||units<0||!Number.isInteger(units)||units>1000000){errs.push('Units / pads must be a whole number from 0 to 1,000,000.');bad.push('f_units')}}
  if(askRaw!==''){ask=num(askRaw);if(ask===null||ask<0||ask>1e10){errs.push('Asking price must be a number from 0 to 10,000,000,000.');bad.push('f_ask')}}
  if(acRaw!==''){acres=num(acRaw);if(acres===null||acres<0||acres>1e6){errs.push('Acreage must be a number from 0 to 1,000,000.');bad.push('f_acres')}}
  let source=$('f_source').value.trim();
@@ -617,7 +618,7 @@ function validateDeal(){
   if(!s){errs.push('Source URL must be a valid web address starting with http:// or https://.');bad.push('f_source')}else source=s;
  }
  ['f_address','f_location','f_ask','f_acres','f_source'].forEach(id=>markInvalid(id,bad.includes(id)));
- return {errs,bad,v:{address,location,county:$('f_county').value.trim(),ask,acres,askNote:$('f_askNote').value.trim(),type:$('f_type').value,units:num($('f_units').value),occupancy:$('f_occupancy').value,condition:$('f_condition').value,structure:$('f_structure').value.trim(),source,notes:$('f_notes').value,priority:$('f_priority').checked,status:$('f_status').value}};
+ return {errs,bad,v:{address,location,county:$('f_county').value.trim(),ask,acres,askNote:$('f_askNote').value.trim(),type:$('f_type').value,units,occupancy:$('f_occupancy').value,condition:$('f_condition').value,structure:$('f_structure').value.trim(),source,notes:$('f_notes').value,priority:$('f_priority').checked,status:$('f_status').value}};
 }
 function setStatus(d,status){
  if(d.status===status)return true;
@@ -1173,8 +1174,8 @@ function renderMatchOut(){
 }
 function renderOverview(){
  if(!deals.length||!buyers.length){$('matchOverview').innerHTML='';return}
- $('matchOverview').innerHTML='<div class="card"><h3>All properties at a glance</h3><table><thead><tr><th>Property</th><th>Possible matches</th><th>Verified interest</th><th></th></tr></thead><tbody>'
- +deals.map(d=>{const m=computeMatches(d);return '<tr><td>'+esc(dealLabel(d))+'</td><td>'+m.fit.length+'</td><td>'+verifiedCount(d.id)+'</td><td><button class="sm" data-action="match-deal" data-id="'+esc(d.id)+'">View</button></td></tr>'}).join('')+'</tbody></table></div>';
+ $('matchOverview').innerHTML='<div class="card"><h3>Deal-to-buyer exit alerts</h3><p class="small">Ranked profile matches based on entered criteria and buyer profile readiness. These are research leads, not buyer commitments or confirmed exit prices.</p><table><thead><tr><th>Property</th><th>Top buyer exits</th><th>Possible matches</th><th>Verified interest</th><th></th></tr></thead><tbody>'
+ +deals.map(d=>{const m=computeMatches(d);const top=m.fit.slice(0,3).map(ev=>esc(ev.buyer.name)+' <span class="small">('+ev.unknown+' unknown)</span>').join('<br>')||'<span class="small">No structured fit yet</span>';return '<tr><td>'+esc(dealLabel(d))+'</td><td>'+top+'</td><td>'+m.fit.length+'</td><td>'+verifiedCount(d.id)+'</td><td><button class="sm" data-action="match-deal" data-id="'+esc(d.id)+'">Review exits</button></td></tr>'}).join('')+'</tbody></table></div>';
 }
 RENDER.match=function(){
  $('matchDeal').innerHTML='<option value="">Select a property...</option>'+deals.map(d=>'<option value="'+esc(d.id)+'">'+esc(dealLabel(d))+'</option>').join('');

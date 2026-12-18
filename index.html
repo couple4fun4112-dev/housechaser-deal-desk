@@ -2121,7 +2121,7 @@ function setScoutBuyerFilters(b){
  const allTokens=geoTokens(b.market);
  const tokens=allTokens.filter(t=>t.kind==='county'||t.kind==='text');
  const opts=multi?[...multi.options]:[];
- const statewide=allTokens.some(t=>t.kind==='any'||(t.kind==='state'&&t.v==='tn'));
+ const statewide=allTokens.some(t=>t.kind==='any')||(allTokens.some(t=>t.kind==='state'&&t.v==='tn')&&tokens.length===0);
  const matched=opts.filter(o=>statewide||tokens.some(t=>{const n=o.textContent.toLowerCase().replace(/ county$/,'');return n===t.v||n.includes(t.v)||t.v.includes(n)}));
  if(multi){[...multi.options].forEach(o=>o.selected=matched.some(m=>m.value===o.value))}
  if(matched.length&&county)county.value=matched[0].value;

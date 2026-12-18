@@ -346,3 +346,15 @@ Validation performed: JavaScript syntax compilation passed after both code updat
 - Does not auto-contact sellers or buyers, make offers, approve deals, or predict a closing. Score is a transparent triage heuristic based on saved records; missing data is displayed as a gap.
 - Validation: inline JavaScript syntax compilation passed after editing the committed file. Live browser interaction, ranking behavior with real records, and GitHub Pages deployment have not been independently tested.
 - App commit: `914a7218670f58c332890dd8b8b015915465e927`
+
+## Version 18: Buyer-First Target Board
+- Added a **Buyer-First Target Board** to Buyer Demand. The operating sequence now starts with active buyer buy boxes, then compares saved property leads against those criteria.
+- For each active buyer, the board calculates structured matches using the existing geography, property type, asking-price, acreage, unit/pad count, occupancy, condition, and deal-structure evaluators.
+- Separates **BUY-BOX FIT** from **POSSIBLE · DATA GAP** and excludes criteria conflicts from the shortlist. Shows the best three saved candidates per buyer, with asking price and the calculated 70% screen fee headroom when underwriting data is available.
+- Added one-click actions to load the buyer's market, type, price, and acreage filters into the existing live Scout Engine; update the buyer profile; copy the buyer scout brief; or open a candidate in the existing deal/buyer matching and fee review workflow.
+- The board only uses saved leads and existing buyer profiles. It does not invent buyers or listings, claim that a buyer has expressed interest, or contact anyone. Active status and entered criteria still require current human confirmation. A structured fit is not proof of funds, authority, buyer interest, or a closing commitment.
+- Validation: inline JavaScript syntax compilation passed after the change. App commit: `10695595af0e373ac90f82e4cf2f01d06c918225`. Live browser interaction, real-data ranking, live Scout response, and GitHub Pages deployment remain unverified.
+
+### Next milestone
+- Buyer-Specific Live Scout Expansion: turn each buyer's buy box into a controlled, repeatable search run across the selected markets, apply every supported filter, clearly flag unsupported criteria, preserve source/date/provenance, and feed imported leads directly into buyer-specific match and fee ranking. Expand coverage only where the Worker data provider can actually support it.
+

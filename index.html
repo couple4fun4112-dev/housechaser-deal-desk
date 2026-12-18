@@ -1203,6 +1203,58 @@ function economicsHtml(d){
  if(!e.ready)return '<div class="card"><h3>Buyer acquisition economics</h3><p class="small">Enter a target contract price in the lead and save underwriting with ARV, repairs, closing costs, and assignment fee. Asking price is not automatically treated as your contract price.</p><div class="small">'+(e.contract==null?'Target contract price: missing. ':'Target contract price: '+esc(money(e.contract))+' · ')+(e.fee==null?'Assignment fee: missing. ':'Assignment fee: '+esc(money(e.fee))+' · ')+(e.arv==null?'ARV / underwriting: missing.':'Underwriting saved.')+'</div></div>';
  return '<div class="card"><h3>Buyer acquisition economics</h3><p class="small">Illustrative investor MAO scenarios. Buyer basis = target contract price + assignment fee. These figures exclude buyer-specific financing, holding, resale, and transaction costs unless already included in your underwriting.</p><div class="facts"><div><b>'+esc(money(e.contract))+'</b><span>Target contract</span></div><div><b>'+esc(money(e.fee))+'</b><span>Assignment fee</span></div><div><b>'+esc(money(e.basis))+'</b><span>Buyer acquisition basis</span></div></div><div class="math">'+e.scenarios.map(x=>'<div><span>'+x.p+'% investor MAO</span><b>'+esc(money(x.mao))+'</b></div><div class="tot"><span>'+(x.room>=0?'Room below MAO':'Above MAO')+'</span><b style="color:'+(x.room>=0?'var(--green)':'var(--red)')+'">'+esc(money(Math.abs(x.room)))+'</b></div>').join('')+'</div></div>';
 }
+
+function readinessAge(date,maxDays){
+ if(!date)return {ok:false,label:'No date recorded'};
+ const t=new Date(date+'T00:00:00');if(Number.isNaN(t.getTime()))return {ok:false,label:'Invalid date'};
+ const days=Math.floor((Date.now()-t.getTime())/86400000);
+ return {ok:days>=0&&days<=maxDays,label:days<0?'Date is in the future':days+' days old'+(days>maxDays?' (stale)':'')};
+}
+function dealBuyerReadiness(d,b){
+ const blockers=[],warnings=[];
+ const pairInterest=interest.filter(x=>x.dealId===d.id&&x.buyerId===b.id&&x.status==='verified').sort((a,z)=>(z.createdAt||0)-(a.createdAt||0))[0];
+ const evDeal=evidence.filter(x=>x.subjectType==='deal'&&x.subjectId===d.id);
+ const evBuyer=evidence.filter(x=>x.subjectType==='buyer'&&x.subjectId===b.id);
+ const freshEvidence=(rows,category,days)=>rows.filter(x=>x.category===category&&x.status==='verified').sort((a,z)=>(z.checkedDate||'').localeCompare(a.checkedDate||''))[0]||null;
+ const checkEvidence=(rows,category,days,label)=>{
+  const x=freshEvidence(rows,category,days);
+  if(!x){blockers.push(label+': no verified source/date recorded');return}
+  const age=readinessAge(x.checkedDate,days);
+  if(!age.ok)blockers.push(label+': '+age.label);
+ };
+ checkEvidence(evDeal,'ARV',90,'ARV evidence');
+ checkEvidence(evDeal,'Repair estimate',90,'Repair evidence');
+ checkEvidence(evDeal,'Seller contract price',30,'Seller contract price evidence');
+ checkEvidence(evBuyer,'Buyer budget',30,'Buyer budget evidence');
+ checkEvidence(evBuyer,'Proof of funds review',30,'Proof-of-funds review');
+ if(!d.uw)blockers.push('Saved underwriting is missing');
+ if(num(d.contractPrice)==null)blockers.push('Target seller contract price is missing');
+ if(!pairInterest)blockers.push('No verified interest from this buyer for this property');
+ if(!b.verified)blockers.push('Buyer profile is not marked verified');
+ const bv=readinessAge(b.lastVerified,30);
+ if(!b.lastVerified||!bv.ok)blockers.push('Buyer criteria verification: '+bv.label);
+ const review=getReview(d),left=outstanding(review);
+ if(left.length)blockers.push(left.length+' required due-diligence checklist item(s) remain open');
+ if(review.decision==='pass')blockers.push('Deal review is marked PASSED');
+ const ng=negotiations.filter(x=>x.dealId===d.id&&x.buyerId===b.id).sort((a,z)=>(z.createdAt||0)-(a.createdAt||0))[0];
+ if(ng){
+  const diff=(num(ng.buyerTotal)||0)-(num(ng.sellerContract)||0);
+  if(ng.sellerContract==null||ng.buyerTotal==null||ng.assignmentFee==null)blockers.push('Latest negotiation is missing price or fee fields');
+  else if(Math.abs(diff-ng.assignmentFee)>1)blockers.push('Latest negotiation price spread does not reconcile to recorded fee');
+  if(ng.stage==='declined')blockers.push('Buyer negotiation is marked declined');
+  if(ng.stage!=='accepted'&&ng.stage!=='closed')warnings.push('Latest negotiation stage: '+ng.stage);
+ }else warnings.push('No negotiation terms logged for this buyer');
+ if(!review.decision||review.decision!=='approve')warnings.push('Human deal approval has not been recorded');
+ const status=blockers.length?'NOT READY':warnings.length?'REVIEW NEEDED':'READY FOR HUMAN DISPOSITION REVIEW';
+ return {status,blockers,warnings};
+}
+function readinessHtml(d,b){
+ const x=dealBuyerReadiness(d,b),good=x.status==='READY FOR HUMAN DISPOSITION REVIEW';
+ return '<div class="card" style="border-left:4px solid '+(good?'var(--green)':x.blockers.length?'var(--red)':'var(--yellow)')+'"><h4>Deal readiness · '+esc(b.name)+'</h4><div><span class="badge '+(good?'verified':x.blockers.length?'declined':'possible')+'">'+esc(x.status)+'</span></div><p class="small">Pair-specific gate: this property may be ready for one buyer and not another. Readiness is an operational checklist, not legal approval, proof of funds, a closing guarantee, or permission to market.</p>'
+ +(x.blockers.length?'<b class="small">Blocking items</b><ul class="small">'+x.blockers.map(v=>'<li>'+esc(v)+'</li>').join('')+'</ul>':'<div class="small">No automated blockers found.</div>')
+ +(x.warnings.length?'<b class="small">Still review</b><ul class="small">'+x.warnings.map(v=>'<li>'+esc(v)+'</li>').join('')+'</ul>':'')
+ +'<div class="actions"><button class="sm" data-action="approve-deal" data-id="'+esc(d.id)+'">Open due-diligence review</button></div></div>';
+}
 function renderMatchOut(){
  const out=$('matchOut');
  const d=deals.find(x=>x.id===ctx.match);
@@ -1227,7 +1279,7 @@ function renderMatchOut(){
   h+=feeRank.slice(0,5).map((x,i)=>'<div class="math"><div><span>'+(i+1)+'. '+esc(x.ev.buyer.name)+'</span><b>'+esc(money(x.op.screenFee))+'</b></div><div class="small">65%: '+esc(money(x.op.conservativeFee))+' · 75%: '+esc(money(x.op.looseFee))+(x.op.buyerCapKnown?' · Buyer max applied':' · No buyer max entered')+'</div></div>').join('');
   h+='</div>';
  }
- h+=m.fit.length?m.fit.map(ev=>'<div class="card"><div>'+buyerMini(ev.buyer)+'</div>'+buyerEconomicsHtml(ev.buyer,d)+buyerFeeOpportunityHtml(ev.buyer,d)+'<div><span class="badge possible">'+(ev.status==='fit'?'FITS ALL ENTERED CRITERIA':'POSSIBLE - '+ev.unknown+' CRITERIA UNCONFIRMED')+'</span></div>'+chipsHtml(ev)+'<button class="sm" data-action="open-interest" data-buyer="'+esc(ev.buyer.id)+'">Record buyer response</button></div>').join(''):'<p class="muted">No buyer profiles fit this property\'s details.</p>';
+ h+=m.fit.length?m.fit.map(ev=>'<div class="card"><div>'+buyerMini(ev.buyer)+'</div>'+buyerEconomicsHtml(ev.buyer,d)+buyerFeeOpportunityHtml(ev.buyer,d)+readinessHtml(d,ev.buyer)+'<div><span class="badge possible">'+(ev.status==='fit'?'FITS ALL ENTERED CRITERIA':'POSSIBLE - '+ev.unknown+' CRITERIA UNCONFIRMED')+'</span></div>'+chipsHtml(ev)+'<button class="sm" data-action="open-interest" data-buyer="'+esc(ev.buyer.id)+'">Record buyer response</button></div>').join(''):'<p class="muted">No buyer profiles fit this property\'s details.</p>';
  h+='</div>';
  if(m.excluded.length)h+='<details class="card"><summary>Excluded by criteria ('+m.excluded.length+')</summary>'+m.excluded.map(ev=>'<div class="card"><div>'+buyerMini(ev.buyer)+'</div>'+chipsHtml(ev)+'</div>').join('')+'</details>';
  if(m.nocrit.length)h+='<details class="card"><summary>Buyers with no structured criteria to compare ('+m.nocrit.length+')</summary>'+m.nocrit.map(ev=>'<div class="card">'+buyerMini(ev.buyer)+'<div class="small">Add a market, property type, price or acreage to this buyer\'s profile so it can be compared.</div></div>').join('')+'</details>';

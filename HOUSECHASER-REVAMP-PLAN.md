@@ -239,3 +239,12 @@ Validation performed: JavaScript syntax compilation passed after both code updat
 - Ranks matched buyers by estimated fee room and distinguishes recorded interest from a profile match.
 - Stored in browser metadata and included in version 7 backups. No automatic fee change, outreach or offer delivery.
 - JavaScript syntax passed; live browser testing outstanding.
+
+
+## Deal Intelligence Engine (version 8)
+- Added a per-deal intelligence record with seller motivation, urgency, price flexibility, distress and access signals, each rated 0–4 with source/date/notes.
+- Added an explainable priority score combining fee potential (30%), buyer exit strength (25%), seller signals (20%), evidence quality (15%) and due-diligence completion (10%). Missing categories are excluded from the weighted score and shown as gaps, rather than treated as zero.
+- Buyer exit strength distinguishes possible matches from recorded verified interest. Profile readiness is not proof of funds or commitment.
+- Added deal-structure discussion labels (cash, seller financing, subject-to, novation, lease option, other) with explicit human/legal review caveats.
+- Per-deal intelligence persists in local browser metadata and is included in version 8 backups; import remains backward compatible.
+- No seller/buyer outreach, offer sending, contract execution or legal approval is automated. JavaScript syntax check passed; live browser and Pages deployment testing remain outstanding.

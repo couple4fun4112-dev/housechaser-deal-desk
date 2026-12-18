@@ -353,7 +353,7 @@ details summary{cursor:pointer;color:var(--green);padding:6px 0}
 <div class="card"><div class="muted">Fees recorded / collected</div><div class="metric" id="txCollected">$0</div></div>
 </div>
 <div class="row"><div><label for="txFilter">Transaction view</label><select id="txFilter"><option value="action">Needs action first</option><option value="active">Active files</option><option value="contract">Under contract / closing</option><option value="closed">Closed files</option><option value="all">All deals</option></select></div><div><label for="txSearch">Find property</label><input id="txSearch" type="search" placeholder="Address, city, seller or buyer"></div></div>
-<div id="txCommand"></div><div id="txAlerts"></div><div id="txList"></div>
+<div id="txCommand"></div><div id="txDaily"></div><div id="txAlerts"></div><div id="txList"></div>
 </div></section>
 <section id="performance" class="hidden">
 <div class="card"><h2>Performance &amp; Learning Engine</h2><p class="muted">A transaction scorecard built from outcomes you actually record. It does not invent results from sample leads or treat projected fees as earned money.</p>
@@ -845,9 +845,56 @@ function renderAcquisitionCommand(){
  return header+html+'<p class="small muted">Priority score uses known inputs only. Missing information is shown as a gap, not silently treated as a bad deal. Fee ceiling is only a calculation from saved assumptions and buyer-entered limits.</p></div>';
 }
 
+function nextBusinessDayStr(){
+ const d=new Date();d.setHours(12,0,0,0);d.setDate(d.getDate()+1);
+ while(d.getDay()===0||d.getDay()===6)d.setDate(d.getDate()+1);
+ return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+}
+function dailyActionRows(){
+ const today=todayStr(),rows=[];
+ executionTasks().filter(t=>t.status!=='done'&&deals.some(d=>d.id===t.dealId&&!['Passed','Closed'].includes(d.status))).forEach(t=>{
+  const d=deals.find(x=>x.id===t.dealId),late=!!t.due&&t.due<today,dueToday=t.due===today;
+  const score=late?120:dueToday?105:t.priority==='high'&&!t.due?85:t.priority==='high'?65:!t.due?55:35;
+  rows.push({kind:'task',task:t,deal:d,title:t.title,why:t.why,due:t.due||'',late,dueToday,score});
+ });
+ const acq=acquisitionRecords(),disp=dispositionRecords();
+ deals.filter(d=>!['Passed','Closed'].includes(d.status)).forEach(d=>{
+  const a=acq[d.id]||{},seller=a.seller||{},due=seller.followUp;
+  if(due&&/^\d{4}-\d{2}-\d{2}$/.test(due)&&due<=today)rows.push({kind:'seller',deal:d,title:'Seller follow-up',why:'A seller follow-up date is recorded. Confirm permission, preferred method and the agreed next step.',due,late:due<today,dueToday:due===today,score:due<today?118:103});
+  Object.entries(disp[d.id]||{}).forEach(([buyerId,r])=>{
+   const b=buyers.find(x=>x.id===buyerId);if(!b||!r.followUp||!/^\d{4}-\d{2}-\d{2}$/.test(r.followUp)||r.followUp>today)return;
+   rows.push({kind:'buyer',deal:d,buyer:b,title:'Buyer follow-up · '+b.name,why:'A buyer follow-up date is recorded. Confirm current interest and any price, timing or diligence changes.',due:r.followUp,late:r.followUp<today,dueToday:r.followUp===today,score:r.followUp<today?116:101});
+  });
+ });
+ return rows.sort((a,b)=>b.score-a.score||(a.due||'9999').localeCompare(b.due||'9999')||Number(!!b.deal.priority)-Number(!!a.deal.priority));
+}
+function renderDailyActionQueue(){
+ const el=$('txDaily');if(!el)return;
+ const rows=dailyActionRows(),today=todayStr(),late=rows.filter(x=>x.late).length,due=rows.filter(x=>x.dueToday).length,unscheduled=rows.filter(x=>x.kind==='task'&&!x.due).length;
+ const top=rows.slice(0,12);
+ const list=top.map((x,i)=>{
+  const tag=x.late?'<span class="badge declined">OVERDUE</span>':x.dueToday?'<span class="badge prio">DUE TODAY</span>':!x.due?'<span class="badge possible">UNSCHEDULED</span>':'<span class="badge">UPCOMING</span>';
+  const open=x.kind==='seller'?'tx-acquisition':x.kind==='buyer'?'tx-disposition':'daily-open-task';
+  const actions=x.kind==='task'?'<button class="sm" data-action="daily-schedule" data-id="'+esc(x.task.id)+'" data-when="today">Today</button><button class="sm" data-action="daily-schedule" data-id="'+esc(x.task.id)+'" data-when="next">Next business day</button><button class="sm" data-action="execution-toggle" data-id="'+esc(x.task.id)+'">Complete</button>':'';
+  return '<div class="math"><div><b>'+(i+1)+'. '+esc(x.title)+'</b>'+tag+'</div><div class="small">'+esc(dealLabel(x.deal))+(x.buyer?' · '+esc(x.buyer.name):'')+(x.due?' · '+esc(x.due):'')+'</div><p class="small">'+esc(x.why)+'</p><div class="actions"><button class="sm primary" data-action="'+open+'" data-id="'+esc(x.deal.id)+'">'+(x.kind==='seller'?'Open seller file':x.kind==='buyer'?'Open buyer disposition':'Open task')+'</button>'+actions+'</div></div>';
+ }).join('');
+ el.innerHTML='<div class="card"><h3>☀️ Daily Action Queue</h3><p class="small">A working list assembled from your saved execution tasks and dated seller/buyer follow-ups. It does not send messages or create external reminders.</p><div class="facts"><div><b>'+late+'</b><span>Overdue actions</span></div><div><b>'+due+'</b><span>Due today</span></div><div><b>'+unscheduled+'</b><span>Tasks needing dates</span></div></div><div class="actions"><button class="sm" data-action="daily-copy">Copy daily action brief</button><button class="sm" data-action="daily-schedule-top">Schedule top unscheduled task for today</button></div>'+(top.length?list:'<div class="notice">No open execution tasks or due seller/buyer follow-ups. Add real leads and build their action plans to populate this queue.</div>')+'<p class="small muted">Showing the highest-priority '+top.length+' of '+rows.length+' actions. Overdue items rank first; high-priority unscheduled tasks are surfaced so they do not disappear into the paperwork swamp.</p></div>';
+}
+function scheduleDailyTask(taskId,when){
+ const rows=executionTasks(),t=rows.find(x=>x.id===taskId&&x.status!=='done');if(!t)return;
+ t.due=when==='next'?nextBusinessDayStr():todayStr();saveExecutionTasks(rows);renderTransactions();toast('Task scheduled for '+t.due);
+}
+async function copyDailyActionBrief(){
+ const rows=dailyActionRows().slice(0,15),lines=['HOUSECHASER · DAILY ACTION BRIEF',todayStr(),''];
+ rows.forEach((x,i)=>lines.push((i+1)+'. '+x.title+' | '+dealLabel(x.deal)+(x.buyer?' | '+x.buyer.name:'')+(x.due?' | Due '+x.due:' | Unscheduled'),x.why,''));
+ const brief=lines.join('\n');
+ try{await navigator.clipboard.writeText(brief);toast('Daily action brief copied')}
+ catch(e){toast('Clipboard unavailable. Open the queue to review the actions.',true)}
+}
 function renderTransactions(){
  ensureExecutionTasks();
  $('txCommand').innerHTML=renderAcquisitionCommand();
+ renderDailyActionQueue();
  const rows=deals.map(transactionSnapshot),today=todayStr();
  const active=rows.filter(x=>x.active),due=rows.filter(x=>x.due.length||x.tasks.some(t=>t.due&&t.due<=today));
  $('txActive').textContent=active.length;$('txDue').textContent=due.length;
@@ -2565,6 +2612,10 @@ document.addEventListener('click',e=>{
   case 'match-deal':go('match',id);break;
   case 'approve-deal':go('approve',id);break;
   case 'execution-toggle':{const rows=executionTasks(),task=rows.find(x=>x.id===id);if(!task)break;task.status=task.status==='done'?'open':'done';task.completedAt=task.status==='done'?Date.now():null;saveExecutionTasks(rows);renderExecution();toast(task.status==='done'?'Task completed':'Task reopened');break}
+  case 'daily-schedule':scheduleDailyTask(id,t.dataset.when);break;
+  case 'daily-schedule-top':{const t=dailyActionRows().find(x=>x.kind==='task'&&!x.due);if(t)scheduleDailyTask(t.task.id,'today');else toast('No unscheduled task is available.');break}
+  case 'daily-copy':copyDailyActionBrief();break;
+  case 'daily-open-task':go('execution');break;
   case 'execution-match':go('match',id);break;
   case 'execution-approve':go('approve',id);break;
   case 'execution-edit':editingDeal=id;go('deals');break;
@@ -2576,6 +2627,8 @@ document.addEventListener('click',e=>{
   case 'tx-packet':printExecutionPacket(id);break;
   case 'tx-command-open':{const page=t.dataset.target||'acquisition';if(page==='acquisition'){go('acquisition');$('acqDeal').value=id;renderAcquisition()}else if(page==='calculator'){go('calculator',id)}else if(page==='match'){go('match',id)}else if(page==='approve'){go('approve',id)}else go(page);break;}
   case 'tx-acquisition':{const id=t.dataset.id;go('acquisition');$('acqDeal').value=id;renderAcquisition();break}
+  case 'tx-acquisition':{const id=t.dataset.id;go('acquisition');$('acqDeal').value=id;renderAcquisition();break}
+  case 'tx-disposition':{const id=t.dataset.id;ctx.match=id;go('match',id);break}
   case 'tx-disposition':{const id=t.dataset.id;ctx.match=id;go('match',id);break}
   case 'tx-execution':go('execution');break;
   case 'tx-performance':go('performance');$('perfDeal').value=t.dataset.id;break;

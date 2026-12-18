@@ -991,7 +991,9 @@ function evaluate(b,d){
  return {buyer:b,checks,status,unknown:active.filter(c=>c[1].res==='unknown').length};
 }
 function computeMatches(d){
- const all=buyers.map(b=>evaluate(b,d));
+ // Respect buyer relationship controls: on-hold and do-not-contact profiles never enter matching.
+ const eligible=buyers.filter(b=>!['On hold','Do not contact'].includes(b.buyerStatus));
+ const all=eligible.map(b=>evaluate(b,d));
  const rank=x=>x.status==='fit'?0:1;
  return {fit:all.filter(x=>x.status==='fit'||x.status==='possible').sort((a,b)=>rank(a)-rank(b)||a.unknown-b.unknown||(b.buyer.verified?1:0)-(a.buyer.verified?1:0)),excluded:all.filter(x=>x.status==='excluded'),nocrit:all.filter(x=>x.status==='nocrit')};
 }
@@ -1001,7 +1003,7 @@ function chipsHtml(ev){
  +'<ul class="small" style="margin:0 0 6px;padding-left:18px">'+ev.checks.filter(c=>c[1].detail).map(c=>'<li><b>'+esc(c[0])+':</b> '+esc(c[1].detail)+'</li>').join('')+'</ul>';
 }
 function buyerMini(b){
- return '<b>'+esc(b.name)+'</b> '+(b.verified?'<span class="badge declined">profile verified</span>':'<span class="badge declined">profile unverified</span>')
+ return '<b>'+esc(b.name)+'</b> '+(b.verified?'<span class="badge declined">profile verified</span>':'<span class="badge declined">profile unverified</span>')+' <span class="badge">'+esc(b.buyerStatus||'Needs qualification')+'</span>'
  +'<div class="small">'+esc(b.market||'Market not entered')+' &middot; '+esc(b.type||'Type not entered')+(b.max!=null?' &middot; max '+esc(money(b.max)):'')+(b.contact?' &middot; '+esc(b.contact):'')+'</div>'
  +(b.criteria?'<div class="small" style="white-space:pre-wrap">Buyer notes (not machine-checked): '+esc(b.criteria)+'</div>':'');
 }

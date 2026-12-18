@@ -196,6 +196,12 @@ details summary{cursor:pointer;color:var(--green);padding:6px 0}
 <div><label for="f_type">Property type</label><select id="f_type" name="type"></select></div>
 <div><label for="f_status">Status</label><select id="f_status" name="status"></select></div>
 </div>
+<div class="row">
+<div><label for="f_units">Units / pads (if applicable)</label><input id="f_units" type="number" min="0" step="1" placeholder="e.g. 24"></div>
+<div><label for="f_occupancy">Occupancy</label><select id="f_occupancy"><option value="">Unknown / not entered</option><option value="Vacant">Vacant</option><option value="Owner occupied">Owner occupied</option><option value="Tenant occupied">Tenant occupied</option><option value="Partially occupied">Partially occupied</option><option value="Fully occupied">Fully occupied</option></select></div>
+<div><label for="f_condition">Condition</label><select id="f_condition"><option value="">Unknown / not entered</option><option value="Needs major repairs">Needs major repairs</option><option value="Needs light repairs">Needs light repairs</option><option value="Rent ready">Rent ready</option><option value="Turnkey">Turnkey</option><option value="New / renovated">New / renovated</option></select></div>
+<div><label for="f_structure">Deal structure / terms</label><input id="f_structure" maxlength="250" placeholder="Cash, seller finance, subject-to, assumable..."></div>
+</div>
 <label for="f_source">Source URL</label><input id="f_source" name="source" type="url" placeholder="https://..." inputmode="url" autocomplete="off">
 <label for="f_notes">Notes and unknowns</label><textarea id="f_notes" name="notes" rows="3" maxlength="5000"></textarea>
 <label class="check"><input type="checkbox" id="f_priority" name="priority"> Flag as priority to investigate</label>
@@ -438,7 +444,7 @@ function normDeal(d){
  o.id=(typeof d.id==='string'&&d.id)?d.id:uid();
  o.address=str(d.address).trim();o.location=str(d.location).trim();o.county=str(d.county).trim();
  if(!o.address&&!o.location)return null;
- o.ask=num(d.ask);o.acres=num(d.acres);o.askNote=str(d.askNote);
+ o.ask=num(d.ask);o.acres=num(d.acres);o.askNote=str(d.askNote);o.units=num(d.units);o.occupancy=str(d.occupancy);o.condition=str(d.condition);o.structure=str(d.structure);
  o.type=TYPES.includes(d.type)?d.type:'';
  o.source=str(d.source).trim();o.notes=str(d.notes);
  o.status=STATUSES.includes(d.status)?d.status:'New';
@@ -591,7 +597,7 @@ function fillDealForm(d){
  $('f_ask').value=d.ask!=null?d.ask:'';$('f_askNote').value=d.askNote;$('f_acres').value=d.acres!=null?d.acres:'';
  $('f_type').innerHTML='<option value="">Not set</option>'+TYPES.map(t=>'<option>'+esc(t)+'</option>').join('');$('f_type').value=d.type;
  $('f_status').innerHTML=statusOptions(d.status);
- $('f_source').value=d.source;$('f_notes').value=d.notes;$('f_priority').checked=d.priority;
+ $('f_units').value=d.units??'';$('f_occupancy').value=d.occupancy||'';$('f_condition').value=d.condition||'';$('f_structure').value=d.structure||'';$('f_source').value=d.source;$('f_notes').value=d.notes;$('f_priority').checked=d.priority;
  $('dealFormTitle').textContent='Edit lead';$('dealSave').textContent='Save changes';$('dealCancel').classList.remove('hidden');
 }
 function markInvalid(id,bad){const el=$(id);if(bad)el.setAttribute('aria-invalid','true');else el.removeAttribute('aria-invalid')}
@@ -611,7 +617,7 @@ function validateDeal(){
   if(!s){errs.push('Source URL must be a valid web address starting with http:// or https://.');bad.push('f_source')}else source=s;
  }
  ['f_address','f_location','f_ask','f_acres','f_source'].forEach(id=>markInvalid(id,bad.includes(id)));
- return {errs,bad,v:{address,location,county:$('f_county').value.trim(),ask,acres,askNote:$('f_askNote').value.trim(),type:$('f_type').value,source,notes:$('f_notes').value,priority:$('f_priority').checked,status:$('f_status').value}};
+ return {errs,bad,v:{address,location,county:$('f_county').value.trim(),ask,acres,askNote:$('f_askNote').value.trim(),type:$('f_type').value,units:num($('f_units').value),occupancy:$('f_occupancy').value,condition:$('f_condition').value,structure:$('f_structure').value.trim(),source,notes:$('f_notes').value,priority:$('f_priority').checked,status:$('f_status').value}};
 }
 function setStatus(d,status){
  if(d.status===status)return true;
@@ -1068,8 +1074,35 @@ function evalAcres(b,d){
  if(b.maxAcres!=null&&d.acres>b.maxAcres)return {res:'fail',detail:fmtNum(d.acres)+' acres is above buyer maximum '+fmtNum(b.maxAcres)};
  return {res:'pass',detail:fmtNum(d.acres)+' acres is within range'};
 }
+function evalUnits(b,d){
+ if(b.minUnits==null&&b.maxUnits==null)return {res:"na"};
+ if(d.units==null)return {res:"unknown",detail:"Unit / pad count is not entered"};
+ if(b.minUnits!=null&&d.units<b.minUnits)return {res:"fail",detail:d.units+" units / pads is below buyer minimum "+b.minUnits};
+ if(b.maxUnits!=null&&d.units>b.maxUnits)return {res:"fail",detail:d.units+" units / pads is above buyer maximum "+b.maxUnits};
+ return {res:"pass",detail:d.units+" units / pads is within buyer range"};
+}
+function evalOccupancy(b,d){
+ if(!b.occupancy||b.occupancy==="Any")return {res:"na"};
+ if(!d.occupancy)return {res:"unknown",detail:"Property occupancy is not entered"};
+ const want=normText(b.occupancy),have=normText(d.occupancy);
+ return want===have?{res:"pass",detail:"Occupancy matches ("+d.occupancy+")"}:{res:"fail",detail:"Buyer wants "+b.occupancy+"; property is "+d.occupancy};
+}
+function evalCondition(b,d){
+ if(!b.condition||b.condition==="Any")return {res:"na"};
+ if(!d.condition)return {res:"unknown",detail:"Property condition is not entered"};
+ const want=normText(b.condition),have=normText(d.condition);
+ return want===have?{res:"pass",detail:"Condition matches ("+d.condition+")"}:{res:"fail",detail:"Buyer wants "+b.condition+"; property is "+d.condition};
+}
+function evalStructure(b,d){
+ if(!str(b.structure).trim())return {res:"na"};
+ if(!str(d.structure).trim())return {res:"unknown",detail:"Available deal structure / terms are not entered"};
+ const wants=normText(b.structure).split(/[,;|/]+/).map(x=>x.trim()).filter(Boolean);
+ const have=normText(d.structure);
+ const hit=wants.find(x=>have.includes(x)||x.includes(have));
+ return hit?{res:"pass",detail:"Structure appears compatible ("+hit+")"}:{res:"fail",detail:"Buyer structure preference ("+b.structure+") does not match entered terms ("+d.structure+")"};
+}
 function evaluate(b,d){
- const checks=[['Geography',evalGeo(b,d)],['Property type',evalType(b,d)],['Price',evalPrice(b,d)],['Acreage',evalAcres(b,d)]];
+ const checks=[['Geography',evalGeo(b,d)],['Property type',evalType(b,d)],['Price',evalPrice(b,d)],['Acreage',evalAcres(b,d)],['Units / pads',evalUnits(b,d)],['Occupancy',evalOccupancy(b,d)],['Condition',evalCondition(b,d)],['Deal structure',evalStructure(b,d)]];
  const active=checks.filter(c=>c[1].res!=='na');
  let status;
  if(!active.length)status='nocrit';
@@ -1083,7 +1116,7 @@ function computeMatches(d){
  const eligible=buyers.filter(b=>!['On hold','Do not contact'].includes(b.buyerStatus));
  const all=eligible.map(b=>evaluate(b,d));
  const rank=x=>x.status==='fit'?0:1;
- return {fit:all.filter(x=>x.status==='fit'||x.status==='possible').sort((a,b)=>rank(a)-rank(b)||a.unknown-b.unknown||(b.buyer.verified?1:0)-(a.buyer.verified?1:0)),excluded:all.filter(x=>x.status==='excluded'),nocrit:all.filter(x=>x.status==='nocrit')};
+ return {fit:all.filter(x=>x.status==='fit'||x.status==='possible').sort((a,b)=>rank(a)-rank(b)||a.unknown-b.unknown||buyerReadiness(b.buyer).score-buyerReadiness(a.buyer).score||(b.buyer.closeCapacity||b.buyer.max||0)-(a.buyer.closeCapacity||a.buyer.max||0)),excluded:all.filter(x=>x.status==='excluded'),nocrit:all.filter(x=>x.status==='nocrit')};
 }
 function chipsHtml(ev){
  const lab={pass:'OK',fail:'No',unknown:'Unconfirmed',na:'Not set'};

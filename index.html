@@ -348,7 +348,7 @@ details summary{cursor:pointer;color:var(--green);padding:6px 0}
 <div><label for="perfDeal">Property / deal *</label><select id="perfDeal"></select></div>
 <div><label for="perfBuyer">Buyer (optional)</label><select id="perfBuyer"></select></div>
 <div><label for="perfStage">Outcome stage *</label><select id="perfStage"><option value="lead">Qualified lead</option><option value="offer">Offer / LOI sent</option><option value="counter">Counter / negotiation</option><option value="contract">Under contract</option><option value="closed">Closed</option><option value="lost">Lost</option><option value="withdrawn">Withdrawn</option></select></div>
-<div><label for="perfDate">Milestone date *</label><input id="perfDate" type="date" value="${todayStr()}"></div>
+<div><label for="perfDate">Milestone date *</label><input id="perfDate" type="date" value=""></div>
 </div>
 <div class="row">
 <div><label for="perfContractDate">Contract effective date</label><input id="perfContractDate" type="date"></div>
@@ -1058,7 +1058,7 @@ function renderPerformance(){
  const events=performanceEvents().map(normalizePerformanceEvent).filter(e=>e&&deals.some(d=>d.id===e.dealId)&&(!e.buyerId||buyers.some(b=>b.id===e.buyerId)));
  meta.performanceEvents=events;
  const byDeal=new Map();events.forEach(e=>{const prev=byDeal.get(e.dealId);if(!prev||((e.date||'')>(prev.date||''))||((e.date||'')===(prev.date||'')&&e.createdAt>prev.createdAt))byDeal.set(e.dealId,e)});
- const latest=[...byDeal.values()],closed=events.filter(e=>e.stage==='closed'),contracts=latest.filter(e=>e.stage==='contract'),closedLatest=latest.filter(e=>e.stage==='closed');
+ const latest=[...byDeal.values()],closed=latest.filter(e=>e.stage==='closed'),contracts=latest.filter(e=>e.stage==='contract'),closedLatest=closed;
  const sum=arr=>arr.reduce((s,e)=>s+(e.actualFee||0),0),cash=closed.reduce((s,e)=>s+(e.received||0),0);
  const durations=closed.map(e=>e.contractDate&&e.closeDate?Math.round((new Date(e.closeDate+'T00:00:00')-new Date(e.contractDate+'T00:00:00'))/86400000):null).filter(n=>n!==null&&n>=0);
  $('perfLogged').textContent=latest.length;$('perfContracted').textContent=contracts.length;$('perfClosed').textContent=closedLatest.length;$('perfFees').textContent=money(sum(closed));$('perfCash').textContent=money(cash);$('perfDays').textContent=durations.length?(durations.reduce((a,b)=>a+b,0)/durations.length).toFixed(1)+' days':'Not enough data';
@@ -1068,6 +1068,7 @@ function renderPerformance(){
  const filter=$('perfFilter').value||'all',shown=events.slice().sort((a,b)=>(b.date||'').localeCompare(a.date||'')||b.createdAt-a.createdAt).filter(e=>filter==='all'||e.stage===filter);
  const names={lead:'Qualified lead',offer:'Offer / LOI sent',counter:'Counter / negotiation',contract:'Under contract',closed:'Closed',lost:'Lost',withdrawn:'Withdrawn'};
  $('perfHistory').innerHTML=shown.length?'<div class="table-wrap"><table><thead><tr><th>Date</th><th>Property</th><th>Buyer</th><th>Outcome</th><th>Projected fee</th><th>Actual fee</th><th>Received</th><th>Learning / reason</th><th></th></tr></thead><tbody>'+shown.map(e=>{const d=deals.find(x=>x.id===e.dealId),b=buyers.find(x=>x.id===e.buyerId);return '<tr><td>'+esc(e.date)+'</td><td>'+esc(d?dealLabel(d):'Deleted deal')+'</td><td>'+esc(b?b.name:'Not recorded')+'</td><td>'+esc(names[e.stage]||e.stage)+'</td><td>'+money(e.projectedFee)+'</td><td>'+money(e.stage==='closed'?e.actualFee:null)+'</td><td>'+money(e.received)+'</td><td>'+esc([e.reason,e.notes].filter(Boolean).join(' · '))+'</td><td><button class="sm danger" data-action="delete-performance-event" data-id="'+esc(e.id)+'">Delete</button></td></tr>'}).join('')+'</tbody></table></div>':'<p class="muted">No outcome records match this filter.</p>';
+ if(!$('perfDate').value)$('perfDate').value=todayStr();
  $('perfDeal').innerHTML=deals.map(d=>'<option value="'+esc(d.id)+'">'+esc(dealLabel(d))+'</option>').join('')||'<option value="">No deals available</option>';
  const prev=$('perfBuyer').value;$('perfBuyer').innerHTML='<option value="">No buyer / not recorded</option>'+buyers.map(b=>'<option value="'+esc(b.id)+'">'+esc(b.name)+'</option>').join('');if(buyers.some(b=>b.id===prev))$('perfBuyer').value=prev;
 }

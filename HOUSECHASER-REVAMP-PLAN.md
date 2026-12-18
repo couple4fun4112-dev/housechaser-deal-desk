@@ -268,3 +268,15 @@ Validation performed: JavaScript syntax compilation passed after both code updat
 - Data stored locally in `meta.dispositionRecords` and `meta.dispositionSelected`. Version 10 JSON backup exports these records; import is backward-compatible and removes records for missing deals/buyers.
 - No automatic outreach, offer delivery, signing, bank verification, deposit confirmation, title opening, or money movement. Operator-entered POF review evidence means the operator recorded a source review, not that HouseChaser independently verified funds. Legal/contract/assignment rights and closing details require appropriate local professional review.
 - Validation: full inline JavaScript syntax check passed after implementation and refinement. GitHub commits: f40cae397861be5859e21489008aceab4bf5d78d and cleanup follow-up 6040e9b7ae2dcbfd639081d78bf881ea1f2d2d42. Buyer/deal deletion also cleans associated disposition records and selected-buyer pointers. Live browser interaction and GitHub Pages deployment are not confirmed.
+
+## Performance & Learning Engine (version 11)
+- Added a Performance & Learning page with a manual milestone/outcome ledger for qualified lead, offer/LOI, counter/negotiation, under contract, closed, lost, and withdrawn.
+- Each record can link a deal and optional buyer, with milestone date, contract effective date, closing date, projected assignment fee, actual assignment fee, cash received, loss reason, and notes.
+- Dashboard metrics use the latest recorded stage per deal for current pipeline counts. Realized fee and cash-received totals use the latest closed record per deal only; projected fees never count as earned revenue.
+- Calculates average contract-to-close duration only where both dates are recorded. Breakdowns by property type use closed outcomes and entered actual assignment fees.
+- History is locally stored in `meta.performanceEvents`, capped at the most recent 1,000 entries, and included in version 11 JSON backup export/import. Older backups remain importable with an empty performance history.
+- No external outreach, contract execution, bank verification, title confirmation, or money movement is automated. Metrics are only as reliable as operator-entered records; sample leads are not counted until outcomes are logged.
+- Validation performed: repository content and wiring checks for navigation, page registry, render function, save/delete actions, filter handler, and backup export/import. Live browser interaction and GitHub Pages deployment remain unverified.
+
+### Next milestone
+- Acquisition-to-closing orchestration: link the seller-side acquisition record, buyer disposition record, and performance history into one transaction timeline; add milestone reminders and explicit overdue/blocked alerts without claiming that an action occurred until the operator records it.

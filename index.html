@@ -358,7 +358,7 @@ const TYPES=['Single-family','Land / acreage','Multifamily','Manufactured home',
 const METHODS=['Phone call','Text message','Email','In person','Written offer / LOI','Proof of funds received','Other'];
 const INTEREST_STATUS={contacted:'Contacted - awaiting reply',verified:'Verified interest',declined:'Declined'};
 const PAGES=['dashboard','deals','calculator','match','approve','buyers','demand'];
-const K={deals:'hcDeals',buyers:'hcBuyers',interest:'hcInterest',negotiations:'hcNegotiations',meta:'hcMeta'};
+const K={deals:'hcDeals',buyers:'hcBuyers',interest:'hcInterest',negotiations:'hcNegotiations',evidence:'hcEvidence',meta:'hcMeta'};
 const SEEDS=[
 {id:'seed-hurricane-creek',address:'203 Hurricane Creek Dr',location:'Tennessee Ridge, TN',ask:110000,acres:5.12,notes:'5.12 acres; foundation, well, septic and power need verification.',priority:true,sample:true},
 {id:'seed-lower-big-sandy',address:'3342 Lower Big Sandy Rd',location:'Big Sandy, TN',ask:299500,acres:26,notes:'26 acres; roof, HVAC, well and siding concerns reported.',sample:true},
@@ -406,8 +406,8 @@ function readKey(key,fb){
 function writeKey(key,val){
  try{localStorage.setItem(key,JSON.stringify(val));return true}catch(e){banner('Could not save to browser storage (it may be full or blocked). Changes will be lost when you close the app. Use Export backup now.');return false}
 }
-let deals=[],buyers=[],interest=[],negotiations=[],meta={};
-const saveDeals=()=>writeKey(K.deals,deals),saveBuyers=()=>writeKey(K.buyers,buyers),saveInterest=()=>writeKey(K.interest,interest),saveNegotiations=()=>writeKey(K.negotiations,negotiations),saveMeta=()=>writeKey(K.meta,meta);
+let deals=[],buyers=[],interest=[],negotiations=[],evidence=[],meta={};
+const saveDeals=()=>writeKey(K.deals,deals),saveBuyers=()=>writeKey(K.buyers,buyers),saveInterest=()=>writeKey(K.interest,interest),saveNegotiations=()=>writeKey(K.negotiations,negotiations),saveEvidence=()=>writeKey(K.evidence,evidence),saveMeta=()=>writeKey(K.meta,meta);
 
 /* ---------- normalizers (keep legacy fields, add new ones) ---------- */
 function normComp(c){
@@ -476,17 +476,25 @@ function normNegotiation(n){
  const stages=['sent','countered','accepted','rejected','followup','closed'];
  return {id:typeof n.id==='string'&&n.id?n.id:uid(),dealId:str(n.dealId),buyerId:str(n.buyerId),stage:stages.includes(n.stage)?n.stage:'sent',sellerContract:num(n.sellerContract),buyerTotal:num(n.buyerTotal),assignmentFee:num(n.assignmentFee),date:str(n.date),followUp:str(n.followUp),method:str(n.method),note:str(n.note),createdAt:num(n.createdAt)||Date.now()};
 }
+function normEvidence(x){
+ if(!x||typeof x!=='object'||!x.subjectId)return null;
+ const cats=['ARV','Repair estimate','Seller contract price','Buyer budget','Proof of funds review','Property fact','Other'];
+ const states=['verified','estimate','unknown'];
+ return {id:typeof x.id==='string'&&x.id?x.id:uid(),subjectType:x.subjectType==='buyer'?'buyer':'deal',subjectId:str(x.subjectId),category:cats.includes(x.category)?x.category:'Other',value:str(x.value),source:str(x.source),checkedDate:str(x.checkedDate),status:states.includes(x.status)?x.status:'unknown',note:str(x.note),createdAt:num(x.createdAt)||Date.now()};
+}
 function loadAll(){
  meta=readKey(K.meta,{});if(!meta||typeof meta!=='object'||Array.isArray(meta))meta={};
  const d=readKey(K.deals,[]);deals=(Array.isArray(d)?d:[]).map(normDeal).filter(Boolean);
  const b=readKey(K.buyers,[]);buyers=(Array.isArray(b)?b:[]).map(normBuyer).filter(Boolean);
  const i=readKey(K.interest,[]);interest=(Array.isArray(i)?i:[]).map(normInterest).filter(Boolean);
  const ng=readKey(K.negotiations,[]);negotiations=(Array.isArray(ng)?ng:[]).map(normNegotiation).filter(Boolean);
+ const ev=readKey(K.evidence,[]);evidence=(Array.isArray(ev)?ev:[]).map(normEvidence).filter(Boolean);
  if(!meta.seeded){const have=new Set(deals.map(x=>x.id));deals=SEEDS.filter(s=>!have.has(s.id)).map(normDeal).concat(deals);meta.seeded=true}
  meta.version=2;
  interest=interest.filter(x=>deals.some(d=>d.id===x.dealId)&&buyers.some(b=>b.id===x.buyerId));
  negotiations=negotiations.filter(x=>deals.some(d=>d.id===x.dealId)&&buyers.some(b=>b.id===x.buyerId));
- saveDeals();saveBuyers();saveInterest();saveNegotiations();saveMeta();
+ evidence=evidence.filter(x=>x.subjectType==='buyer'?buyers.some(b=>b.id===x.subjectId):deals.some(d=>d.id===x.subjectId));
+ saveDeals();saveBuyers();saveInterest();saveNegotiations();saveEvidence();saveMeta();
 }
 
 /* ---------- navigation ---------- */
@@ -1210,6 +1218,7 @@ function renderMatchOut(){
  const m=computeMatches(d);
  h+=economicsHtml(d);
  h+=offerDeskHtml(d);
+ h+=evidenceDeskHtml(d);
  h+='<div class="card possible-box"><h3><span class="badge possible">POSSIBLE MATCHES</span> '+m.fit.length+' buyer profile'+(m.fit.length===1?'':'s')+' fit on paper</h3>'
   +'<div class="warn">Criteria comparison only. These buyers have <b>not</b> been contacted and have <b>not</b> confirmed interest in this property. Price is compared against the seller\'s asking price, not your assignment price.</div>';
  const feeRank=m.fit.map(ev=>({ev,op:buyerFeeOpportunity(ev.buyer,d)})).filter(x=>x.op.ready).sort((a,b)=>b.op.screenFee-a.op.screenFee);
@@ -1229,10 +1238,47 @@ function renderMatchOut(){
  if(interestForm)h+=interestFormHtml(d);
  else h+='<button class="sm" data-action="open-interest" data-buyer="">+ Record buyer response</button>';
  h+='</div>';
+ h+='<div class="card"><h3>📄 Buyer deal packet</h3><p class="small">Creates a buyer-specific print preview using the current lead, saved underwriting, evidence log, recorded interest, and latest negotiation note.</p><label for="packetBuyer">Prepare packet for</label><select id="packetBuyer">'+buyers.map(b=>'<option value="'+esc(b.id)+'">'+esc(b.name)+'</option>').join('')+'</select><div class="actions"><button class="primary" data-action="print-deal-packet">Preview / print deal packet</button></div></div>';
  h+=negotiationHtml(d);
  out.innerHTML=h;
  if(interestForm)$('interestCard').scrollIntoView({block:'nearest'});
 }
+const EVIDENCE_CATEGORIES=['ARV','Repair estimate','Seller contract price','Buyer budget','Proof of funds review','Property fact','Other'];
+function evidenceDeskHtml(d){
+ const rows=evidence.filter(x=>x.subjectType==='deal'&&x.subjectId===d.id||x.subjectType==='buyer'&&buyers.some(b=>b.id===x.subjectId));
+ const states={verified:'VERIFIED',estimate:'ESTIMATE',unknown:'UNKNOWN'};
+ let h='<div class="card"><h3>🧾 Evidence & verification log</h3><p class="small">Attach the source, date checked, and confidence level to important numbers. "Verified" means you checked the source and recorded it. It is not an independent appraisal, title opinion, inspection, or bank verification.</p>';
+ h+='<div class="grid"><div><label for="ev_subject">Evidence belongs to</label><select id="ev_subject"><option value="deal:'+esc(d.id)+'">This property</option>'+buyers.map(b=>'<option value="buyer:'+esc(b.id)+'">'+esc(b.name)+' (buyer profile)</option>').join('')+'</select></div><div><label for="ev_category">Evidence category</label><select id="ev_category">'+EVIDENCE_CATEGORIES.map(x=>'<option>'+esc(x)+'</option>').join('')+'</select></div><div><label for="ev_status">Evidence status</label><select id="ev_status"><option value="verified">Verified by me</option><option value="estimate">Estimate / unverified</option><option value="unknown">Unknown / needs checking</option></select></div><div><label for="ev_value">Amount or fact (optional)</label><input id="ev_value" maxlength="180" placeholder="e.g. $285,000 or roof replaced 2019"></div><div><label for="ev_source">Source / document / contact</label><input id="ev_source" maxlength="300" placeholder="e.g. county assessor, contractor bid, buyer email"></div><div><label for="ev_date">Date checked</label><input id="ev_date" type="date" max="'+todayStr()+'" value="'+todayStr()+'"></div></div><label for="ev_note">Notes and limitations</label><textarea id="ev_note" rows="2" maxlength="1200" placeholder="What exactly did you check? Any conditions or gaps?"></textarea><div class="actions"><button class="primary" data-action="save-evidence">Save evidence record</button></div>';
+ h+='<h4>Saved evidence ('+rows.length+')</h4>';
+ h+=rows.length?rows.sort((a,b)=>(b.createdAt||0)-(a.createdAt||0)).map(x=>{const b=x.subjectType==='buyer'?buyers.find(z=>z.id===x.subjectId):null;return '<div class="card"><b>'+esc(x.category)+'</b> <span class="badge '+(x.status==='verified'?'verified':'possible')+'">'+states[x.status]+'</span><div>'+esc(x.value||'No value entered')+'</div><div class="small">'+(b?'Buyer: '+esc(b.name):'Property')+' · Source: '+esc(x.source||'Not recorded')+' · Checked: '+esc(x.checkedDate?fmtDay(x.checkedDate):'Not dated')+'</div>'+(x.note?'<p class="small">'+esc(x.note)+'</p>':'')+'<button class="sm danger" data-action="delete-evidence" data-id="'+esc(x.id)+'">Delete record</button></div>'}).join(''):'<p class="muted">No evidence records yet. Add the source and date as you verify each item.</p>';
+ h+='</div>';
+ return h;
+}
+function saveEvidenceRecord(){
+ const raw=$('ev_subject').value.split(':'),subjectType=raw[0],subjectId=raw.slice(1).join(':');
+ const status=$('ev_status').value,source=$('ev_source').value.trim(),checkedDate=$('ev_date').value;
+ if(status==='verified'&&(!source||!checkedDate)){toast('A verified record needs a source and date checked.',true);return}
+ if(checkedDate&&checkedDate>todayStr()){toast('Date checked cannot be in the future.',true);return}
+ if(subjectType==='buyer'&&!buyers.some(b=>b.id===subjectId)){toast('Choose a valid buyer.',true);return}
+ if(subjectType==='deal'&&!deals.some(d=>d.id===subjectId)){toast('Choose a valid property.',true);return}
+ evidence.push({id:uid(),subjectType,subjectId,category:$('ev_category').value,status,value:$('ev_value').value.trim(),source,checkedDate,note:$('ev_note').value.trim(),createdAt:Date.now()});
+ saveEvidence();renderMatchOut();toast('Evidence record saved');
+}
+function printDealPacket(){
+ const d=deals.find(x=>x.id===ctx.match),bid=$('packetBuyer')?.value,b=buyers.find(x=>x.id===bid);
+ if(!d||!b){toast('Choose a property and buyer first.',true);return}
+ const u=d.uw||{},recs=evidence.filter(x=>x.subjectType==='deal'&&x.subjectId===d.id||x.subjectType==='buyer'&&x.subjectId===b.id);
+ const verified=recs.filter(x=>x.status==='verified'),estimates=recs.filter(x=>x.status!=='verified');
+ const interestRec=interest.filter(x=>x.dealId===d.id&&x.buyerId===b.id).sort((a,z)=>(z.createdAt||0)-(a.createdAt||0))[0];
+ const latest=negotiations.filter(x=>x.dealId===d.id&&x.buyerId===b.id).sort((a,z)=>(z.createdAt||0)-(a.createdAt||0))[0];
+ const escP=x=>esc(x==null||x===''?'Not provided':x);
+ const evidenceRows=arr=>arr.length?'<ul>'+arr.map(x=>'<li><b>'+esc(x.category)+':</b> '+escP(x.value)+' | Source: '+escP(x.source)+' | Checked: '+escP(x.checkedDate?fmtDay(x.checkedDate):'Not dated')+(x.note?' | '+esc(x.note):'')+'</li>').join('')+'</ul>':'<p>None recorded.</p>';
+ const buyerInterest=interestRec?(interestRec.status==='verified'?'Verified interest recorded':'Response: '+(INTEREST_STATUS[interestRec.status]||interestRec.status)):'No buyer response recorded';
+ const html='<!doctype html><html><head><meta charset="utf-8"><title>HouseChaser Deal Brief</title><style>body{font:15px Arial,sans-serif;color:#18212b;max-width:850px;margin:35px auto;padding:0 24px;line-height:1.5}h1,h2{color:#172b22}h1{margin-bottom:4px}.sub{color:#52616b}section{border-top:1px solid #ccd5d0;padding:14px 0}table{width:100%;border-collapse:collapse}td{padding:7px;border-bottom:1px solid #e1e6e3}.tag{font-weight:bold}small,.muted{color:#5b6870}.notice{background:#f2f5f3;padding:12px;border-radius:6px}@media print{body{margin:0 auto}.noprint{display:none}}</style></head><body><div class="noprint"><button onclick="window.print()">Print / Save PDF</button></div><h1>HouseChaser | Property Opportunity Brief</h1><div class="sub">Prepared '+esc(fmtDay(todayStr()))+' · For discussion only · Buyer-specific draft</div><section><h2>'+esc(d.address)+'</h2><p>'+esc(d.location)+(d.county?' · '+esc(d.county):'')+'</p><table><tr><td>Property type</td><td>'+escP(d.type)+'</td></tr><tr><td>Asking price</td><td>'+escP(d.ask==null?'':money(d.ask))+'</td></tr><tr><td>Target seller contract price</td><td>'+escP(d.contractPrice==null?'':money(d.contractPrice))+'</td></tr><tr><td>Land size</td><td>'+escP(d.acres==null?'':fmtNum(d.acres)+' acres')+'</td></tr><tr><td>Units / pads</td><td>'+escP(d.units)+'</td></tr><tr><td>Occupancy / condition</td><td>'+escP(d.occupancy)+' / '+escP(d.condition)+'</td></tr></table></section><section><h2>Buyer profile</h2><p><b>'+esc(b.name)+'</b></p><p>Market: '+escP(b.market)+' · Property type: '+escP(b.type)+' · Stated max: '+escP(b.max==null?'':money(b.max))+'</p><p>Buyer response: '+esc(buyerInterest)+'</p></section><section><h2>Underwriting snapshot</h2><table><tr><td>ARV estimate</td><td>'+escP(u.arv==null?'':money(u.arv))+'</td></tr><tr><td>Repairs estimate</td><td>'+escP(u.repairs==null?'':money(u.repairs))+'</td></tr><tr><td>Closing costs estimate</td><td>'+escP(u.costs==null?'':money(u.costs))+'</td></tr><tr><td>Target assignment fee</td><td>'+escP(u.fee==null?'':money(u.fee))+'</td></tr></table><p class="muted">Underwriting is an estimate, not an appraisal, inspection, lender approval, or guaranteed buyer return.</p></section><section><h2>Verified evidence</h2>'+evidenceRows(verified)+'</section><section><h2>Estimates and items needing verification</h2>'+evidenceRows(estimates)+'</section><section><h2>Latest negotiation note</h2>'+(latest?'<p>Stage: '+esc(latest.stage)+' · Date: '+escP(latest.date)+'</p><p>Seller contract: '+esc(money(latest.sellerContract))+' · Buyer total: '+esc(money(latest.buyerTotal))+' · Fee: '+esc(money(latest.assignmentFee))+'</p><p>'+esc(latest.note||'No note recorded.')+'</p>':'<p>No negotiation record for this buyer/property pair.</p>')+'</section><section class="notice"><b>Important:</b> This is a preliminary discussion document, not an offer, purchase agreement, assignment agreement, title report, inspection, appraisal, proof of funds, or promise of availability. All property facts, access, title, zoning, utilities, condition, rents, expenses, financing, assignment rights, buyer capacity, and transaction terms must be independently confirmed. Do not distribute private seller or buyer information without permission.</section></body></html>';
+ const w=window.open('','_blank');if(!w){toast('Allow pop-ups for this site to open the deal packet.',true);return}
+ w.document.open();w.document.write(html);w.document.close();
+}
+
 function negotiationHtml(d){
  const rows=negotiations.filter(n=>n.dealId===d.id).sort((a,b)=>(b.createdAt||0)-(a.createdAt||0));
  const buyersForDeal=buyers.filter(b=>computeMatches(d).fit.some(x=>x.buyer.id===b.id));
@@ -1375,7 +1421,7 @@ function recordDecision(){
 /* ---------- backup ---------- */
 function exportData(){
  try{
-  const data={app:'HouseChaser Deal Desk',version:3,exportedAt:new Date().toISOString(),deals,buyers,interest,negotiations};
+  const data={app:'HouseChaser Deal Desk',version:4,exportedAt:new Date().toISOString(),deals,buyers,interest,negotiations,evidence};
   const blob=new Blob([JSON.stringify(data,null,2)],{type:'application/json'});
   const url=URL.createObjectURL(blob);const a=document.createElement('a');
   a.href=url;a.download='housechaser-backup-'+todayStr()+'.json';document.body.appendChild(a);a.click();
@@ -1396,9 +1442,10 @@ function importData(file){
   const nb=(Array.isArray(data.buyers)?data.buyers:[]).map(normBuyer).filter(Boolean);
   const ni=(Array.isArray(data.interest)?data.interest:[]).map(normInterest).filter(Boolean).filter(x=>nd.some(d=>d.id===x.dealId)&&nb.some(b=>b.id===x.buyerId));
   const nn=(Array.isArray(data.negotiations)?data.negotiations:[]).map(normNegotiation).filter(Boolean).filter(x=>nd.some(d=>d.id===x.dealId)&&nb.some(b=>b.id===x.buyerId));
-  if(!confirm('Replace ALL current data with this backup ('+nd.length+' leads, '+nb.length+' buyers, '+ni.length+' buyer responses, '+nn.length+' negotiation records)? This cannot be undone.'))return;
-  deals=nd;buyers=nb;interest=ni;negotiations=nn;meta.seeded=true;
-  saveDeals();saveBuyers();saveInterest();saveNegotiations();saveMeta();
+  const ne=(Array.isArray(data.evidence)?data.evidence:[]).map(normEvidence).filter(Boolean).filter(x=>x.subjectType==='buyer'?nb.some(b=>b.id===x.subjectId):nd.some(d=>d.id===x.subjectId));
+  if(!confirm('Replace ALL current data with this backup ('+nd.length+' leads, '+nb.length+' buyers, '+ni.length+' buyer responses, '+nn.length+' negotiation records, '+ne.length+' evidence records)? This cannot be undone.'))return;
+  deals=nd;buyers=nb;interest=ni;negotiations=nn;evidence=ne;meta.seeded=true;
+  saveDeals();saveBuyers();saveInterest();saveNegotiations();saveEvidence();saveMeta();
   editingDeal='';editingBuyer='';ctx={uw:'',match:'',approve:''};
   RENDER.dashboard();toast('Backup imported');
  };
@@ -1584,6 +1631,9 @@ document.addEventListener('click',e=>{
   case 'cancel-interest':interestForm=null;renderMatchOut();break;
   case 'save-interest':saveInterest_();break;
   case 'save-negotiation':saveNegotiation();break;
+  case 'save-evidence':saveEvidenceRecord();break;
+  case 'delete-evidence':if(confirm('Delete this evidence record?')){evidence=evidence.filter(x=>x.id!==id);saveEvidence();renderMatchOut();toast('Evidence record deleted')}break;
+  case 'print-deal-packet':printDealPacket();break;
   case 'delete-interest':if(confirm('Delete this buyer response?')){interest=interest.filter(i=>i.id!==id);saveInterest();renderMatchOut();renderOverview();toast('Response deleted')}break;
   case 'record-decision':recordDecision();break;
   case 'reopen-review':{const d=deals.find(x=>x.id===ctx.approve);if(!d||!d.review)break;if(!confirm('Reopen this review? The recorded decision will be cleared and the checklist unlocked.'))break;d.review.decision='';d.review.decidedAt=null;d.review.ack=false;d.status='Pending approval';saveDeals();renderApproveOut();toast('Review reopened');break}

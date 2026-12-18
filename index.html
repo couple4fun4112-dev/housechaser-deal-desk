@@ -298,6 +298,10 @@ details summary{cursor:pointer;color:var(--green);padding:6px 0}
 <div class="row">
 <div><label for="b_structure">Deal structures accepted</label><input id="b_structure" maxlength="200" placeholder="Cash, seller finance, subject-to, etc."></div>
 <div><label for="b_pof">Proof of funds status</label><select id="b_pof"><option value="Not requested">Not requested</option><option>Requested</option><option>Received, not reviewed</option><option>Verified</option><option>Expired / recheck</option></select></div>
+<div><label for="b_status">Buyer relationship status</label><select id="b_status"><option value="Needs qualification">Needs qualification</option><option value="Active">Active</option><option value="On hold">On hold</option><option value="Do not contact">Do not contact</option></select></div>
+<div><label for="b_capital">Capital / funding source</label><input id="b_capital" maxlength="200" placeholder="Cash, private lender, hard money, bank..."></div>
+<div><label for="b_capacity">Typical deal capacity ($)</label><input id="b_capacity" type="number" min="0" step="any" inputmode="decimal" placeholder="Optional"></div>
+<div><label for="b_closeTime">Typical closing timeline</label><select id="b_closeTime"><option value="">Not confirmed</option><option>7-14 days</option><option>15-30 days</option><option>31-60 days</option><option>60+ days</option></select></div>
 <div><label for="b_decisionMaker">Decision-maker</label><input id="b_decisionMaker" maxlength="120"></div>
 <div><label for="b_lastVerified">Last criteria confirmation</label><input id="b_lastVerified" type="date"></div>
 </div>
@@ -442,7 +446,7 @@ function normBuyer(b){
  o.name=str(b.name).trim();if(!o.name)return null;
  o.market=str(b.market);o.type=str(b.type);o.max=num(b.max);o.criteria=str(b.criteria);
  o.minPrice=num(b.minPrice);o.minAcres=num(b.minAcres);o.maxAcres=num(b.maxAcres);
- o.contact=str(b.contact);o.verified=!!b.verified;o.verifiedNote=str(b.verifiedNote);o.minUnits=num(b.minUnits);o.maxUnits=num(b.maxUnits);o.occupancy=str(b.occupancy);o.condition=str(b.condition);o.structure=str(b.structure);o.pof=str(b.pof||'Not requested');o.decisionMaker=str(b.decisionMaker);o.lastVerified=str(b.lastVerified);o.createdAt=num(b.createdAt);
+ o.contact=str(b.contact);o.verified=!!b.verified;o.verifiedNote=str(b.verifiedNote);o.minUnits=num(b.minUnits);o.maxUnits=num(b.maxUnits);o.occupancy=str(b.occupancy);o.condition=str(b.condition);o.structure=str(b.structure);o.pof=str(b.pof||'Not requested');o.buyerStatus=str(b.buyerStatus||'Needs qualification');o.capitalSource=str(b.capitalSource);o.closeCapacity=num(b.closeCapacity);o.closeTimeline=str(b.closeTimeline);o.decisionMaker=str(b.decisionMaker);o.lastVerified=str(b.lastVerified);o.createdAt=num(b.createdAt);
  return o;
 }
 function normInterest(i){
@@ -862,14 +866,18 @@ function buyerCard(b){
  +((b.minUnits!=null||b.maxUnits!=null)?'<div class="small">Size: '+esc(b.minUnits==null?'Any':b.minUnits)+' to '+esc(b.maxUnits==null?'Any':b.maxUnits)+' units / pads</div>':'')
  +((b.occupancy||b.condition)?'<div class="small">Occupancy: '+esc(b.occupancy||'Any')+' · Condition: '+esc(b.condition||'Any')+'</div>':'')
  +(b.structure?'<div class="small">Structures: '+esc(b.structure)+'</div>':'')
- +'<div class="small">Proof of funds: '+esc(b.pof||'Not requested')+(b.decisionMaker?' · Decision-maker: '+esc(b.decisionMaker):'')+(b.lastVerified?' · Confirmed: '+esc(b.lastVerified):'')+'</div>'
+ +'<div class="small">Status: '+esc(b.buyerStatus||'Needs qualification')+' · Proof of funds: '+esc(b.pof||'Not requested')+(b.capitalSource?' · Funding: '+esc(b.capitalSource):'')+(b.closeCapacity!=null?' · Typical capacity: '+esc(money(b.closeCapacity)):'')+(b.closeTimeline?' · Close: '+esc(b.closeTimeline):'')+(b.decisionMaker?' · Decision-maker: '+esc(b.decisionMaker):'')+(b.lastVerified?' · Confirmed: '+esc(b.lastVerified):'')+'</div>'
  +(b.verified&&b.verifiedNote?'<div class="small">Verified via: '+esc(b.verifiedNote)+'</div>':'')
  +'<p class="small" style="white-space:pre-wrap">'+esc(b.criteria||'No criteria notes')+'</p>'
  +'<div class="actions"><button class="sm" data-action="edit-buyer" data-id="'+esc(b.id)+'">Edit</button><button class="sm danger" data-action="delete-buyer" data-id="'+esc(b.id)+'">Remove</button></div></div>';
 }
 function renderBuyerList(){
  $('buyerCount').textContent=buyers.length;
- $('buyerList').innerHTML=buyers.length?buyers.map(buyerCard).join(''):'<div class="small">No buyer profiles yet.</div>';
+ const active=buyers.filter(b=>b.buyerStatus==='Active').length;
+ const qualified=buyers.filter(b=>b.buyerStatus==='Active'&&b.verified&&b.pof==='Verified'&&b.decisionMaker&&b.lastVerified).length;
+ const funds=buyers.filter(b=>b.pof==='Verified').length;
+ $('buyerList').innerHTML='<div class="grid"><div class="card"><div class="muted">Active buyer relationships</div><div class="metric">'+active+'</div></div><div class="card"><div class="muted">Fully qualified buyers</div><div class="metric">'+qualified+'</div></div><div class="card"><div class="muted">Proof of funds verified</div><div class="metric">'+funds+'</div></div></div>'
+ +(buyers.length?buyers.map(buyerCard).join(''):'<div class="small">No buyer profiles yet.</div>');
 }
 function resetBuyerForm(){editingBuyer='';$('buyerForm').reset();showErrors('buyerErr',[]);$('buyerSave').textContent='Save buyer profile';$('buyerCancel').classList.add('hidden');document.querySelectorAll('#buyerForm [aria-invalid]').forEach(x=>x.removeAttribute('aria-invalid'))}
 RENDER.buyers=function(){renderBuyerList();if(!editingBuyer)resetBuyerForm()};
@@ -886,7 +894,7 @@ function submitBuyer(e){
  ['b_name','b_max','b_min','b_minAcres','b_maxAcres'].forEach(id=>markInvalid(id,bad.includes(id)));
  showErrors('buyerErr',errs);
  if(errs.length){$(bad[0]).focus();return}
- const rec={name,market:$('b_market').value.trim(),type:$('b_type').value,max:vals.b_max,minPrice:vals.b_min,minAcres:vals.b_minAcres,maxAcres:vals.b_maxAcres,contact:$('b_contact').value.trim(),minUnits:num($('b_minUnits').value),maxUnits:num($('b_maxUnits').value),occupancy:$('b_occupancy').value,condition:$('b_condition').value,structure:$('b_structure').value.trim(),pof:$('b_pof').value,decisionMaker:$('b_decisionMaker').value.trim(),lastVerified:$('b_lastVerified').value,criteria:$('b_criteria').value,verified:$('b_verified').checked,verifiedNote:$('b_vnote').value.trim()};
+ const rec={name,market:$('b_market').value.trim(),type:$('b_type').value,max:vals.b_max,minPrice:vals.b_min,minAcres:vals.b_minAcres,maxAcres:vals.b_maxAcres,contact:$('b_contact').value.trim(),minUnits:num($('b_minUnits').value),maxUnits:num($('b_maxUnits').value),occupancy:$('b_occupancy').value,condition:$('b_condition').value,structure:$('b_structure').value.trim(),pof:$('b_pof').value,buyerStatus:$('b_status').value,capitalSource:$('b_capital').value.trim(),closeCapacity:num($('b_capacity').value),closeTimeline:$('b_closeTime').value,decisionMaker:$('b_decisionMaker').value.trim(),lastVerified:$('b_lastVerified').value,criteria:$('b_criteria').value,verified:$('b_verified').checked,verifiedNote:$('b_vnote').value.trim()};
  if(editingBuyer){const b=buyers.find(x=>x.id===editingBuyer);if(b)Object.assign(b,rec);toast('Buyer profile updated')}
  else{buyers.push(normBuyer(Object.assign({id:uid(),createdAt:Date.now()},rec)));toast('Buyer profile saved')}
  saveBuyers();resetBuyerForm();renderBuyerList();
@@ -899,7 +907,7 @@ function editBuyer(id){
  $('b_type').value=b.type||'Single-family';
  $('b_max').value=b.max!=null?b.max:'';$('b_min').value=b.minPrice!=null?b.minPrice:'';
  $('b_minAcres').value=b.minAcres!=null?b.minAcres:'';$('b_maxAcres').value=b.maxAcres!=null?b.maxAcres:'';
- $('b_contact').value=b.contact;$('b_minUnits').value=b.minUnits??'';$('b_maxUnits').value=b.maxUnits??'';$('b_occupancy').value=b.occupancy||'';$('b_condition').value=b.condition||'';$('b_structure').value=b.structure||'';$('b_pof').value=b.pof||'Not requested';$('b_decisionMaker').value=b.decisionMaker||'';$('b_lastVerified').value=b.lastVerified||'';$('b_criteria').value=b.criteria;$('b_verified').checked=b.verified;$('b_vnote').value=b.verifiedNote;
+ $('b_contact').value=b.contact;$('b_status').value=b.buyerStatus||'Needs qualification';$('b_capital').value=b.capitalSource||'';$('b_capacity').value=b.closeCapacity??'';$('b_closeTime').value=b.closeTimeline||'';$('b_minUnits').value=b.minUnits??'';$('b_maxUnits').value=b.maxUnits??'';$('b_occupancy').value=b.occupancy||'';$('b_condition').value=b.condition||'';$('b_structure').value=b.structure||'';$('b_pof').value=b.pof||'Not requested';$('b_decisionMaker').value=b.decisionMaker||'';$('b_lastVerified').value=b.lastVerified||'';$('b_criteria').value=b.criteria;$('b_verified').checked=b.verified;$('b_vnote').value=b.verifiedNote;
  $('buyerSave').textContent='Save changes';$('buyerCancel').classList.remove('hidden');
  $('buyerForm').scrollIntoView({behavior:'smooth',block:'start'});$('b_name').focus();
 }

@@ -680,7 +680,7 @@ function renderTransactions(){
   const buyer=x.primary?.buyer?.name||'No buyer exit selected';
   const taskLine=x.tasks.length?x.tasks.slice(0,3).map(t=>'<li>'+esc(t.title)+(t.due?' · '+esc(t.due):'')+'</li>').join(''):'<li>No open execution tasks currently recorded.</li>';
   const hist=x.history.slice().sort((a,b)=>a.order-b.order).slice(-6);
-  const playbook=buildDealPlaybook(x.d);const playbookHtml=playbook.length?'<details><summary>Smart Playbook · '+playbook.length+' suggested next steps</summary><p class="small muted">Suggested dates are planning prompts, not legal deadlines. Review and adjust them against the actual agreement and local requirements.</p><ul>'+playbook.map(z=>'<li><b>'+esc(z.title)+'</b> · suggested in '+z.days+' day(s)<p class="small">'+esc(z.why)+'</p></li>').join('')+'</ul><button class="sm primary" data-action="tx-playbook-add" data-id="'+esc(x.d.id)+'">Add suggested tasks</button></details>':'<p class="small muted">No new stage-based playbook tasks. Review the open task list for this deal.</p>';return '<div class="card"><div class="row"><div><h3>'+esc(dealLabel(x.d))+'</h3><span class="badge">'+esc(stage)+'</span> '+(x.d.priority?'<span class="badge prio">PRIORITY</span>':'')+'<p class="small">Seller: '+esc(x.seller.name||'Not entered')+' · Buyer: '+esc(buyer)+'</p></div><div><b>'+money(x.collected)+'</b><div class="small">Cash received</div></div></div>'+dueLine+'<div class="grid"><div><b>Seller side</b><p class="small">'+x.completedAcq+'/9 milestones complete'+(x.signed?' · contract signed':'')+'</p></div><div><b>Buyer side</b><p class="small">'+x.completedDisp+'/9 milestones complete'+(x.buyerSigned?' · agreement executed':'')+'</p></div><div><b>Projected assignment fee</b><p class="small">'+(x.projected!==null?money(x.projected):'Not entered')+'</p></div></div><details><summary>Timeline and open actions</summary><ol>'+hist.map(z=>'<li><b>'+esc(z.side)+'</b>: '+esc(z.label)+'</li>').join('')+'</ol><b>Open tasks</b><ul>'+taskLine+'</ul><p class="small">Inspection: '+esc(x.o.inspection||'Not scheduled')+' · Seller closing: '+esc(x.o.closing||'Not scheduled')+' · Buyer closing: '+esc(x.dr.closingDate||'Not scheduled')+'</p></details>'+playbookHtml+'<div class="actions"><button class="sm" data-action="tx-acquisition" data-id="'+esc(x.d.id)+'">Seller / contract</button><button class="sm" data-action="tx-disposition" data-id="'+esc(x.d.id)+'">Buyer / disposition</button><button class="sm" data-action="tx-execution" data-id="'+esc(x.d.id)+'">Execution tasks</button><button class="sm" data-action="tx-performance" data-id="'+esc(x.d.id)+'">Log outcome</button></div></div>';
+  const readiness=readinessPanelHtml(x.d,x.primary?.buyer||null);const playbook=buildDealPlaybook(x.d);const playbookHtml=playbook.length?'<details><summary>Smart Playbook · '+playbook.length+' suggested next steps</summary><p class="small muted">Suggested dates are planning prompts, not legal deadlines. Review and adjust them against the actual agreement and local requirements.</p><ul>'+playbook.map(z=>'<li><b>'+esc(z.title)+'</b> · suggested in '+z.days+' day(s)<p class="small">'+esc(z.why)+'</p></li>').join('')+'</ul><button class="sm primary" data-action="tx-playbook-add" data-id="'+esc(x.d.id)+'">Add suggested tasks</button></details>':'<p class="small muted">No new stage-based playbook tasks. Review the open task list for this deal.</p>';return '<div class="card"><div class="row"><div><h3>'+esc(dealLabel(x.d))+'</h3><span class="badge">'+esc(stage)+'</span> '+(x.d.priority?'<span class="badge prio">PRIORITY</span>':'')+'<p class="small">Seller: '+esc(x.seller.name||'Not entered')+' · Buyer: '+esc(buyer)+'</p></div><div><b>'+money(x.collected)+'</b><div class="small">Cash received</div></div></div>'+dueLine+'<div class="grid"><div><b>Seller side</b><p class="small">'+x.completedAcq+'/9 milestones complete'+(x.signed?' · contract signed':'')+'</p></div><div><b>Buyer side</b><p class="small">'+x.completedDisp+'/9 milestones complete'+(x.buyerSigned?' · agreement executed':'')+'</p></div><div><b>Projected assignment fee</b><p class="small">'+(x.projected!==null?money(x.projected):'Not entered')+'</p></div></div><details><summary>Timeline and open actions</summary><ol>'+hist.map(z=>'<li><b>'+esc(z.side)+'</b>: '+esc(z.label)+'</li>').join('')+'</ol><b>Open tasks</b><ul>'+taskLine+'</ul><p class="small">Inspection: '+esc(x.o.inspection||'Not scheduled')+' · Seller closing: '+esc(x.o.closing||'Not scheduled')+' · Buyer closing: '+esc(x.dr.closingDate||'Not scheduled')+'</p></details>'+readiness+playbookHtml+'<div class="actions"><button class="sm" data-action="tx-acquisition" data-id="'+esc(x.d.id)+'">Seller / contract</button><button class="sm" data-action="tx-disposition" data-id="'+esc(x.d.id)+'">Buyer / disposition</button><button class="sm" data-action="tx-execution" data-id="'+esc(x.d.id)+'">Execution tasks</button><button class="sm" data-action="tx-performance" data-id="'+esc(x.d.id)+'">Log outcome</button></div></div>';
  }).join(''):'<div class="card"><p class="muted">No transactions match this view. Add or import a real lead, then use the Seller Acquisition Desk and Buyer Disposition Engine to build its file.</p></div>';
 }
 RENDER.transactions=renderTransactions;
@@ -1499,6 +1499,37 @@ function dealBuyerReadiness(d,b){
  if(!review.decision||review.decision!=='approve')warnings.push('Human deal approval has not been recorded');
  const status=blockers.length?'NOT READY':warnings.length?'REVIEW NEEDED':'READY FOR HUMAN DISPOSITION REVIEW';
  return {status,blockers,warnings};
+}
+function dealReadinessSnapshot(d,b){
+ const r=getReview(d),ev=evidence.filter(x=>x.subjectType==='deal'&&x.subjectId===d.id),items=CHK_FLAT.filter(x=>x.req);
+ const itemDone=id=>{const it=CHK_FLAT.find(x=>x.id===id);return !!it&&itemOK(r,it)};
+ const evidenceFresh=(category,days)=>{const x=ev.filter(x=>x.category===category&&x.status==='verified').sort((a,z)=>(z.checkedDate||'').localeCompare(a.checkedDate||''))[0];return !!x&&readinessAge(x.checkedDate,days).ok};
+ const checks=items.map(it=>({label:it.t,ok:itemDone(it.id),core:['own_authority','arv_comps','repairs_verified','uw_reviewed','buyer_interest','legal_rules','contract_review'].includes(it.id)}));
+ const evidenceChecks=[
+  {label:'Current verified ARV source',ok:evidenceFresh('ARV',90),core:true},
+  {label:'Current verified repair support',ok:evidenceFresh('Repair estimate',90),core:true},
+  {label:'Current seller contract-price evidence',ok:evidenceFresh('Seller contract price',30),core:true}
+ ];
+ const buyerChecks=b?[
+  {label:'Buyer profile verified and recently reviewed',ok:!!b.verified&&!!b.lastVerified&&readinessAge(b.lastVerified,30).ok,core:true},
+  {label:'Property-specific verified buyer interest',ok:interest.some(x=>x.dealId===d.id&&x.buyerId===b.id&&x.status==='verified'),core:true},
+  {label:'Buyer budget evidence current',ok:evidence.some(x=>x.subjectType==='buyer'&&x.subjectId===b.id&&x.category==='Buyer budget'&&x.status==='verified'&&readinessAge(x.checkedDate,30).ok),core:false},
+  {label:'Proof-of-funds review current',ok:evidence.some(x=>x.subjectType==='buyer'&&x.subjectId===b.id&&x.category==='Proof of funds review'&&x.status==='verified'&&readinessAge(x.checkedDate,30).ok),core:false}
+ ]:[{label:'A specific buyer has been selected',ok:false,core:true}];
+ const all=[...checks,...evidenceChecks,...buyerChecks],done=all.filter(x=>x.ok).length,score=Math.round(done/all.length*100);
+ const blockers=all.filter(x=>x.core&&!x.ok).map(x=>x.label+' not reviewed or supported');
+ const missing=all.filter(x=>!x.ok&&!x.core).map(x=>x.label+' missing or stale');
+ const approvedHuman=approved(d);
+ return {score,done,total:all.length,blockers,missing,approvedHuman,checks};
+}
+function readinessPanelHtml(d,b){
+ const x=dealReadinessSnapshot(d,b),state=x.blockers.length?'BLOCKED':x.missing.length||!x.approvedHuman?'REVIEW REQUIRED':'READY FOR HUMAN DISPOSITION REVIEW';
+ const color=x.blockers.length?'var(--red)':state==='REVIEW REQUIRED'?'var(--amber)':'var(--green)';
+ return '<div class="card" style="border-left:4px solid '+color+'"><div class="row"><div><h4>Deal readiness'+(b?' · '+esc(b.name):'')+'</h4><span class="badge '+(x.blockers.length?'declined':state==='REVIEW REQUIRED'?'possible':'verified')+'">'+state+'</span></div><div><div class="metric sec">'+x.score+'%</div><div class="small">Evidence & review score</div></div></div><div class="bar"><div style="width:'+x.score+'%"></div></div><p class="small">'+x.done+' of '+x.total+' checks supported. Score measures recorded evidence and reviews, not property quality or likelihood of closing.</p>'
+ +(x.blockers.length?'<b class="small">Core blockers</b><ul class="small">'+x.blockers.map(v=>'<li>'+esc(v)+'</li>').join('')+'</ul>':'<p class="small">No core checklist blockers detected.</p>')
+ +(x.missing.length?'<b class="small">Additional gaps</b><ul class="small">'+x.missing.map(v=>'<li>'+esc(v)+'</li>').join('')+'</ul>':'')
+ +(!x.approvedHuman?'<p class="small">Human approval has not been recorded.</p>':'')
+ +'<div class="actions"><button class="sm" data-action="approve-deal" data-id="'+esc(d.id)+'">Review blockers &amp; evidence</button></div></div>';
 }
 function readinessHtml(d,b){
  const x=dealBuyerReadiness(d,b),good=x.status==='READY FOR HUMAN DISPOSITION REVIEW';

@@ -1083,7 +1083,7 @@ function deleteBuyer(id){
  const b=buyers.find(x=>x.id===id);if(!b)return;
  const n=interest.filter(i=>i.buyerId===id).length;
  if(!confirm('Remove buyer "'+b.name+'"?'+(n?' This also deletes '+n+' recorded buyer response'+(n===1?'':'s')+'.':'')))return;
- buyers=buyers.filter(x=>x.id!==id);interest=interest.filter(i=>i.buyerId!==id);
+ buyers=buyers.filter(x=>x.id!==id);interest=interest.filter(i=>i.buyerId!==id);Object.keys(dispositionRecords()).forEach(did=>{delete dispositionRecords()[did][id];if(!Object.keys(dispositionRecords()[did]).length)delete dispositionRecords()[did]});Object.keys(meta.dispositionSelected||{}).forEach(did=>{if(meta.dispositionSelected[did]===id)delete meta.dispositionSelected[did]});saveMeta();
  if(editingBuyer===id)resetBuyerForm();
  saveBuyers();saveInterest();renderBuyerList();toast('Buyer removed');
 }
@@ -1919,7 +1919,7 @@ document.addEventListener('click',e=>{
   case 'new-lead':editingDeal='';resetDealForm();$('dealFormCard').scrollIntoView({behavior:'smooth',block:'start'});$('f_address').focus();break;
   case 'edit-deal':{const d=deals.find(x=>x.id===id);if(!d)break;if(pageFromHash()!=='deals'){editingDeal=id;go('deals');setTimeout(()=>$('dealFormCard').scrollIntoView({block:'start'}),50)}else{fillDealForm(d);$('dealFormCard').scrollIntoView({behavior:'smooth',block:'start'});$('f_address').focus()}break}
   case 'cancel-deal':resetDealForm();break;
-  case 'delete-deal':{const d=deals.find(x=>x.id===id);if(!d)break;if(!confirm('Delete lead "'+d.address+'"? Its saved underwriting, review and buyer responses will be deleted too.'))break;deals=deals.filter(x=>x.id!==id);interest=interest.filter(i=>i.dealId!==id);['uw','match','approve'].forEach(k=>{if(ctx[k]===id)ctx[k]=''});if(editingDeal===id)resetDealForm();saveDeals();saveInterest();renderDealList();toast('Lead deleted');break}
+  case 'delete-deal':{const d=deals.find(x=>x.id===id);if(!d)break;if(!confirm('Delete lead "'+d.address+'"? Its saved underwriting, review and buyer responses will be deleted too.'))break;deals=deals.filter(x=>x.id!==id);interest=interest.filter(i=>i.dealId!==id);delete dispositionRecords()[id];delete (meta.dispositionSelected||{})[id];saveMeta();['uw','match','approve'].forEach(k=>{if(ctx[k]===id)ctx[k]=''});if(editingDeal===id)resetDealForm();saveDeals();saveInterest();renderDealList();toast('Lead deleted');break}
   case 'prio-deal':{const d=deals.find(x=>x.id===id);if(!d)break;d.priority=!d.priority;d.updatedAt=Date.now();saveDeals();renderDealList();break}
   case 'uw-deal':go('calculator',id);break;
   case 'match-deal':go('match',id);break;

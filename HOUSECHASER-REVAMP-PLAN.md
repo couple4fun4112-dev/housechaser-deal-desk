@@ -202,3 +202,12 @@ Validation performed: JavaScript syntax compilation passed after both code updat
 ### Next milestone
 - Add a single deal-readiness view that highlights missing/old evidence, missing buyer verification, unresolved due diligence, and negotiation status before a deal is marked ready for disposition.
 - Run a complete desktop and Android browser test of the end-to-end workflow and fix any issues found.
+
+
+## Deal Readiness Engine
+- Added a deal-and-buyer-pair-specific readiness panel to every possible buyer match.
+- Checks freshness and recorded sources for property ARV, repairs, and seller contract price, plus buyer budget and proof-of-funds review.
+- Checks saved underwriting, target contract price, buyer profile verification and last criteria verification date, recorded verified interest for this exact property, required due-diligence checklist completion, and latest negotiation price/fee reconciliation.
+- Uses freshness windows: 90 days for ARV and repairs; 30 days for seller contract price, buyer budget, proof-of-funds review, and buyer criteria verification.
+- Distinguishes blocking items from review warnings; never auto-approves, sends offers, or claims legal/funding verification. Even a fully clear result is only "READY FOR HUMAN DISPOSITION REVIEW."
+- Existing records remain intact; no schema or storage migration required.

@@ -248,3 +248,13 @@ Validation performed: JavaScript syntax compilation passed after both code updat
 - Added deal-structure discussion labels (cash, seller financing, subject-to, novation, lease option, other) with explicit human/legal review caveats.
 - Per-deal intelligence persists in local browser metadata and is included in version 8 backups; import remains backward compatible.
 - No seller/buyer outreach, offer sending, contract execution or legal approval is automated. JavaScript syntax check passed; live browser and Pages deployment testing remain outstanding.
+
+
+## Seller Conversion & Offer Strategy Engine (version 9)
+- Added per-deal seller discovery questions, seller-stated goals, conversation notes, preferred approach and target assignment fee.
+- Calculates a maximum seller contract price that preserves the configured target fee within the current profit model, plus an opening discussion anchor below that ceiling.
+- Flags when the seller asking price exceeds the price ceiling and shows the gap; no false promise that creative financing solves negative economics.
+- Adds a copyable seller conversation opener focused on discovery, honest expectations and terms discussion.
+- Strategy data persists in local browser metadata and is included in version 9 backup/import with cleanup for deleted deals.
+- Creative structures are discussion paths only and include legal/title review caveats. No automated contact, offer delivery, contract creation or execution.
+- JavaScript syntax check passed; live browser and Pages deployment testing remain outstanding.

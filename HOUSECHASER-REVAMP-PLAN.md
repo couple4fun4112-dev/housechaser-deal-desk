@@ -278,5 +278,16 @@ Validation performed: JavaScript syntax compilation passed after both code updat
 - No external outreach, contract execution, bank verification, title confirmation, or money movement is automated. Metrics are only as reliable as operator-entered records; sample leads are not counted until outcomes are logged.
 - Validation performed: repository content and wiring checks for navigation, page registry, render function, save/delete actions, filter handler, and backup export/import. Live browser interaction and GitHub Pages deployment remain unverified.
 
+## Transaction Command Center (version 12)
+- Added a unified transaction view combining each deal's seller acquisition details, seller-side contract milestones, buyer disposition stage and milestones, open execution tasks, dated follow-ups, inspection deadlines, closing dates, and cash received.
+- Added pipeline metrics for active files, due/overdue follow-ups, seller contracts signed, buyer agreements executed, closings scheduled, and recorded cash collected.
+- Added action-first, active, under-contract/closing, closed, and all-deal filters plus property/seller/buyer search.
+- Added a per-deal timeline and shortcuts back to seller acquisition, buyer disposition, execution tasks, and performance logging.
+- Execution tasks are initialized when the Transaction Center is opened, so the dashboard does not depend on visiting the Execution Desk first.
+- Dated seller/buyer follow-ups and inspection/closing dates due today or overdue are surfaced in the deadline radar. Tasks with no due date remain visible as next actions but are not falsely labeled overdue.
+- The view reads existing local records; it does not send messages, create contracts, verify funds, confirm title, or move money. A recorded milestone is an operator-entered status, not independent proof of completion.
+- Validation: inline JavaScript syntax compiled successfully; navigation, page registry, renderer, action handlers, filters, and search wiring checks passed. Live browser interaction and GitHub Pages deployment remain unverified.
+- GitHub commit: 831cfd3122d5415282d3523b68e5c30d1679f88e; task initialization follow-up: 66373931e8d66901207ca5d27411cb0f502096d7.
+
 ### Next milestone
-- Acquisition-to-closing orchestration: link the seller-side acquisition record, buyer disposition record, and performance history into one transaction timeline; add milestone reminders and explicit overdue/blocked alerts without claiming that an action occurred until the operator records it.
+- Smart transaction playbooks: generate deal-specific next-step checklists and due-date suggestions from seller/buyer stage, contract deadlines, property type, and missing verification; make blocked conditions explicit and let the operator accept/edit dates before tasks are saved.

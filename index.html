@@ -1310,6 +1310,47 @@ function readinessHtml(d,b){
  +(x.warnings.length?'<b class="small">Still review</b><ul class="small">'+x.warnings.map(v=>'<li>'+esc(v)+'</li>').join('')+'</ul>':'')
  +'<div class="actions"><button class="sm" data-action="approve-deal" data-id="'+esc(d.id)+'">Open due-diligence review</button></div></div>';
 }
+
+function profitModel(d){
+ if(!meta.profitModels||typeof meta.profitModels!=='object')meta.profitModels={};
+ if(!meta.profitModels[d.id])meta.profitModels[d.id]={exitValue:d.uw?num(d.uw.arv):null,extraCosts:0,profitFloor:25000,screenPct:70,updatedAt:null};
+ const m=meta.profitModels[d.id];
+ if(m.exitValue==null&&d.uw&&num(d.uw.arv)!=null)m.exitValue=num(d.uw.arv);
+ return m;
+}
+function profitMaxForBuyer(d,b,m){
+ const contract=num(d.contractPrice),exit=num(m.exitValue),repairs=d.uw?num(d.uw.repairs):null,baseCosts=d.uw?num(d.uw.costs):null;
+ if(contract==null||exit==null||repairs==null||baseCosts==null)return {ready:false};
+ const extra=Math.max(0,num(m.extraCosts)||0),floor=Math.max(0,num(m.profitFloor)||0),pct=Math.min(90,Math.max(50,num(m.screenPct)||70));
+ const ruleCap=exit*pct/100-repairs-baseCosts-extra;
+ const profitCap=exit-repairs-baseCosts-extra-floor;
+ const buyerCap=num(b.max);
+ const allInCap=Math.min(ruleCap,profitCap,...(buyerCap==null?[]:[buyerCap]));
+ return {ready:true,contract,exit,repairs,baseCosts,extra,floor,pct,ruleCap,profitCap,buyerCap,allInCap,feeCeiling:allInCap-contract,projectedProfit:exit-(contract+Math.max(0,allInCap-contract))-repairs-baseCosts-extra};
+}
+function profitMaxHtml(d){
+ const m=profitModel(d),x=profitMaxForBuyer(d,{max:null},m);
+ const eligible=computeMatches(d).fit;
+ const ranked=eligible.map(ev=>({buyer:ev.buyer,calc:profitMaxForBuyer(d,ev.buyer,m),ev})).filter(x=>x.calc.ready).sort((a,b)=>b.calc.feeCeiling-a.calc.feeCeiling);
+ const field=(label,key,val)=>'<div><label>'+label+'<input data-profit="'+key+'" type="number" min="0" step="any" value="'+esc(val??'')+'"></label></div>';
+ let h='<div class="card" id="profitMax"><h3>💰 Deal Profit Maximizer</h3><p class="small">Find the highest defensible fee after protecting the buyer’s economics. Uses your saved target contract, ARV, repairs and costs, plus buyer-specific stated price caps. These are estimates, not offers or commitments.</p>';
+ h+='<div class="grid">'+field('Investor exit / resale value ($)','exitValue',m.exitValue)+field('Additional holding, finance &amp; resale costs ($)','extraCosts',m.extraCosts)+field('Buyer minimum profit reserve ($)','profitFloor',m.profitFloor)+'</div><div class="row"><div><label>Investor MAO screen</label><select data-profit="screenPct"><option value="65"'+(Number(m.screenPct)===65?' selected':'')+'>65% conservative</option><option value="70"'+(Number(m.screenPct)===70?' selected':'')+'>70% working</option><option value="75"'+(Number(m.screenPct)===75?' selected':'')+'>75% loose</option></select></div><div class="actions"><button class="primary" data-action="save-profit-model">Save profit assumptions</button></div></div>';
+ if(!x.ready)h+='<p class="warn">Enter target seller contract price and save ARV, repairs and costs in underwriting to calculate a fee ceiling.</p>';
+ else h+='<div class="facts"><div><b>'+esc(money(x.ruleCap))+'</b><span>'+x.pct+'% MAO ceiling before assignment</span></div><div><b>'+esc(money(x.profitCap))+'</b><span>Exit value less costs and profit reserve</span></div><div><b>'+esc(money(x.feeCeiling))+'</b><span>Property-level fee room before buyer cap</span></div></div>';
+ h+='<h4>Buyer-specific fee ceilings</h4>';
+ if(ranked.length)h+=ranked.slice(0,8).map((v,i)=>'<div class="math"><div><span>'+(i+1)+'. '+esc(v.buyer.name)+'</span><b>'+esc(money(v.calc.feeCeiling))+'</b></div><div class="small">All-in buyer ceiling: '+esc(money(v.calc.allInCap))+' · Stated max: '+(v.calc.buyerCap==null?'Not entered':esc(money(v.calc.buyerCap)))+' · Possible match only, interest: '+(interest.some(z=>z.dealId===d.id&&z.buyerId===v.buyer.id&&z.status==='verified')?'recorded':'not verified')+'</div></div>').join('');
+ else h+='<p class="muted small">No matched buyer with enough saved financial inputs yet. Add qualified buyer profiles and complete underwriting.</p>';
+ h+='<p class="small muted">Fee ceiling formula: the lower of (1) exit value × selected MAO percentage minus repairs, saved costs and extra costs, (2) exit value minus those costs and the buyer profit reserve, and (3) the buyer’s stated max when entered, less seller contract price. Buyer max must be confirmed as an all-in limit. Financing terms, taxes, title, insurance and market-specific expenses must be included in costs where applicable.</p></div>';
+ return h;
+}
+function saveProfitModel(){
+ const id=ctx.match,d=deals.find(z=>z.id===id);if(!d)return;
+ const m=profitModel(d);
+ document.querySelectorAll('[data-profit]').forEach(el=>m[el.dataset.profit]=num(el.value));
+ if(m.exitValue==null||m.exitValue<=0||m.extraCosts==null||m.extraCosts<0||m.profitFloor==null||m.profitFloor<0||![65,70,75].includes(m.screenPct)){toast('Enter a positive exit value, non-negative costs and profit reserve, and a valid screen.',true);return}
+ m.updatedAt=Date.now();saveMeta();renderMatchOut();toast('Profit assumptions saved');
+}
+
 function renderMatchOut(){
  const out=$('matchOut');
  const d=deals.find(x=>x.id===ctx.match);
@@ -1324,6 +1365,7 @@ function renderMatchOut(){
  }
  const m=computeMatches(d);
  h+=economicsHtml(d);
+ h+=profitMaxHtml(d);
  h+=offerDeskHtml(d);
  h+=evidenceDeskHtml(d);
  h+='<div class="card possible-box"><h3><span class="badge possible">POSSIBLE MATCHES</span> '+m.fit.length+' buyer profile'+(m.fit.length===1?'':'s')+' fit on paper</h3>'
@@ -1528,7 +1570,7 @@ function recordDecision(){
 /* ---------- backup ---------- */
 function exportData(){
  try{
-  const data={app:'HouseChaser Deal Desk',version:6,exportedAt:new Date().toISOString(),deals,buyers,interest,negotiations,evidence,executionTasks:executionTasks(),acquisitionRecords:acquisitionRecords()};
+  const data={app:'HouseChaser Deal Desk',version:7,exportedAt:new Date().toISOString(),deals,buyers,interest,negotiations,evidence,executionTasks:executionTasks(),acquisitionRecords:acquisitionRecords(),profitModels:(meta.profitModels||{})};
   const blob=new Blob([JSON.stringify(data,null,2)],{type:'application/json'});
   const url=URL.createObjectURL(blob);const a=document.createElement('a');
   a.href=url;a.download='housechaser-backup-'+todayStr()+'.json';document.body.appendChild(a);a.click();
@@ -1552,7 +1594,7 @@ function importData(file){
   const ne=(Array.isArray(data.evidence)?data.evidence:[]).map(normEvidence).filter(Boolean).filter(x=>x.subjectType==='buyer'?nb.some(b=>b.id===x.subjectId):nd.some(d=>d.id===x.subjectId));
   const nt=Array.isArray(data.executionTasks)?data.executionTasks.filter(t=>t&&typeof t==='object'&&nd.some(d=>d.id===t.dealId)).map(t=>({id:str(t.id)||uid(),key:str(t.key),dealId:str(t.dealId),code:str(t.code),title:str(t.title),why:str(t.why),priority:t.priority==='high'?'high':'normal',status:t.status==='done'?'done':'open',due:str(t.due),note:str(t.note),createdAt:num(t.createdAt)||Date.now(),completedAt:num(t.completedAt)})):[];
   if(!confirm('Replace ALL current data with this backup ('+nd.length+' leads, '+nb.length+' buyers, '+ni.length+' buyer responses, '+nn.length+' negotiation records, '+ne.length+' evidence records)? This cannot be undone.'))return;
-  deals=nd;buyers=nb;interest=ni;negotiations=nn;evidence=ne;meta.executionTasks=nt;meta.acquisitionRecords=(data.acquisitionRecords&&typeof data.acquisitionRecords==='object')?data.acquisitionRecords:{};Object.keys(meta.acquisitionRecords).forEach(id=>{if(!nd.some(d=>d.id===id))delete meta.acquisitionRecords[id]});meta.seeded=true;
+  deals=nd;buyers=nb;interest=ni;negotiations=nn;evidence=ne;meta.executionTasks=nt;meta.acquisitionRecords=(data.acquisitionRecords&&typeof data.acquisitionRecords==='object')?data.acquisitionRecords:{};meta.profitModels=(data.profitModels&&typeof data.profitModels==='object')?data.profitModels:{};Object.keys(meta.acquisitionRecords).forEach(id=>{if(!nd.some(d=>d.id===id))delete meta.acquisitionRecords[id]});meta.seeded=true;
   saveDeals();saveBuyers();saveInterest();saveNegotiations();saveEvidence();saveMeta();
   editingDeal='';editingBuyer='';ctx={uw:'',match:'',approve:''};
   RENDER.dashboard();toast('Backup imported');
@@ -1722,6 +1764,7 @@ document.addEventListener('click',e=>{
   case 'execution-approve':go('approve',id);break;
   case 'execution-edit':editingDeal=id;go('deals');break;
   case 'save-acquisition':saveAcquisition();break;
+  case 'save-profit-model':saveProfitModel();break;
   case 'log-acquisition':logAcquisition();break;
   case 'rentcast-fetch':{const d=deals.find(x=>x.id===ctx.uw);fetchRentCast(d,true);break;}
   case 'rentcast-apply':applyRentCastARV();break;

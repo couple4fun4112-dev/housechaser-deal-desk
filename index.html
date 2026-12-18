@@ -621,6 +621,7 @@ function transactionSnapshot(d){
  return {d,a,m,o,seller,primary,dr,tasks,due,history,completedAcq,completedDisp,signed,buyerSigned,closed,collected,projected,next,active:!closed&&d.status!=='Passed'};
 }
 function renderTransactions(){
+ ensureExecutionTasks();
  const rows=deals.map(transactionSnapshot),today=todayStr();
  const active=rows.filter(x=>x.active),due=rows.filter(x=>x.due.length||x.tasks.some(t=>t.due&&t.due<=today));
  $('txActive').textContent=active.length;$('txDue').textContent=due.length;

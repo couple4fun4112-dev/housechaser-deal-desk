@@ -71,3 +71,28 @@ HouseChaser is an acquisition and disposition operating system. It is not a prop
 
 ## Release principle
 Build and test one working vertical slice at a time: qualified buyer -> matching candidate -> evidence-backed underwriting -> human-approved offer package -> disposition-ready buyer package. Preserve existing functionality and local records throughout migration.
+
+## Build log — 2026-12-17
+### Phase 1 progress: Buyer Vault qualification foundation
+Implemented in the root `index.html`:
+- Added buyer relationship status: Needs qualification, Active, On hold, Do not contact.
+- Added capital / funding source, typical deal capacity, and typical closing timeline.
+- Preserved legacy buyer records; missing new fields normalize to safe defaults.
+- Added Buyer Vault rollups for active relationships, fully qualified buyers, and verified proof of funds.
+- Buyer matching now excludes On hold and Do not contact profiles.
+- Buyer cards display relationship status and capital / closing information.
+- Existing browser-local storage keys and backup/import flow remain unchanged.
+
+Qualification counter definition (deliberately strict): Active + identity/criteria verified + proof of funds marked Verified + decision-maker entered + criteria confirmation date entered. This is an internal completeness indicator, not independent proof that funds are available or that a buyer will close.
+
+### Next build steps
+1. Add buyer activity history: last contacted, next follow-up, response speed, deal feedback, and a dated interaction log.
+2. Add buyer-specific purchase economics and fit scoring, including property size / unit or pad range and structure compatibility.
+3. Add a Buyer Demand view that ranks the strongest active, qualified buy boxes before running property scouting.
+4. Connect buyer-first Scout filters to those saved buy boxes while keeping unconfirmed exits clearly labeled.
+5. Add regression tests for import/export, legacy buyer records, matching exclusions, and mobile form behavior.
+
+### Safety / operating rules
+- Never treat a buyer profile as a commitment to purchase.
+- Never label proof of funds as verified unless the user has reviewed it.
+- Do not market a deal or send an offer automatically. Human approval remains required.

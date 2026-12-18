@@ -163,7 +163,7 @@ details summary{cursor:pointer;color:var(--green);padding:6px 0}
   <div><label for="scoutMaxAcres">Maximum acres</label><input id="scoutMaxAcres" type="number" min="0" step="0.1" placeholder="Any"></div>
  </div>
  <p class="small">Listings are active RentCast market records, not verified distressed properties or confirmed wholesale opportunities. Verify each property and its source before acting.</p>
- <div class="actions"><button class="primary" id="runScoutBtn" data-action="scout-live-run">🚀 Run Scout &amp; Import</button></div>
+ <div class="actions"><button class="primary" id="runScoutBtn" data-action="scout-live-run">🚀 Run Scout &amp; Import</button><button data-action="scout-preview">🔎 Preview live results (no import)</button></div>
  <div class="small" id="scoutStatus" role="status" aria-live="polite">Loading Scout configuration…</div>
  <div id="buyerScoutRunResults" class="small" aria-live="polite"></div>
 </div>
@@ -2207,6 +2207,40 @@ async function runBuyerScout(id){
  finally{if(btn)btn.disabled=false}
 }
 let scoutImportContext=null;
+let scoutPreviewPayload=null;
+async function runScoutPreview(){
+ const status=$('scoutStatus'),results=$('buyerScoutRunResults'),county=$('scoutCounty')?.value||'';
+ const say=(message,isError)=>{if(status){status.textContent=message;status.classList.toggle('err',!!isError)}};
+ if(!county){say('Select a county before previewing.',true);return}
+ const btn=document.querySelector('[data-action="scout-preview"]');if(btn)btn.disabled=true;
+ scoutPreviewPayload=null;if(results)results.textContent='';say('Previewing '+county+' County. No records will be imported…',false);
+ const params=new URLSearchParams({county,limit:'10'});
+ const add=(key,id)=>{const value=$(id)?.value?.trim();if(value)params.set(key,value)};
+ add('propertyType','scoutPropertyType');add('minPrice','scoutMinPrice');add('maxPrice','scoutMaxPrice');add('bedrooms','scoutBedrooms');add('minAcres','scoutMinAcres');add('maxAcres','scoutMaxAcres');
+ try{
+  const response=await fetch(SCOUT_BASE+'/scout?'+params.toString(),{headers:{'Accept':'application/json'}});
+  const body=await response.json().catch(()=>null);
+  if(!response.ok)throw new Error((body?.error||'HTTP '+response.status)+(body?.upstreamStatus?' (RentCast '+body.upstreamStatus+')':''));
+  if(!body||!Array.isArray(body.leads))throw new Error('Unexpected Worker response. Expected a leads array.');
+  if(!body.leads.length){say('Scout responded successfully, but no listings matched. Nothing was imported.',false);if(results)results.textContent='Try another county or broaden the filters.';return}
+  const runId='scout-preview-'+Date.now(),runAt=new Date().toISOString();
+  scoutPreviewPayload=body.leads.map(x=>Object.assign({},x,{houseChaserRunId:runId,houseChaserRunAt:runAt}));
+  const missingSource=body.leads.filter(x=>!safeUrl(x.source||x.sourceUrl||x.url||x.link)).length;
+  const missingDate=body.leads.filter(x=>!(x.sourceDate||x.lastSeenDate||x.listedDate)).length;
+  const warnings=Array.isArray(body.meta?.warnings)?body.meta.warnings:[];
+  if(results)results.innerHTML='<b>Live Scout preview · '+esc(county)+' County</b><div>'+body.leads.length+' listing record(s) returned. <b>Nothing has been saved yet.</b></div><div>Source links missing: '+missingSource+' · Source dates missing: '+missingDate+'</div><div class="small">'+body.leads.slice(0,10).map(x=>esc(x.address||x.propertyAddress||x.street||'Address not supplied')+' · '+esc(x.city||x.location||'Location not supplied')+' · '+esc(money(num(x.price??x.ask??x.askingPrice)))+' · '+esc(x.status||x.listingStatus||'Status not supplied')).join('<br>')+'</div>'+(warnings.length?'<div class="small">Provider warnings: '+warnings.map(esc).join(' | ')+'</div>':'')+'<div class="actions"><button class="primary" data-action="scout-preview-import">Import these '+body.leads.length+' previewed records</button><button data-action="scout-preview-clear">Discard preview</button></div>';
+  say('Preview complete. Review the records below, then choose Import or Discard. No data has been changed.',false);
+ }catch(error){say('Scout preview failed: '+error.message,true);if(results)results.textContent='No records were imported.'}
+ finally{if(btn)btn.disabled=false}
+}
+function importScoutPreview(){
+ if(!Array.isArray(scoutPreviewPayload)||!scoutPreviewPayload.length){toast('There is no Scout preview to import',true);return}
+ const payload=scoutPreviewPayload;scoutPreviewPayload=null;
+ $('scoutJson').value=JSON.stringify(payload,null,2);
+ scoutImportContext={runId:payload[0].houseChaserRunId,runAt:payload[0].houseChaserRunAt};
+ importScoutLeads();scoutImportContext=null;
+ const results=$('buyerScoutRunResults');if(results)results.innerHTML='<b>Preview import submitted.</b><div>Check the import result above and open Deal Inventory to review source, status, and provenance. Every listing still requires independent verification.</div>';
+}
 async function runScoutAndImport(){
  const btn=$('runScoutBtn'),status=$('scoutStatus'),jsonBox=$('scoutJson');
  const say=(message,isError)=>{if(!status)return;status.textContent=message;status.classList.toggle('err',!!isError)};
@@ -2366,6 +2400,9 @@ document.addEventListener('click',e=>{
   case 'system-remove-samples':removeSampleRecords();break;
   case 'system-check-run':runSystemCheck();break;
   case 'scout-live-run':runScoutAndImport();break;
+  case 'scout-preview':runScoutPreview();break;
+  case 'scout-preview-import':importScoutPreview();break;
+  case 'scout-preview-clear':scoutPreviewPayload=null;$('buyerScoutRunResults').textContent='Preview discarded. No records were imported.';toast('Scout preview discarded');break;
    case 'run-scout':{const p=scoutTaskPrompt();navigator.clipboard.writeText(p).then(()=>{$('scoutImportStatus').textContent='Scout task copied. Paste it into ChatGPT and request web research; return the JSON here to import.';toast('Scout task copied to clipboard');}).catch(()=>{$('scoutJson').value=p;$('scoutImportStatus').textContent='Scout task displayed in the import box. Copy it and run in ChatGPT.';toast('Scout task displayed in import box');});break;}
   case 'import-scout-batch':loadScoutBatch001();importScoutLeads();break;
   case 'new-lead':editingDeal='';resetDealForm();$('dealFormCard').scrollIntoView({behavior:'smooth',block:'start'});$('f_address').focus();break;

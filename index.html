@@ -918,7 +918,7 @@ function renderBuyerDemand(){
  const pof=buyers.filter(b=>b.buyerStatus==='Active'&&b.pof==='Verified').length;
  const due=buyers.filter(b=>b.buyerStatus==='Active'&&b.nextFollowUp&&b.nextFollowUp<=todayStr()).length;
  $('demandStats').innerHTML='<div class="card"><div class="muted">Active buyers</div><div class="metric">'+active+'</div></div><div class="card"><div class="muted">Funds marked verified</div><div class="metric">'+pof+'</div></div><div class="card"><div class="muted">Follow-ups due</div><div class="metric">'+due+'</div></div>';
- $('demandList').innerHTML=rows.length?rows.map((x,i)=>'<div class="card"><div class="row" style="align-items:center;justify-content:space-between"><div><b>#'+(i+1)+' · '+esc(x.b.name)+'</b><div class="small">'+esc(x.b.market||'Market not entered')+' · '+esc(x.b.type||'Type not entered')+'</div></div><div><span class="badge">'+x.readiness.score+'/100 readiness</span></div></div><div class="small">Budget: '+esc(x.b.max!=null?money(x.b.max):x.b.closeCapacity!=null?money(x.b.closeCapacity):'Not entered')+' · Funding: '+esc(x.b.capitalSource||'Not entered')+' · POF: '+esc(x.b.pof||'Not requested')+' · Close: '+esc(x.b.closeTimeline||'Not confirmed')+'</div><div class="chips">'+x.readiness.checks.map(c=>'<span class="chip '+(c.ok?'pass':'unk')+'">'+(c.ok?'✓ ':'○ ')+esc(c.label)+'</span>').join('')+'</div><div class="small">'+(x.b.nextFollowUp?'Next follow-up: '+esc(fmtDay(x.b.nextFollowUp)):'No follow-up scheduled')+'</div><div class="actions"><button class="sm" data-action="edit-buyer" data-id="'+esc(x.b.id)+'">Open buyer profile</button><button class="sm" data-action="copy-buyer-brief" data-id="'+esc(x.b.id)+'">Copy scout brief</button></div></div>').join(''):'<div class="card muted">No buyer profiles match this filter. Add real buyer buy boxes in the Buyer Vault first.</div>';
+ $('demandList').innerHTML=rows.length?rows.map((x,i)=>'<div class="card"><div class="row" style="align-items:center;justify-content:space-between"><div><b>#'+(i+1)+' · '+esc(x.b.name)+'</b><div class="small">'+esc(x.b.market||'Market not entered')+' · '+esc(x.b.type||'Type not entered')+'</div></div><div><span class="badge">'+x.readiness.score+'/100 readiness</span></div></div><div class="small">Budget: '+esc(x.b.max!=null?money(x.b.max):x.b.closeCapacity!=null?money(x.b.closeCapacity):'Not entered')+' · Funding: '+esc(x.b.capitalSource||'Not entered')+' · POF: '+esc(x.b.pof||'Not requested')+' · Close: '+esc(x.b.closeTimeline||'Not confirmed')+'</div><div class="chips">'+x.readiness.checks.map(c=>'<span class="chip '+(c.ok?'pass':'unk')+'">'+(c.ok?'✓ ':'○ ')+esc(c.label)+'</span>').join('')+'</div><div class="small">'+(x.b.nextFollowUp?'Next follow-up: '+esc(fmtDay(x.b.nextFollowUp)):'No follow-up scheduled')+'</div><div class="actions"><button class="sm" data-action="edit-buyer" data-id="'+esc(x.b.id)+'">Open buyer profile</button><button class="sm" data-action="load-buyer-scout" data-id="'+esc(x.b.id)+'">Load filters into Scout</button><button class="sm" data-action="copy-buyer-brief" data-id="'+esc(x.b.id)+'">Copy scout brief</button></div></div>').join(''):'<div class="card muted">No buyer profiles match this filter. Add real buyer buy boxes in the Buyer Vault first.</div>';
 }
 RENDER.demand=renderBuyerDemand;
 function submitBuyer(e){
@@ -941,7 +941,7 @@ function submitBuyer(e){
 }
 function editBuyer(id){
  const b=buyers.find(x=>x.id===id);if(!b)return;
- editingBuyer=id;showErrors('buyerErr',[]);
+ editingBuyer=id;if(currentPage!=='buyers')go('buyers');showErrors('buyerErr',[]);
  $('b_name').value=b.name;$('b_market').value=b.market;
  if(b.type&&![...$('b_type').options].some(o=>o.value===b.type)){const o=document.createElement('option');o.textContent=b.type;$('b_type').appendChild(o)}
  $('b_type').value=b.type||'Single-family';
@@ -965,6 +965,33 @@ function saveBuyerActivity(id,button){
  b.activities.push({id:uid(),date,type,note});
  b.activities=b.activities.slice(-100);b.lastContacted=date;b.nextFollowUp=next;
  saveBuyers();renderBuyerList();renderBuyerDemand();toast('Buyer interaction saved');
+}
+function loadBuyerIntoScout(id){
+ const b=buyers.find(x=>x.id===id);if(!b)return;
+ if(currentPage!=='deals')go('deals');
+ const county=$('scoutCounty'),ptype=$('scoutPropertyType');
+ if(!county||county.options.length<=1){toast('Scout county list is still loading. Try again in a moment.',true);return}
+ const tokens=geoTokens(b.market).filter(t=>t.kind==='county'||t.kind==='text');
+ let chosen=null;
+ for(const token of tokens){
+  const needle=token.v||token.raw.toLowerCase();
+  chosen=[...county.options].find(o=>o.value&&o.textContent.toLowerCase().replace(/ county$/,'').includes(needle));
+  if(chosen)break;
+ }
+ if(chosen)county.value=chosen.value;
+ if(ptype&&b.type){
+  const wanted=b.type.toLowerCase();
+  const match=[...ptype.options].find(o=>o.value&&(o.textContent.toLowerCase().includes(wanted)||wanted.includes(o.textContent.toLowerCase())));
+  if(match)ptype.value=match.value;
+ }
+ $('scoutMinPrice').value=b.minPrice??'';
+ $('scoutMaxPrice').value=b.max??b.closeCapacity??'';
+ $('scoutMinAcres').value=b.minAcres??'';
+ $('scoutMaxAcres').value=b.maxAcres??'';
+ const status=$('scoutStatus');
+ status.textContent=(chosen?'Loaded '+chosen.textContent+'; ':'No exact county match found. ')+(b.type?'Property type filter applied where supported. ':'')+'Buyer price and acreage filters loaded. Review filters, then run Scout. RentCast does not support every buyer criterion.';
+ $('scoutEnginePanel').scrollIntoView({behavior:'smooth',block:'start'});
+ toast(chosen?'Buyer filters loaded into Scout':'Price and acreage loaded; choose a county manually',!chosen);
 }
 function copyBuyerBrief(id){
  const b=buyers.find(x=>x.id===id);if(!b)return;
@@ -1430,6 +1457,7 @@ document.addEventListener('click',e=>{
   case 'edit-buyer':editBuyer(id);break;
   case 'save-buyer-activity':saveBuyerActivity(id,t);break;
   case 'copy-buyer-brief':copyBuyerBrief(id);break;
+  case 'load-buyer-scout':loadBuyerIntoScout(id);break;
   case 'delete-buyer':deleteBuyer(id);break;
   case 'cancel-buyer':resetBuyerForm();break;
   case 'open-interest':interestForm={id:'',buyerId:t.dataset.buyer||''};renderMatchOut();break;

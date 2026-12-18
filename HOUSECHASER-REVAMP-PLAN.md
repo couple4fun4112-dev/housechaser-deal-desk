@@ -96,3 +96,21 @@ Qualification counter definition (deliberately strict): Active + identity/criter
 - Never treat a buyer profile as a commitment to purchase.
 - Never label proof of funds as verified unless the user has reviewed it.
 - Do not market a deal or send an offer automatically. Human approval remains required.
+
+## Build log — 2026-12-17 — Buyer Demand Engine
+Implemented in the root `index.html`:
+- Added a Buyer Demand navigation page with active-buyer, proof-of-funds-marked-verified, and follow-ups-due counts.
+- Added transparent 100-point buyer-profile readiness scoring: active relationship (20), identity/criteria reviewed (15), proof of funds marked verified (20), market (10), property type (5), purchase budget (10), contact info (5), decision-maker (5), criteria confirmation date (5), closing timeline (5).
+- Added market/name/property-type search and relationship-status filters. Do-not-contact profiles are excluded from the demand list.
+- Added per-buyer interaction history with contact date, interaction type, notes, next follow-up, and last-contacted tracking. Keeps the latest 100 interactions per buyer.
+- Added a buyer-specific Scout brief copy action.
+- Added one-click loading of buyer market/property type/price/acreage filters into the existing RentCast Scout panel when supported. User must review the loaded filters and run Scout; Scout still requires an available county and does not support every buy-box criterion.
+- Buyer profiles and activity history remain in the existing `hcBuyers` browser-local storage record and continue to flow through existing JSON backup/import.
+- JavaScript syntax and static feature checks passed after the change.
+
+Readiness score is a profile-completeness indicator only. It is not a credit check, independent funds verification, purchase commitment, or closing probability. Buyer-stated criteria and proof-of-funds status must be confirmed directly.
+
+### Next build milestone
+- Expand deal matching to compare units/pads, occupancy, condition, accepted deal structures, and the buyer's assignment / purchase economics where the deal record has reliable fields.
+- Add buyer demand-to-deal alerts and a short list of best buyer exits for each newly imported lead.
+- Add tests for browser-local data migration, backup/restore, activity logging, and Scout filter application.

@@ -313,3 +313,15 @@ Validation performed: JavaScript syntax compilation passed after both code updat
 
 ### Next milestone
 - Assignment Fee Negotiation Engine: calculate a deal-specific fee range from the seller contract, buyer's all-in ceiling, resale/exit assumptions, repair and transaction costs, buyer profit reserve, market demand, and close probability. Recommend the highest defensible ask with a walk-away floor and negotiation steps, while keeping assumptions and verified facts separate.
+
+## Assignment Fee Negotiation Engine (version 15)
+- Expanded the existing Deal Profit Maximizer with a deal-specific negotiation plan for the property and each matched buyer.
+- Calculates a maximum supportable fee from the saved seller contract price, investor exit/resale value, repairs, saved underwriting costs, additional holding/finance/resale costs, buyer profit reserve, selected 65/70/75 percent acquisition screen, and buyer's stated maximum when available.
+- Displays an opening ask at the calculated ceiling, a target fee percentage, and a walk-away floor percentage. Defaults are 90% of calculated fee capacity for target and 50% for the floor; the user can adjust both assumptions.
+- Rounds target and floor to the nearest $100. Shows the buyer's projected profit at target using the entered assumptions, and ranks eligible buyers by their calculated fee ceiling.
+- Adds validation for target/floor ranges. A negative or zero fee capacity is explicitly labeled as not viable rather than presenting a positive assignment fee.
+- The outputs are negotiation starting points, not a market-validated offer, buyer commitment, or closing prediction. Buyer maximum must be confirmed as an all-in cap, and actual financing, title, taxes, insurance, holding, resale, and transaction expenses must be entered.
+- Validation: inline JavaScript syntax compilation passed. GitHub commit: e5812cff1094b6caf9cc88318bf4b9d92ef22f41. Live browser interaction and Pages deployment remain unverified.
+
+### Next milestone
+- Deal-to-Contract Execution Pack: generate a deal-specific seller offer preparation sheet, buyer disposition summary, due-diligence evidence checklist, and closing handoff packet from saved records, with clear draft-only status and human approval before external use.

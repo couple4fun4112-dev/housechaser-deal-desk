@@ -344,7 +344,7 @@ details summary{cursor:pointer;color:var(--green);padding:6px 0}
 <div class="card"><div class="muted">Fees recorded / collected</div><div class="metric" id="txCollected">$0</div></div>
 </div>
 <div class="row"><div><label for="txFilter">Transaction view</label><select id="txFilter"><option value="action">Needs action first</option><option value="active">Active files</option><option value="contract">Under contract / closing</option><option value="closed">Closed files</option><option value="all">All deals</option></select></div><div><label for="txSearch">Find property</label><input id="txSearch" type="search" placeholder="Address, city, seller or buyer"></div></div>
-<div id="txAlerts"></div><div id="txList"></div>
+<div id="txCommand"></div><div id="txAlerts"></div><div id="txList"></div>
 </div></section>
 <section id="performance" class="hidden">
 <div class="card"><h2>Performance &amp; Learning Engine</h2><p class="muted">A transaction scorecard built from outcomes you actually record. It does not invent results from sample leads or treat projected fees as earned money.</p>
@@ -683,8 +683,43 @@ function printExecutionPacket(dealId){
  w.document.open();w.document.write(buildExecutionPacket(d));w.document.close();
 }
 
+/* ---------- acquisition command engine: ranked next-best-action queue ---------- */
+function acquisitionCommandSnapshot(d){
+ const intel=dealIntelScore(d),matches=computeMatches(d),acq=getAcq(d.id),seller=acq.seller||{},offer=acq.offer||{};
+ const ranked=matches.fit.map(ev=>({buyer:ev.buyer,match:ev,calc:profitMaxForBuyer(d,ev.buyer,profitModel(d))})).filter(x=>x.calc.ready&&x.calc.feeCeiling>0).sort((a,b)=>b.calc.feeCeiling-a.calc.feeCeiling);
+ const verified=ranked.filter(x=>interest.some(i=>i.dealId===d.id&&i.buyerId===x.buyer.id&&i.status==='verified'));
+ const ready=dealReadinessSnapshot(d,ranked[0]?.buyer||null);
+ let action,reason,page='acquisition',label='Open seller file';
+ if(!seller.name||!seller.phone){action='Identify seller';reason='Seller identity and a reliable contact method are missing.';page='acquisition';label='Complete seller record'}
+ else if(!d.uw||num(d.uw.arv)==null||num(d.uw.repairs)==null||num(d.uw.costs)==null){action='Finish underwriting';reason='ARV, repairs and costs need a saved, supportable review.';page='calculator';label='Underwrite deal'}
+ else if(!ranked.length){action='Find a qualified buyer';reason='No matched buyer currently has a positive fee ceiling under the saved assumptions.';page='match';label='Review buyer matches'}
+ else if(!verified.length){action='Confirm buyer-specific interest';reason='Possible buyer fit exists, but no buyer has recorded verified interest in this property.';page='match';label='Confirm buyer interest'}
+ else if(!ready.approvedHuman||ready.blockers.length){action='Clear due-diligence blockers';reason=ready.blockers[0]||'Human approval has not been recorded.';page='approve';label='Review blockers'}
+ else if(!acq.milestones?.offerPrepared){action='Prepare seller offer for review';reason='Buyer path and recorded checks exist. Prepare terms, then have a human review before presenting.';page='acquisition';label='Prepare seller offer'}
+ else {action='Advance seller negotiation';reason='Offer preparation is recorded. Log the seller response and update contract milestones.';page='acquisition';label='Advance seller file'}
+ const best=ranked[0]||null;
+ const due=transactionSnapshot(d).next;
+ const overdue=!!(due?.late);
+ const fee=best?feeNegotiationPlan(best.calc,profitModel(d)):null;
+ const feeValue=fee?.viable?fee.ceiling:null;
+ const freshness=acq.updatedAt||d.updatedAt||d.createdAt||0;
+ return {d,intel,matches,ranked,best,verified,ready,action,reason,page,label,due,overdue,feeValue,freshness,sample:!!d.sample};
+}
+function renderAcquisitionCommand(){
+ const all=deals.filter(d=>d.status!=='Passed'&&d.status!=='Closed').map(acquisitionCommandSnapshot);
+ const real=all.filter(x=>!x.sample);
+ const rows=(real.length?real:all).sort((a,b)=>(b.overdue?1:0)-(a.overdue?1:0)||(b.intel.score-a.intel.score)||((b.feeValue||0)-(a.feeValue||0))||b.freshness-a.freshness);
+ const top=rows.slice(0,8);
+ const realCount=real.length;
+ const header='<div class="card"><h3>🎯 Acquisition Command Queue</h3><p class="small">Ranks active opportunities by recorded seller signals, buyer fit, fee capacity, evidence and execution progress. This is a triage aid, not a prediction. Sample/demo leads are excluded whenever real leads exist.</p><div class="facts"><div><b>'+realCount+'</b><span>Real active leads</span></div><div><b>'+real.filter(x=>x.best).length+'</b><span>With positive buyer fee capacity</span></div><div><b>'+real.filter(x=>x.verified.length).length+'</b><span>With recorded verified interest</span></div></div>';
+ if(!top.length)return header+'<div class="notice">No active opportunities in the queue. Add or import a real lead to start the acquisition workflow.</div></div>';
+ const html=top.map((x,i)=>'<div class="math"><div><span><b>#'+(i+1)+' '+esc(dealLabel(x.d))+'</b> '+(x.sample?'<span class="badge sample">SAMPLE</span>':'')+(x.overdue?'<span class="badge declined">OVERDUE</span>':'')+'</span><b>'+x.intel.score+'/100</b></div><div class="small">Priority score · '+x.matches.fit.length+' possible buyers · '+x.verified.length+' verified interest records'+(x.feeValue!==null?' · best calculated fee ceiling '+esc(money(x.feeValue)):' · fee capacity not established')+'</div><div class="small"><b>Next best action: '+esc(x.action)+'.</b> '+esc(x.reason)+'</div>'+(x.intel.gaps.length?'<div class="small">Key gaps: '+esc(x.intel.gaps.slice(0,3).join(' · '))+'</div>':'')+'<div class="actions"><button class="sm primary" data-action="tx-command-open" data-id="'+esc(x.d.id)+'" data-target="'+esc(x.page)+'">'+esc(x.label)+'</button><button class="sm" data-action="tx-packet" data-id="'+esc(x.d.id)+'">Build deal packet</button></div></div>').join('');
+ return header+html+'<p class="small muted">Priority score uses known inputs only. Missing information is shown as a gap, not silently treated as a bad deal. Fee ceiling is only a calculation from saved assumptions and buyer-entered limits.</p></div>';
+}
+
 function renderTransactions(){
  ensureExecutionTasks();
+ $('txCommand').innerHTML=renderAcquisitionCommand();
  const rows=deals.map(transactionSnapshot),today=todayStr();
  const active=rows.filter(x=>x.active),due=rows.filter(x=>x.due.length||x.tasks.some(t=>t.due&&t.due<=today));
  $('txActive').textContent=active.length;$('txDue').textContent=due.length;
@@ -2202,6 +2237,7 @@ document.addEventListener('click',e=>{
   case 'save-acquisition':saveAcquisition();break;
   case 'tx-playbook-add':acceptDealPlaybook(id);break;
   case 'tx-packet':printExecutionPacket(id);break;
+  case 'tx-command-open':{const page=t.dataset.target||'acquisition';if(page==='acquisition'){go('acquisition');$('acqDeal').value=id;renderAcquisition()}else if(page==='calculator'){go('calculator',id)}else if(page==='match'){go('match',id)}else if(page==='approve'){go('approve',id)}else go(page);break;}
   case 'tx-acquisition':{const id=t.dataset.id;go('acquisition');$('acqDeal').value=id;renderAcquisition();break}
   case 'tx-disposition':{const id=t.dataset.id;ctx.match=id;go('match',id);break}
   case 'tx-execution':go('execution');break;

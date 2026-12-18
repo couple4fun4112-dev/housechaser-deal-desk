@@ -620,6 +620,39 @@ function transactionSnapshot(d){
  const next=due[0]||(tasks.length?{label:tasks[0].title,date:tasks[0].due||'',late:!!(tasks[0].due&&tasks[0].due<today)}:null);
  return {d,a,m,o,seller,primary,dr,tasks,due,history,completedAcq,completedDisp,signed,buyerSigned,closed,collected,projected,next,active:!closed&&d.status!=='Passed'};
 }
+
+/* ---------- stage-aware smart transaction playbooks ---------- */
+function buildDealPlaybook(d){
+ const a=getAcq(d.id),s=a.seller||{},o=a.offer||{},m=a.milestones||{};
+ const disp=dispositionRecords()[d.id]||{},buyersForDeal=Object.entries(disp).map(([buyerId,r])=>({buyer:buyers.find(b=>b.id===buyerId),r})).filter(x=>x.buyer).sort((x,y)=>(Number(y.r.updatedAt)||0)-(Number(x.r.updatedAt)||0));
+ const br=buyersForDeal[0]?.r||{},bm=br.milestones||{},tasks=executionTasks();
+ const exists=code=>tasks.some(t=>t.key===d.id+'::playbook:'+code);
+ const out=[],add=(code,title,why,days=1,priority='high')=>{if(!exists(code))out.push({code,title,why,days,priority})};
+ const today=new Date();today.setHours(12,0,0,0);
+ const verifiedRepairs=evidence.some(x=>x.subjectType==='deal'&&x.subjectId===d.id&&x.category==='Repair estimate'&&x.status==='verified');
+ if(!s.name||!s.phone)add('seller-contact','Complete seller identity and contact record','Record the seller or authorized representative and a verified contact method before relying on verbal information.',1);
+ if(!d.uw||!d.uw.arv||!d.uw.repairs)add('underwrite','Complete and save deal underwriting','Confirm comparable sales, realistic ARV, repair scope, costs, and maximum allowable offer. Mark estimates separately from verified facts.',1);
+ if(!verifiedRepairs)add('repair-proof','Get a documented repair estimate','Obtain an inspection or contractor scope with source, date, assumptions, and photos where authorized.',2,'normal');
+ if(!m.offerPrepared&&d.status!=='Under Contract'&&d.status!=='Under contract'&&d.status!=='Closed')add('seller-offer-review','Prepare seller offer terms for human review','Set price, contingencies, inspection period, earnest money, assignment/closing structure, and local legal review before presenting anything.',2);
+ if(m.contractSigned&&!m.titleOpened)add('title-open','Confirm title / escrow opening','Send the executed agreement through the appropriate approved process and confirm receipt, title search, deadlines, and escrow contact.',1);
+ if(m.contractSigned&&!bm.agreementExecuted&&!bm.transactionClosed)add('buyer-exit','Secure and document the buyer exit','Reconfirm buyer criteria, written price/terms, proof-of-funds review, deposit expectations, and contract/assignment permissions.',1);
+ if(bm.agreementExecuted&&!bm.depositConfirmed)add('buyer-deposit','Confirm buyer deposit with escrow','Ask the title/escrow holder to confirm receipt and handling of the buyer deposit. Do not mark received from a promise or screenshot alone.',1);
+ if((m.closingScheduled||bm.closingScheduled)&&!m.closed&&!bm.transactionClosed)add('closing-reconcile','Prepare closing and assignment-fee reconciliation','Confirm all parties, final settlement statement, assignment fee, wire instructions through verified channels, and post-close receipt.',1);
+ if(m.closed||bm.transactionClosed||d.status==='Closed')add('post-close-review','Record actual fee, cash received, and deal lessons','Reconcile the final settlement statement against actual fee and funds received, then log the outcome in Performance & Learning.',2,'normal');
+ return out;
+}
+function acceptDealPlaybook(dealId){
+ const d=deals.find(x=>x.id===dealId);if(!d)return;
+ const suggestions=buildDealPlaybook(d),rows=executionTasks();
+ if(!suggestions.length){toast('No new playbook tasks to add.');return}
+ suggestions.forEach(s=>{
+  const due=new Date();due.setHours(12,0,0,0);due.setDate(due.getDate()+s.days);
+  const date=due.getFullYear()+'-'+String(due.getMonth()+1).padStart(2,'0')+'-'+String(due.getDate()).padStart(2,'0');
+  rows.push({id:uid(),key:d.id+'::playbook:'+s.code,dealId:d.id,code:'playbook:'+s.code,title:s.title,why:s.why,priority:s.priority,status:'open',due:date,note:'Suggested by Smart Playbook. Review and adjust this date to the actual contract or business deadline.',createdAt:Date.now(),completedAt:null});
+ });
+ saveExecutionTasks(rows);renderTransactions();toast(suggestions.length+' suggested tasks added. Review their dates in Execution Desk.');
+}
+
 function renderTransactions(){
  ensureExecutionTasks();
  const rows=deals.map(transactionSnapshot),today=todayStr();
@@ -647,7 +680,7 @@ function renderTransactions(){
   const buyer=x.primary?.buyer?.name||'No buyer exit selected';
   const taskLine=x.tasks.length?x.tasks.slice(0,3).map(t=>'<li>'+esc(t.title)+(t.due?' · '+esc(t.due):'')+'</li>').join(''):'<li>No open execution tasks currently recorded.</li>';
   const hist=x.history.slice().sort((a,b)=>a.order-b.order).slice(-6);
-  return '<div class="card"><div class="row"><div><h3>'+esc(dealLabel(x.d))+'</h3><span class="badge">'+esc(stage)+'</span> '+(x.d.priority?'<span class="badge prio">PRIORITY</span>':'')+'<p class="small">Seller: '+esc(x.seller.name||'Not entered')+' · Buyer: '+esc(buyer)+'</p></div><div><b>'+money(x.collected)+'</b><div class="small">Cash received</div></div></div>'+dueLine+'<div class="grid"><div><b>Seller side</b><p class="small">'+x.completedAcq+'/9 milestones complete'+(x.signed?' · contract signed':'')+'</p></div><div><b>Buyer side</b><p class="small">'+x.completedDisp+'/9 milestones complete'+(x.buyerSigned?' · agreement executed':'')+'</p></div><div><b>Projected assignment fee</b><p class="small">'+(x.projected!==null?money(x.projected):'Not entered')+'</p></div></div><details><summary>Timeline and open actions</summary><ol>'+hist.map(z=>'<li><b>'+esc(z.side)+'</b>: '+esc(z.label)+'</li>').join('')+'</ol><b>Open tasks</b><ul>'+taskLine+'</ul><p class="small">Inspection: '+esc(x.o.inspection||'Not scheduled')+' · Seller closing: '+esc(x.o.closing||'Not scheduled')+' · Buyer closing: '+esc(x.dr.closingDate||'Not scheduled')+'</p></details><div class="actions"><button class="sm" data-action="tx-acquisition" data-id="'+esc(x.d.id)+'">Seller / contract</button><button class="sm" data-action="tx-disposition" data-id="'+esc(x.d.id)+'">Buyer / disposition</button><button class="sm" data-action="tx-execution" data-id="'+esc(x.d.id)+'">Execution tasks</button><button class="sm" data-action="tx-performance" data-id="'+esc(x.d.id)+'">Log outcome</button></div></div>';
+  const playbook=buildDealPlaybook(x.d);const playbookHtml=playbook.length?'<details><summary>Smart Playbook · '+playbook.length+' suggested next steps</summary><p class="small muted">Suggested dates are planning prompts, not legal deadlines. Review and adjust them against the actual agreement and local requirements.</p><ul>'+playbook.map(z=>'<li><b>'+esc(z.title)+'</b> · suggested in '+z.days+' day(s)<p class="small">'+esc(z.why)+'</p></li>').join('')+'</ul><button class="sm primary" data-action="tx-playbook-add" data-id="'+esc(x.d.id)+'">Add suggested tasks</button></details>':'<p class="small muted">No new stage-based playbook tasks. Review the open task list for this deal.</p>';return '<div class="card"><div class="row"><div><h3>'+esc(dealLabel(x.d))+'</h3><span class="badge">'+esc(stage)+'</span> '+(x.d.priority?'<span class="badge prio">PRIORITY</span>':'')+'<p class="small">Seller: '+esc(x.seller.name||'Not entered')+' · Buyer: '+esc(buyer)+'</p></div><div><b>'+money(x.collected)+'</b><div class="small">Cash received</div></div></div>'+dueLine+'<div class="grid"><div><b>Seller side</b><p class="small">'+x.completedAcq+'/9 milestones complete'+(x.signed?' · contract signed':'')+'</p></div><div><b>Buyer side</b><p class="small">'+x.completedDisp+'/9 milestones complete'+(x.buyerSigned?' · agreement executed':'')+'</p></div><div><b>Projected assignment fee</b><p class="small">'+(x.projected!==null?money(x.projected):'Not entered')+'</p></div></div><details><summary>Timeline and open actions</summary><ol>'+hist.map(z=>'<li><b>'+esc(z.side)+'</b>: '+esc(z.label)+'</li>').join('')+'</ol><b>Open tasks</b><ul>'+taskLine+'</ul><p class="small">Inspection: '+esc(x.o.inspection||'Not scheduled')+' · Seller closing: '+esc(x.o.closing||'Not scheduled')+' · Buyer closing: '+esc(x.dr.closingDate||'Not scheduled')+'</p></details>'+playbookHtml+'<div class="actions"><button class="sm" data-action="tx-acquisition" data-id="'+esc(x.d.id)+'">Seller / contract</button><button class="sm" data-action="tx-disposition" data-id="'+esc(x.d.id)+'">Buyer / disposition</button><button class="sm" data-action="tx-execution" data-id="'+esc(x.d.id)+'">Execution tasks</button><button class="sm" data-action="tx-performance" data-id="'+esc(x.d.id)+'">Log outcome</button></div></div>';
  }).join(''):'<div class="card"><p class="muted">No transactions match this view. Add or import a real lead, then use the Seller Acquisition Desk and Buyer Disposition Engine to build its file.</p></div>';
 }
 RENDER.transactions=renderTransactions;
@@ -2094,6 +2127,7 @@ document.addEventListener('click',e=>{
   case 'execution-approve':go('approve',id);break;
   case 'execution-edit':editingDeal=id;go('deals');break;
   case 'save-acquisition':saveAcquisition();break;
+  case 'tx-playbook-add':acceptDealPlaybook(id);break;
   case 'tx-acquisition':{const id=t.dataset.id;go('acquisition');$('acqDeal').value=id;renderAcquisition();break}
   case 'tx-disposition':{const id=t.dataset.id;ctx.match=id;go('match',id);break}
   case 'tx-execution':go('execution');break;

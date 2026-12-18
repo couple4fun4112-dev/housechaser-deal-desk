@@ -301,3 +301,15 @@ Validation performed: JavaScript syntax compilation passed after both code updat
 
 ### Next milestone
 - Deal readiness and blocker engine: calculate a transparent readiness score per deal, identify hard blockers versus missing evidence, and prevent a deal from appearing buyer-ready until core seller authority, valuation, repair support, buyer fit, contract terms, and disclosure checks have been reviewed by a human.
+
+## Deal Readiness & Blocker Engine (version 14)
+- Added a transparent per-deal readiness panel to each Transaction Center file, paired with the most recently updated buyer disposition record when one exists.
+- Readiness score counts completed required human checklist items, current verified deal evidence, and buyer-specific qualification/interest checks. It displays the supported-check count and percentage rather than presenting a hidden or predictive score.
+- Core blockers include seller authority review, verified ARV and repair support, underwriting review, seller contract-price support, buyer verification and property-specific verified interest, required legal/compliance review, and contract/assignment-term review.
+- Additional gaps separately identify missing or stale buyer-budget and proof-of-funds review evidence. A missing review is labeled unsupported/unreviewed, not treated as proof that the underlying fact failed.
+- The status remains BLOCKED while any core item is unsupported, REVIEW REQUIRED while additional evidence or human approval remains, and READY FOR HUMAN DISPOSITION REVIEW only when the checks and human approval are recorded.
+- The score is an evidence/process completeness measure, not a valuation, legal opinion, probability of closing, independent proof of funds, or permission to market. The existing approval checklist remains the human decision gate.
+- Validation: inline JavaScript syntax compilation passed after the change. GitHub commit: 02ed8127007a5993eb02c3156f9a1023ce226b7a. Live browser interaction and GitHub Pages deployment remain unverified.
+
+### Next milestone
+- Assignment Fee Negotiation Engine: calculate a deal-specific fee range from the seller contract, buyer's all-in ceiling, resale/exit assumptions, repair and transaction costs, buyer profit reserve, market demand, and close probability. Recommend the highest defensible ask with a walk-away floor and negotiation steps, while keeping assumptions and verified facts separate.

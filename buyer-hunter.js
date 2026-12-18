@@ -29,7 +29,7 @@ function render(){
  +'<div class="actions"><button class="sm" data-bh-action="promote" data-id="'+esc(r.id)+'">Add to Buyer Vault</button><button class="sm" data-bh-action="edit" data-id="'+esc(r.id)+'">Edit</button><button class="sm danger" data-bh-action="delete" data-id="'+esc(r.id)+'">Delete</button></div></article>';
  }).join(''):'<p class="muted">No prospects match this filter. Add a researched company above.</p>';
 }
-function resetForm(){ $('bhForm').reset(); $('bhSourceDate').value=dateNow(); }
+function resetForm(){ $('bhForm').reset(); $('bhSourceDate').value=dateNow(); editing=''; }
 function save(e){
  e.preventDefault();
  const name=$('bhName').value.trim(),source=validUrl($('bhSource').value.trim()),website=$('bhWebsite').value.trim()?validUrl($('bhWebsite').value.trim()):'';
@@ -54,7 +54,7 @@ function promote(id){
  if(buyers.some(b=>String(b.name||'').toLowerCase()===r.name.toLowerCase())){alert('A buyer with this name already exists in Buyer Vault. No duplicate was added.');return}
  const type=({'Multifamily':'Multifamily','Mobile-home park':'Manufactured home','Land / acreage':'Land / acreage','Single-family':'Single-family','RV park':'RV park'})[r.asset]||'Other';
  buyers.push({id:'buyer_'+Date.now().toString(36),name:r.name,market:r.markets,type,max:null,minPrice:null,minAcres:null,maxAcres:null,status:'unknown',strategy:'any',acceptsAssignment:'unknown',pofStatus:'not-requested',lastVerified:'',contact:r.contact,criteria:'Public research prospect. Evidence: '+r.evidence+' Source: '+r.source+' Checked: '+r.sourceDate+'. Buy box and current buying activity NOT confirmed.',verified:false,verifiedNote:'',createdAt:Date.now(),prospectId:r.id,publicSource:r.source});
- try{localStorage.setItem('hcBuyers',JSON.stringify(buyers));toastMsg('Added as UNVERIFIED prospect in Buyer Vault.');}catch(_){alert('Could not save Buyer Vault record. Export a backup and retry.')}
+ try{localStorage.setItem('hcBuyers',JSON.stringify(buyers));window.dispatchEvent(new CustomEvent('housechaser:buyers-updated'));toastMsg('Added as UNVERIFIED prospect in Buyer Vault.');}catch(_){alert('Could not save Buyer Vault record. Export a backup and retry.')}
 }
 document.addEventListener('submit',e=>{if(e.target&&e.target.id==='bhForm')save(e)});
 document.addEventListener('change',e=>{if(e.target&&['bhFilter','bhAssetFilter'].includes(e.target.id))render()});

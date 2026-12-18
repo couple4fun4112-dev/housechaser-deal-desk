@@ -1153,6 +1153,20 @@ function dealEconomics(d){
  const scenarios=[65,70,75].map(p=>{const mao=arv*p/100-repairs-costs;return {p,mao,basis,room:mao-basis}});
  return {ready:true,contract,fee,arv,repairs,costs,basis,scenarios};
 }
+function buyerFeeOpportunity(b,d){
+ const contract=num(d.contractPrice),u=d.uw||{},arv=num(u.arv),repairs=num(u.repairs)||0,costs=num(u.costs)||0,buyerMax=num(b.max);
+ if(contract==null||arv==null||num(u.repairs)==null||num(u.costs)==null)return {ready:false};
+ const scenarios=[65,70,75].map(p=>{const investorMao=arv*p/100-repairs-costs;const buyerCap=buyerMax==null?investorMao:Math.min(investorMao,buyerMax);return {p,investorMao,buyerCap,feeCapacity:buyerCap-contract};});
+ const best=scenarios[1];
+ return {ready:true,contract,buyerMax,scenarios,screenFee:best.feeCapacity,looseFee:scenarios[2].feeCapacity,conservativeFee:scenarios[0].feeCapacity,buyerCapKnown:buyerMax!=null};
+}
+function buyerFeeOpportunityHtml(b,d){
+ const x=buyerFeeOpportunity(b,d);
+ if(!x.ready)return '<div class="small">Buyer-specific fee capacity unavailable until target contract price, ARV, repairs, and costs are saved.</div>';
+ const cap=v=>money(Math.max(0,v));
+ const display=v=>(v<0?'-':'')+money(Math.abs(v));
+ return '<div class="card" style="border-color:var(--green)"><b>Assignment-fee capacity for this buyer</b><div class="facts"><div><b>'+display(x.conservativeFee)+'</b><span>65% conservative screen</span></div><div><b>'+display(x.screenFee)+'</b><span>70% working screen</span></div><div><b>'+display(x.looseFee)+'</b><span>75% loose screen</span></div></div><div class="small">'+(x.buyerCapKnown?'Buyer stated max '+esc(money(x.buyerMax))+' is treated as an all-in acquisition cap, including assignment. Confirm this with the buyer.':'No buyer max entered, so these are property-level screening ceilings, not buyer-confirmed capacity.')+'</div><div class="small">'+(x.screenFee>0?'Working-screen fee headroom: '+esc(cap(x.screenFee))+'.':'No positive fee headroom under the 70% screen at this contract price.')+' Current target fee: '+esc(money(num(d.uw.fee)||0))+'.</div></div>';
+}
 function buyerEconomicsHtml(b,d){
  const e=dealEconomics(d);
  if(!e.ready)return '<div class="small">Buyer budget check: complete the property economics above first.</div>';
@@ -1191,7 +1205,13 @@ function renderMatchOut(){
  h+=offerDeskHtml(d);
  h+='<div class="card possible-box"><h3><span class="badge possible">POSSIBLE MATCHES</span> '+m.fit.length+' buyer profile'+(m.fit.length===1?'':'s')+' fit on paper</h3>'
   +'<div class="warn">Criteria comparison only. These buyers have <b>not</b> been contacted and have <b>not</b> confirmed interest in this property. Price is compared against the seller\'s asking price, not your assignment price.</div>';
- h+=m.fit.length?m.fit.map(ev=>'<div class="card"><div>'+buyerMini(ev.buyer)+'</div>'+buyerEconomicsHtml(ev.buyer,d)+'<div><span class="badge possible">'+(ev.status==='fit'?'FITS ALL ENTERED CRITERIA':'POSSIBLE - '+ev.unknown+' CRITERIA UNCONFIRMED')+'</span></div>'+chipsHtml(ev)+'<button class="sm" data-action="open-interest" data-buyer="'+esc(ev.buyer.id)+'">Record buyer response</button></div>').join(''):'<p class="muted">No buyer profiles fit this property\'s details.</p>';
+ const feeRank=m.fit.map(ev=>({ev,op:buyerFeeOpportunity(ev.buyer,d)})).filter(x=>x.op.ready).sort((a,b)=>b.op.screenFee-a.op.screenFee);
+ if(feeRank.length){
+  h+='<div class="card"><h3>Buyer-specific assignment-fee opportunities</h3><p class="small">Ranked by theoretical fee headroom at the 70% investor screen, using each buyer&#39;s stated maximum as an all-in cap when entered. This is a screening estimate, not verified purchasing power or a commitment.</p>';
+  h+=feeRank.slice(0,5).map((x,i)=>'<div class="math"><div><span>'+(i+1)+'. '+esc(x.ev.buyer.name)+'</span><b>'+esc(money(x.op.screenFee))+'</b></div><div class="small">65%: '+esc(money(x.op.conservativeFee))+' · 75%: '+esc(money(x.op.looseFee))+(x.op.buyerCapKnown?' · Buyer max applied':' · No buyer max entered')+'</div></div>').join('');
+  h+='</div>';
+ }
+ h+=m.fit.length?m.fit.map(ev=>'<div class="card"><div>'+buyerMini(ev.buyer)+'</div>'+buyerEconomicsHtml(ev.buyer,d)+buyerFeeOpportunityHtml(ev.buyer,d)+'<div><span class="badge possible">'+(ev.status==='fit'?'FITS ALL ENTERED CRITERIA':'POSSIBLE - '+ev.unknown+' CRITERIA UNCONFIRMED')+'</span></div>'+chipsHtml(ev)+'<button class="sm" data-action="open-interest" data-buyer="'+esc(ev.buyer.id)+'">Record buyer response</button></div>').join(''):'<p class="muted">No buyer profiles fit this property\'s details.</p>';
  h+='</div>';
  if(m.excluded.length)h+='<details class="card"><summary>Excluded by criteria ('+m.excluded.length+')</summary>'+m.excluded.map(ev=>'<div class="card"><div>'+buyerMini(ev.buyer)+'</div>'+chipsHtml(ev)+'</div>').join('')+'</details>';
  if(m.nocrit.length)h+='<details class="card"><summary>Buyers with no structured criteria to compare ('+m.nocrit.length+')</summary>'+m.nocrit.map(ev=>'<div class="card">'+buyerMini(ev.buyer)+'<div class="small">Add a market, property type, price or acreage to this buyer\'s profile so it can be compared.</div></div>').join('')+'</details>';

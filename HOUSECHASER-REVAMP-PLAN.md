@@ -358,3 +358,16 @@ Validation performed: JavaScript syntax compilation passed after both code updat
 ### Next milestone
 - Buyer-Specific Live Scout Expansion: turn each buyer's buy box into a controlled, repeatable search run across the selected markets, apply every supported filter, clearly flag unsupported criteria, preserve source/date/provenance, and feed imported leads directly into buyer-specific match and fee ranking. Expand coverage only where the Worker data provider can actually support it.
 
+## Version 19: Buyer-Specific Multi-County Live Scout
+- Expanded the existing RentCast Scout panel with a multi-county selector while preserving the original single-county search.
+- The Buyer-First Target Board's **Scout for this buyer** action now launches a real Worker-backed search for active buyers instead of merely loading filters.
+- Automatically selects matching configured counties from the buyer's market. A Tennessee-wide or nationwide buy box selects all configured counties; searches are capped at 12 selected counties per run to keep runs bounded. Markets that cannot be mapped to configured counties require manual selection rather than silently guessing.
+- Applies supported buy-box filters to each county request: property type, minimum/maximum price, and minimum/maximum acreage. The Worker request limit is raised to 100 per county. Returned leads are deduplicated across counties and compared locally against structured buyer criteria before import.
+- Separates BUY-BOX FIT from POSSIBLE / DATA GAP; explicit criteria conflicts are excluded from the buyer-specific import. Candidate preview displays the first eight qualifying leads, searched counties, provider warnings, and county-specific errors.
+- Imported leads retain buyer ID/name, Scout run ID/time, source date, fit status, unknown-criteria count, and source URL in their saved record/notes. This makes provenance and the buyer context auditable after import.
+- Does not claim RentCast proves distress, seller motivation, foreclosure/auction status, title, current buyer interest, or proof of funds. Unsupported criteria remain unknown and require independent verification. No seller/buyer outreach is sent.
+- Validation: inline JavaScript syntax compilation passed after each app update. Latest app commit: `caffa214c4140cfb06a2c0af019cef50a95c02d4`. Live Worker requests, real-data matching, browser interaction, and GitHub Pages deployment have not yet been independently tested.
+
+### Next milestone
+- Acquisition-grade Scout Intelligence: improve source-level verification and freshness tracking, add explicit review of price/acreage/type discrepancies, show source links and observation dates in the acquisition queue, and create a human review gate before any lead is treated as seller-motivated or offer-ready. Then test the full Worker-to-import-to-buyer-match path with a small live county run.
+

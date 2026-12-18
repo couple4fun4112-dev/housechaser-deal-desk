@@ -102,7 +102,7 @@ details summary{cursor:pointer;color:var(--green);padding:6px 0}
 <button class="tab" data-page="deals">Deal Inventory</button>
 <button class="tab" data-page="calculator">Wholesale Calculator</button>
 <button class="tab" data-page="match">Buyer Match</button>
-<button class="tab" data-page="approve">Approval</button>
+<button class="tab" data-page="approve">Approval</button><button class="tab" data-page="execution">Execution Desk</button>
 <button class="tab" data-page="buyers">Buyer Vault</button>
 <button class="tab" data-page="demand">Buyer Demand</button>
 </nav>
@@ -280,6 +280,7 @@ details summary{cursor:pointer;color:var(--green);padding:6px 0}
 <div id="approveOut"></div>
 </section>
 
+<section id="execution" class="hidden"><div class="card"><h2>Deal Execution Command Center</h2><p class="muted">Turn each lead into documented next actions, from seller verification through contract, buyer disposition, and closing.</p><div class="notice">Tasks are generated from saved records and can be updated by you. HouseChaser does not contact sellers or buyers, send offers, sign contracts, or make legal determinations.</div><div class="grid"><div class="card"><div class="muted">Open tasks</div><div class="metric" id="execOpen">0</div></div><div class="card"><div class="muted">Overdue</div><div class="metric" id="execLate">0</div></div><div class="card"><div class="muted">Completed</div><div class="metric" id="execDone">0</div></div></div><label for="execFilter">Show tasks</label><select id="execFilter"><option value="open">Open and overdue</option><option value="all">All tasks</option><option value="late">Overdue only</option><option value="done">Completed</option></select><div id="executionOut"></div></div></section>
 <!-- BUYER VAULT -->
 <section id="buyers" class="hidden">
 <div class="card"><h2>Buyer Vault</h2><p class="muted">Only enter real buyer information after verifying identity and criteria. No buyer is preloaded.</p>
@@ -357,7 +358,7 @@ const STATUSES=['New','Researching','Needs recheck','Underwriting','Matching','P
 const TYPES=['Single-family','Land / acreage','Multifamily','Manufactured home','RV park','Other'];
 const METHODS=['Phone call','Text message','Email','In person','Written offer / LOI','Proof of funds received','Other'];
 const INTEREST_STATUS={contacted:'Contacted - awaiting reply',verified:'Verified interest',declined:'Declined'};
-const PAGES=['dashboard','deals','calculator','match','approve','buyers','demand'];
+const PAGES=['dashboard','deals','calculator','match','approve','execution','buyers','demand'];
 const K={deals:'hcDeals',buyers:'hcBuyers',interest:'hcInterest',negotiations:'hcNegotiations',evidence:'hcEvidence',meta:'hcMeta'};
 const SEEDS=[
 {id:'seed-hurricane-creek',address:'203 Hurricane Creek Dr',location:'Tennessee Ridge, TN',ask:110000,acres:5.12,notes:'5.12 acres; foundation, well, septic and power need verification.',priority:true,sample:true},
@@ -496,6 +497,34 @@ function loadAll(){
  evidence=evidence.filter(x=>x.subjectType==='buyer'?buyers.some(b=>b.id===x.subjectId):deals.some(d=>d.id===x.subjectId));
  saveDeals();saveBuyers();saveInterest();saveNegotiations();saveEvidence();saveMeta();
 }
+
+
+function executionTasks(){return Array.isArray(meta.executionTasks)?meta.executionTasks:[]}
+function saveExecutionTasks(rows){meta.executionTasks=rows;saveMeta()}
+function ensureExecutionTasks(){
+ const rows=executionTasks();
+ const add=(d,code,title,why,priority='normal')=>{const key=d.id+'::'+code;if(!rows.some(t=>t.key===key))rows.push({id:uid(),key,dealId:d.id,code,title,why,priority,status:'open',due:'',note:'',createdAt:Date.now(),completedAt:null})};
+ deals.filter(d=>!['Passed','Closed'].includes(d.status)).forEach(d=>{
+  add(d,'source','Reconfirm property availability and listing source','Confirm current status directly with the source before presenting the opportunity.','high');
+  add(d,'owner','Verify owner identity and authority to sell','Check public ownership records and independently verify the seller or authorized representative.','high');
+  if(!d.uw)add(d,'underwrite','Complete property underwriting','Verify ARV, repair scope, transaction costs, and a defensible target contract price.','high');
+  if(!evidence.some(x=>x.subjectType==='deal'&&x.subjectId===d.id&&x.category==='Repair estimate'&&x.status==='verified'))add(d,'repairs','Obtain and document repair support','Record contractor or inspection source, date, scope, and assumptions.');
+  if(!buyers.length||!computeMatches(d).fit.length)add(d,'buyer','Build a qualified buyer exit','Find and qualify buyers whose actual buy box fits this property. A profile match is not interest.','high');
+  else if(!interest.some(x=>x.dealId===d.id&&x.status==='verified'))add(d,'buyer-interest','Confirm buyer interest and price range','Contact a matched buyer, confirm criteria and interest, and log the response.','high');
+  const review=getReview(d);if(outstanding(review).length||!review.decision)add(d,'due-diligence','Complete due diligence and human review','Resolve checklist items and record a human decision before contractual commitments.','high');
+  if(d.status==='Approved')add(d,'seller-offer','Prepare and review seller offer terms','Confirm seller price, contract structure, contingencies, earnest money, deadlines, and legal review.','high');
+  if(['Under Contract','Under contract'].includes(d.status)){add(d,'title-escrow','Coordinate title, escrow, and contract deadlines','Confirm executed documents, title/escrow opening, deposits, inspection period, and closing calendar.','high');add(d,'disposition','Present accurate deal packet to qualified buyers','Share only authorized information and confirm written buyer terms, funds, and assignability.','high')}
+ });
+ saveExecutionTasks(rows);
+}
+function renderExecution(){
+ ensureExecutionTasks();const rows=executionTasks(),today=todayStr();
+ $('execOpen').textContent=rows.filter(t=>t.status!=='done').length;$('execLate').textContent=rows.filter(t=>t.status!=='done'&&t.due&&t.due<today).length;$('execDone').textContent=rows.filter(t=>t.status==='done').length;
+ const filter=$('execFilter').value||'open',shown=rows.filter(t=>filter==='all'||(filter==='done'?t.status==='done':filter==='late'?t.status!=='done'&&t.due&&t.due<today:t.status!=='done'));
+ const groups=new Map();shown.forEach(t=>{if(!groups.has(t.dealId))groups.set(t.dealId,[]);groups.get(t.dealId).push(t)});
+ $('executionOut').innerHTML=shown.length?Array.from(groups.entries()).map(([did,ts])=>{const d=deals.find(x=>x.id===did);if(!d)return '';return '<div class="card"><h3>'+esc(dealLabel(d))+'</h3><div class="small muted">'+esc(d.status||'New')+'</div>'+ts.sort((a,b)=>(a.status==='done')-(b.status==='done')||(a.due||'9999').localeCompare(b.due||'9999')).map(t=>{const late=t.status!=='done'&&t.due&&t.due<today;return '<div class="card" style="margin:8px 0;border-left:4px solid '+(t.status==='done'?'var(--green)':late?'var(--red)':t.priority==='high'?'var(--yellow)':'var(--line)')+'"><div class="row" style="justify-content:space-between;align-items:center"><b>'+esc(t.title)+'</b><span class="badge '+(t.status==='done'?'verified':late?'declined':'possible')+'">'+(t.status==='done'?'DONE':late?'OVERDUE':t.priority.toUpperCase())+'</span></div><p class="small">'+esc(t.why)+'</p><div class="row"><label>Due date<input type="date" data-exec-field="due" data-id="'+esc(t.id)+'" value="'+esc(t.due||'')+'"></label><label>Task note<input data-exec-field="note" data-id="'+esc(t.id)+'" value="'+esc(t.note||'')+'" maxlength="500" placeholder="What happened / next step"></label></div><div class="actions"><button class="sm '+(t.status==='done'?'':'primary')+'" data-action="execution-toggle" data-id="'+esc(t.id)+'">'+(t.status==='done'?'Reopen task':'Mark complete')+'</button><button class="sm" data-action="execution-match" data-id="'+esc(d.id)+'">Buyer match</button><button class="sm" data-action="execution-approve" data-id="'+esc(d.id)+'">Due diligence</button><button class="sm" data-action="execution-edit" data-id="'+esc(d.id)+'">Edit lead</button></div></div>'}).join('')+'</div>'}).join(''):'<div class="card muted">No tasks in this view. Add leads or change the filter.</div>';
+}
+RENDER.execution=renderExecution;
 
 /* ---------- navigation ---------- */
 let ctx={uw:'',match:'',approve:''};
@@ -1473,7 +1502,7 @@ function recordDecision(){
 /* ---------- backup ---------- */
 function exportData(){
  try{
-  const data={app:'HouseChaser Deal Desk',version:4,exportedAt:new Date().toISOString(),deals,buyers,interest,negotiations,evidence};
+  const data={app:'HouseChaser Deal Desk',version:5,exportedAt:new Date().toISOString(),deals,buyers,interest,negotiations,evidence,executionTasks:executionTasks()};
   const blob=new Blob([JSON.stringify(data,null,2)],{type:'application/json'});
   const url=URL.createObjectURL(blob);const a=document.createElement('a');
   a.href=url;a.download='housechaser-backup-'+todayStr()+'.json';document.body.appendChild(a);a.click();
@@ -1495,8 +1524,9 @@ function importData(file){
   const ni=(Array.isArray(data.interest)?data.interest:[]).map(normInterest).filter(Boolean).filter(x=>nd.some(d=>d.id===x.dealId)&&nb.some(b=>b.id===x.buyerId));
   const nn=(Array.isArray(data.negotiations)?data.negotiations:[]).map(normNegotiation).filter(Boolean).filter(x=>nd.some(d=>d.id===x.dealId)&&nb.some(b=>b.id===x.buyerId));
   const ne=(Array.isArray(data.evidence)?data.evidence:[]).map(normEvidence).filter(Boolean).filter(x=>x.subjectType==='buyer'?nb.some(b=>b.id===x.subjectId):nd.some(d=>d.id===x.subjectId));
+  const nt=Array.isArray(data.executionTasks)?data.executionTasks.filter(t=>t&&typeof t==='object'&&nd.some(d=>d.id===t.dealId)).map(t=>({id:str(t.id)||uid(),key:str(t.key),dealId:str(t.dealId),code:str(t.code),title:str(t.title),why:str(t.why),priority:t.priority==='high'?'high':'normal',status:t.status==='done'?'done':'open',due:str(t.due),note:str(t.note),createdAt:num(t.createdAt)||Date.now(),completedAt:num(t.completedAt)})):[];
   if(!confirm('Replace ALL current data with this backup ('+nd.length+' leads, '+nb.length+' buyers, '+ni.length+' buyer responses, '+nn.length+' negotiation records, '+ne.length+' evidence records)? This cannot be undone.'))return;
-  deals=nd;buyers=nb;interest=ni;negotiations=nn;evidence=ne;meta.seeded=true;
+  deals=nd;buyers=nb;interest=ni;negotiations=nn;evidence=ne;meta.executionTasks=nt;meta.seeded=true;
   saveDeals();saveBuyers();saveInterest();saveNegotiations();saveEvidence();saveMeta();
   editingDeal='';editingBuyer='';ctx={uw:'',match:'',approve:''};
   RENDER.dashboard();toast('Backup imported');
@@ -1661,6 +1691,10 @@ document.addEventListener('click',e=>{
   case 'uw-deal':go('calculator',id);break;
   case 'match-deal':go('match',id);break;
   case 'approve-deal':go('approve',id);break;
+  case 'execution-toggle':{const rows=executionTasks(),task=rows.find(x=>x.id===id);if(!task)break;task.status=task.status==='done'?'open':'done';task.completedAt=task.status==='done'?Date.now():null;saveExecutionTasks(rows);renderExecution();toast(task.status==='done'?'Task completed':'Task reopened');break}
+  case 'execution-match':go('match',id);break;
+  case 'execution-approve':go('approve',id);break;
+  case 'execution-edit':editingDeal=id;go('deals');break;
   case 'rentcast-fetch':{const d=deals.find(x=>x.id===ctx.uw);fetchRentCast(d,true);break;}
   case 'rentcast-apply':applyRentCastARV();break;
   case 'calc-now':calcAndRender();break;
@@ -1701,7 +1735,8 @@ document.addEventListener('change',e=>{
  const t=e.target;
  try{
  if(t.id==='importFile'){importData(t.files[0]);t.value='';return}
- const c=t.dataset&&t.dataset.change;if(!c)return;
+ if(t.dataset&&t.dataset.execField){const task=executionTasks().find(x=>x.id===t.dataset.id);if(task){task[t.dataset.execField]=t.value;saveExecutionTasks(executionTasks());if(t.dataset.execField==='due')renderExecution()}return}
+ const c=t.dataset&&t.dataset.change;if(!c){if(t.id==='execFilter')renderExecution();return}
  if(c==='deal-status'){const d=deals.find(x=>x.id===t.dataset.id);if(!d)return;if(!setStatus(d,t.value)){t.value=d.status;return}d.updatedAt=Date.now();saveDeals();renderDealList();return}
  if(c==='match-select'){ctx.match=t.value;interestForm=null;renderMatchOut();return}
  if(c==='approve-select'){ctx.approve=t.value;renderApproveOut();return}
@@ -1710,6 +1745,7 @@ document.addEventListener('change',e=>{
 });
 document.addEventListener('input',e=>{
  const t=e.target;
+ if(t.dataset&&t.dataset.execField==='note'){const task=executionTasks().find(x=>x.id===t.dataset.id);if(task){task.note=t.value;saveExecutionTasks(executionTasks())}return}
  if(['arv','repairs','costs','fee'].includes(t.id))calcAndRender();
  else if(t.id==='q'){leadView.q=t.value;renderDealList()}
 });

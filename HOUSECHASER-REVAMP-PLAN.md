@@ -401,3 +401,14 @@ Validation performed: JavaScript syntax compilation passed after both code updat
 - Real buyer profiles, buyer evidence, and non-sample deal records are preserved. The app asks for confirmation before deletion.
 - JavaScript syntax compilation passed. Runtime cleanup against a browser profile remains to be tested; export a backup before using the control.
 - App commit: 35715f40a6524564b77c3acd80295edb68914a31.
+
+
+## Version 23: Safe Live Scout Preview (December 17, 2026)
+- Added a separate **Preview live results (no import)** action to the RentCast Scout panel.
+- Preview makes a Worker request for up to 10 records using the selected county and current filters. It validates the HTTP response and requires a `leads` array before presenting results.
+- Preview displays a concise list of returned records plus counts of missing source links and missing provider source dates. Provider warnings are shown when supplied.
+- Preview records are stamped with a Scout run ID and observation timestamp in memory only. They are not saved to Deal Inventory, underwriting, buyer matching, or local storage until the operator selects **Import these records**.
+- Operator can discard the preview without importing anything. Existing **Run Scout & Import** and buyer-first multi-county workflows remain unchanged.
+- This is a safer test path, not independent verification of listing accuracy, active status, distress, seller motivation, ownership, title, or buyer interest. Missing source links/dates are surfaced for review; they are not silently treated as verified.
+- JavaScript syntax compilation passed after the patch. Live Worker response, browser interaction, and GitHub Pages deployment have not yet been independently exercised.
+- App commit: `a9b7848a6ef406233c11f0b4ec559576c8829425`.

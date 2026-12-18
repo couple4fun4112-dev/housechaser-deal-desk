@@ -380,4 +380,4 @@ Validation performed: JavaScript syntax compilation passed after both code updat
 
 ### Next milestone
 - Run an end-to-end controlled test: refresh the Scout configuration, search one configured county for one active buyer, verify the Worker response and imported source fields, confirm buyer-specific matching and fee headroom after underwriting, and ensure the source review gate is first in the acquisition queue. Fix any integration mismatch found before widening the search.
-
+- Follow-up matching refinement: when a buyer specifies a county plus TN, HouseChaser selects the named county rather than treating the entire state as the target. A TN-only buy box still selects all configured Tennessee counties. App follow-up commit: `5539d4bcfaebc1d1448644e10fc53f7d1da74088`.

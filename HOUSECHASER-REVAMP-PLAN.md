@@ -289,5 +289,15 @@ Validation performed: JavaScript syntax compilation passed after both code updat
 - Validation: inline JavaScript syntax compiled successfully; navigation, page registry, renderer, action handlers, filters, and search wiring checks passed. Live browser interaction and GitHub Pages deployment remain unverified.
 - GitHub commit: 831cfd3122d5415282d3523b68e5c30d1679f88e; task initialization follow-up: 66373931e8d66901207ca5d27411cb0f502096d7.
 
+## Smart Transaction Playbooks (version 13)
+- Added a stage-aware playbook generator inside each Transaction Center deal card.
+- Recommendations respond to missing seller identity/contact details, incomplete underwriting, missing verified repair support, seller offer preparation, seller contract/title status, buyer agreement/deposit status, closing/reconciliation, and post-close learning.
+- Each recommendation explains why it matters and gives a suggested planning interval.
+- The operator must explicitly choose Add suggested tasks before tasks are saved. Added tasks are visible in Execution Desk, with editable due dates and notes.
+- Playbook task keys are deal-specific and idempotent, preventing duplicate recommendations on repeated visits.
+- Suggested dates are clearly labeled planning prompts, not legal or contractual deadlines. Actual dates must be checked against executed agreements and local requirements.
+- Validation: inline JavaScript syntax compiled successfully; playbook generator, task creation, action wiring, duplicate prevention, and date disclaimer checks passed. Live browser interaction and GitHub Pages deployment remain unverified.
+- GitHub commit: 71d1894c6c63da3aa886df148d04ce9b47a4776e.
+
 ### Next milestone
-- Smart transaction playbooks: generate deal-specific next-step checklists and due-date suggestions from seller/buyer stage, contract deadlines, property type, and missing verification; make blocked conditions explicit and let the operator accept/edit dates before tasks are saved.
+- Deal readiness and blocker engine: calculate a transparent readiness score per deal, identify hard blockers versus missing evidence, and prevent a deal from appearing buyer-ready until core seller authority, valuation, repair support, buyer fit, contract terms, and disclosure checks have been reviewed by a human.

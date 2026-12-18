@@ -130,6 +130,16 @@ Implemented in the root `index.html`:
 
 Validation performed: JavaScript syntax compilation passed after each code update. No browser/device end-to-end test has yet been run. Before relying on matches, enter verified deal facts and confirm buyer criteria directly. Buyer structure preferences are compared as text against entered deal terms, so ambiguous language still needs human review.
 
+### Offer Desk and assignment-fee optimization
+- Added an Offer Desk panel to the property-to-buyer matching view.
+- Calculates deal-specific assignment-fee capacity as investor MAO minus the saved target seller contract price, across 65%, 70%, and 75% ARV screens after repairs and closing costs.
+- Shows the maximum seller contract price that preserves the currently saved assignment-fee target under each screen.
+- Clearly distinguishes the current target fee from theoretical fee headroom. The 75% screen is the loosest screening case, not a recommended universal offer or a buyer commitment.
+- Directs the operator to verify the buyer&#39;s actual all-in budget, reserves, financing, holding costs, resale assumptions, and written interest before maximizing the fee. It does not auto-send offers or change contract terms.
+- Seller contract price and assignment fee remain separate values. No automatic substitution of asking price occurs.
+
+Validation: JavaScript syntax compilation passed after the Offer Desk addition. No browser/device end-to-end test has yet been run.
+
 ### Next milestone
 - Add deal-specific buyer economics: estimate buyer acquisition basis including assignment fee, distinguish seller ask from target contract price, and calculate a conservative assignment spread from saved underwriting.
 - Add source/evidence fields and freshness tracking for the newly structured property facts.

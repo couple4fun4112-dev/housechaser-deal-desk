@@ -330,6 +330,12 @@ details summary{cursor:pointer;color:var(--green);padding:6px 0}
 <div class="row"><div><label for="demandSearch">Filter by market, buyer, or property type</label><input id="demandSearch" type="search" placeholder="Try Knox County, land, or buyer name"></div><div><label for="demandStatus">Relationship status</label><select id="demandStatus"><option value="Active">Active buyers</option><option value="all">All except do-not-contact</option><option value="Needs qualification">Needs qualification</option><option value="On hold">On hold</option></select></div></div>
 <div id="demandList"></div>
 </div>
+<div class="card" id="buyerTargetBoard">
+<h2>Buyer-First Target Board</h2>
+<p class="muted">Start with an active buyer's actual buy box, then surface saved leads that fit it. Use the Scout button to load that buyer's filters into the live Scout Engine. A match is a criteria comparison, not buyer interest or proof of funds.</p>
+<div class="grid" id="buyerTargetStats"></div>
+<div id="buyerTargetList"></div>
+</div>
 </section>
 <section id="transactions" class="hidden">
 <div class="card"><h2>Transaction Command Center</h2>
@@ -1261,6 +1267,34 @@ function renderBuyerDemand(){
  const due=buyers.filter(b=>b.buyerStatus==='Active'&&b.nextFollowUp&&b.nextFollowUp<=todayStr()).length;
  $('demandStats').innerHTML='<div class="card"><div class="muted">Active buyers</div><div class="metric">'+active+'</div></div><div class="card"><div class="muted">Funds marked verified</div><div class="metric">'+pof+'</div></div><div class="card"><div class="muted">Follow-ups due</div><div class="metric">'+due+'</div></div>';
  $('demandList').innerHTML=rows.length?rows.map((x,i)=>'<div class="card"><div class="row" style="align-items:center;justify-content:space-between"><div><b>#'+(i+1)+' · '+esc(x.b.name)+'</b><div class="small">'+esc(x.b.market||'Market not entered')+' · '+esc(x.b.type||'Type not entered')+'</div></div><div><span class="badge">'+x.readiness.score+'/100 readiness</span></div></div><div class="small">Budget: '+esc(x.b.max!=null?money(x.b.max):x.b.closeCapacity!=null?money(x.b.closeCapacity):'Not entered')+' · Funding: '+esc(x.b.capitalSource||'Not entered')+' · POF: '+esc(x.b.pof||'Not requested')+' · Close: '+esc(x.b.closeTimeline||'Not confirmed')+'</div><div class="chips">'+x.readiness.checks.map(c=>'<span class="chip '+(c.ok?'pass':'unk')+'">'+(c.ok?'✓ ':'○ ')+esc(c.label)+'</span>').join('')+'</div><div class="small">'+(x.b.nextFollowUp?'Next follow-up: '+esc(fmtDay(x.b.nextFollowUp)):'No follow-up scheduled')+'</div><div class="actions"><button class="sm" data-action="edit-buyer" data-id="'+esc(x.b.id)+'">Open buyer profile</button><button class="sm" data-action="load-buyer-scout" data-id="'+esc(x.b.id)+'">Load filters into Scout</button><button class="sm" data-action="copy-buyer-brief" data-id="'+esc(x.b.id)+'">Copy scout brief</button></div></div>').join(''):'<div class="card muted">No buyer profiles match this filter. Add real buyer buy boxes in the Buyer Vault first.</div>';
+ renderBuyerTargetBoard();
+}
+function renderBuyerTargetBoard(){
+ const active=buyers.filter(b=>b.buyerStatus==='Active');
+ const liveDeals=deals.filter(d=>!['Closed','Lost','Withdrawn'].includes(d.status));
+ const candidates=[];
+ active.forEach(b=>{
+  const scored=liveDeals.map(d=>({d,ev:evaluate(b,d)})).filter(x=>x.ev.status==='fit'||x.ev.status==='possible');
+  scored.sort((a,b)=>a.ev.status===b.ev.status?a.ev.unknown-b.ev.unknown:a.ev.status==='fit'?-1:1);
+  candidates.push({b,scored,readiness:buyerReadiness(b)});
+ });
+ candidates.sort((a,b)=>b.scored.filter(x=>x.ev.status==='fit').length-a.scored.filter(x=>x.ev.status==='fit').length||b.readiness.score-a.readiness.score);
+ const fitCount=candidates.reduce((n,x)=>n+x.scored.filter(y=>y.ev.status==='fit').length,0);
+ const possibleCount=candidates.reduce((n,x)=>n+x.scored.filter(y=>y.ev.status==='possible').length,0);
+ $('buyerTargetStats').innerHTML='<div class="card"><div class="muted">Active buyer buy boxes</div><div class="metric">'+active.length+'</div></div><div class="card"><div class="muted">Buyer-to-lead fits</div><div class="metric">'+fitCount+'</div></div><div class="card"><div class="muted">Possible matches needing data</div><div class="metric">'+possibleCount+'</div></div>';
+ $('buyerTargetList').innerHTML=candidates.length?candidates.map(x=>{
+  const b=x.b,fit=x.scored.filter(y=>y.ev.status==='fit'),possible=x.scored.filter(y=>y.ev.status==='possible');
+  const shortlist=x.scored.slice(0,3);
+  return '<div class="card"><div class="row" style="align-items:center;justify-content:space-between"><div><b>'+esc(b.name)+'</b><div class="small">'+esc(b.market||'Market not entered')+' · '+esc(b.type||'Any type')+' · '+esc(b.max!=null?money(b.max):'No max budget entered')+'</div></div><span class="badge">'+fit.length+' fit · '+possible.length+' possible</span></div>'
+   +'<div class="small">Buy-box readiness: '+x.readiness.score+'/100 · POF: '+esc(b.pof||'Not requested')+' · Last criteria check: '+esc(b.lastVerified||'Not recorded')+'</div>'
+   +'<div class="actions"><button class="sm primary" data-action="buyer-target-scout" data-id="'+esc(b.id)+'">Scout for this buyer</button><button class="sm" data-action="edit-buyer" data-id="'+esc(b.id)+'">Update buy box</button><button class="sm" data-action="copy-buyer-brief" data-id="'+esc(b.id)+'">Copy buyer brief</button></div>'
+   +(shortlist.length?'<div class="small"><b>Best saved lead candidates</b></div>'+shortlist.map(y=>{
+    const d=y.d,ev=y.ev,fee=buyerFeeOpportunity(b,d);
+    const feeText=fee.ready?' · 70% screen fee headroom '+money(fee.screenFee):' · fee headroom not calculated';
+    return '<div class="card"><div><b>'+esc(d.address||d.location)+'</b> <span class="badge '+(ev.status==='fit'?'verified':'possible')+'">'+(ev.status==='fit'?'BUY-BOX FIT':'POSSIBLE · DATA GAP')+'</span></div><div class="small">'+esc(d.location)+' · '+esc(d.type||'Type unknown')+' · Ask '+esc(d.ask!=null?money(d.ask):'not entered')+feeText+'</div><div class="small">'+esc(ev.unknown?ev.unknown+' criteria item(s) unconfirmed':'All entered structured criteria pass')+'</div><div class="actions"><button class="sm" data-action="buyer-target-deal" data-id="'+esc(d.id)+'">Review deal & fee</button></div></div>';
+   }).join(''):'<div class="small">No saved leads currently fit this buyer. Scout this buy box to find new candidates.</div>')
+   +'<div class="small">No seller or buyer has been contacted. A fit means only that entered fields do not conflict; independently confirm the buyer\'s current criteria, funds, authority and interest.</div></div>';
+ }).join(''):'<div class="card muted">No active buyer buy boxes yet. Add and qualify buyers in Buyer Vault, then this board will show which leads to hunt for each one.</div>';
 }
 RENDER.demand=renderBuyerDemand;
 function submitBuyer(e){
@@ -2264,6 +2298,8 @@ document.addEventListener('click',e=>{
   case 'save-buyer-activity':saveBuyerActivity(id,t);break;
   case 'copy-buyer-brief':copyBuyerBrief(id);break;
   case 'load-buyer-scout':loadBuyerIntoScout(id);break;
+  case 'buyer-target-scout':loadBuyerIntoScout(id);break;
+  case 'buyer-target-deal':go('match',id);break;
   case 'delete-buyer':deleteBuyer(id);break;
   case 'save-performance-event':savePerformanceEvent();break;
   case 'delete-performance-event':if(confirm('Delete this performance history entry?')){meta.performanceEvents=performanceEvents().filter(x=>x.id!==id);saveMeta();renderPerformance();toast('Outcome entry deleted')}break;

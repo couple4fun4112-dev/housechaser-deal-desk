@@ -393,6 +393,7 @@ details summary{cursor:pointer;color:var(--green);padding:6px 0}
 <div class="card"><h2>System Check &amp; Test Readiness</h2><p class="muted">Run a local health check before live testing. These checks inspect the records saved in this browser. They do not verify property facts, seller authority, buyer funds, title, or live provider availability.</p>
 <div class="row" style="align-items:center;justify-content:space-between"><div><div class="metric" id="sysSummary">Not run yet</div><div class="small muted" id="sysWhen">Run the check to inspect this browser's HouseChaser data.</div></div><button class="primary" data-action="system-check-run">Run system check</button></div><div id="sysResults" class="stack"><div class="notice">No checks have been run in this session.</div></div></div>
 <div class="grid"><div class="card"><div class="muted">Saved deals</div><div class="metric" id="sysDeals">—</div></div><div class="card"><div class="muted">Buyer profiles</div><div class="metric" id="sysBuyers">—</div></div><div class="card"><div class="muted">Buyer responses</div><div class="metric" id="sysInterest">—</div></div><div class="card"><div class="muted">Evidence records</div><div class="metric" id="sysEvidence">—</div></div></div>
+<div class="card"><h3>Sample data controls</h3><p class="muted">HouseChaser installs a handful of clearly marked sample properties for demonstration. They are not live opportunities. Remove only those sample records before testing with real leads. Your non-sample deals and buyer profiles are preserved.</p><div class="row" style="align-items:center"><div><div class="metric" id="sysSampleCount">—</div><div class="small muted">Marked sample deals</div></div><button class="danger" data-action="system-remove-samples">Remove sample records</button></div><p class="small muted" id="sysSampleStatus">No sample-data action has been taken.</p></div>
 <div class="card"><h3>Before the first live deal</h3><ul><li>Confirm Worker configuration loads and one county search returns provider data.</li><li>Verify a returned listing's address, status, source date, and source link independently.</li><li>Underwrite one real lead with supported comps, repair scope, costs, and buyer profit requirements.</li><li>Confirm a real buyer's current buy box and property-specific interest directly.</li><li>Have local counsel review the acquisition, assignment, disclosure, and marketing process for the transaction's state.</li></ul><p class="small muted">A successful local system check is not a live integration test. It does not send messages or make offers.</p></div></section>
 </main>
 <div id="toast" role="status" aria-live="polite"></div>
@@ -2328,7 +2329,31 @@ async function runSystemCheck(){
  $('sysResults').innerHTML=checks.map(c=>'<div class="row" style="align-items:flex-start;gap:10px;border-bottom:1px solid var(--line);padding:10px 0"><div style="min-width:28px;font-weight:800;color:'+(c.ok?'var(--green)':c.severity==='critical'?'var(--red)':'var(--amber)')+'">'+(c.ok?'PASS':c.severity==='critical'?'FAIL':'CHECK')+'</div><div style="flex:1"><b>'+esc(c.name)+'</b><div class="small muted">'+esc(c.detail)+'</div></div></div>').join('');
  toast(fails?'System check found critical issues.':'System check complete.');
 }
-RENDER.systemcheck=()=>{if(!$('sysWhen').textContent.includes('Checked')){$('sysDeals').textContent=deals.length;$('sysBuyers').textContent=buyers.length;$('sysInterest').textContent=interest.length;$('sysEvidence').textContent=evidence.length}};
+RENDER.systemcheck=()=>{$('sysDeals').textContent=deals.length;$('sysBuyers').textContent=buyers.length;$('sysInterest').textContent=interest.length;$('sysEvidence').textContent=evidence.length;refreshSampleCount()};
+
+function refreshSampleCount(){
+ const count=deals.filter(d=>d.sample===true||String(d.id||'').startsWith('seed-')).length;
+ const el=$('sysSampleCount');if(el)el.textContent=String(count);
+}
+function removeSampleRecords(){
+ const sampleIds=new Set(deals.filter(d=>d.sample===true||String(d.id||'').startsWith('seed-')).map(d=>d.id));
+ if(!sampleIds.size){$('sysSampleStatus').textContent='No marked sample deals remain.';refreshSampleCount();return}
+ if(!confirm('Remove '+sampleIds.size+' clearly marked sample deal(s) and their linked deal activity? Real buyer profiles and non-sample deals will be kept. Export a backup first if you want to preserve the sample records.'))return;
+ deals=deals.filter(d=>!sampleIds.has(d.id));
+ interest=interest.filter(x=>!sampleIds.has(x.dealId));
+ negotiations=negotiations.filter(x=>!sampleIds.has(x.dealId));
+ evidence=evidence.filter(x=>x.subjectType==='buyer'||!sampleIds.has(x.subjectId));
+ meta.performanceEvents=(Array.isArray(meta.performanceEvents)?meta.performanceEvents:[]).filter(x=>!sampleIds.has(x.dealId));
+ meta.executionTasks=(Array.isArray(meta.executionTasks)?meta.executionTasks:[]).filter(x=>!sampleIds.has(x.dealId));
+ for(const key of ['acquisitionRecords','dispositionRecords','dispositionSelected','profitModels','dealIntelligence','offerStrategies']){
+  if(meta[key]&&typeof meta[key]==='object'&&!Array.isArray(meta[key]))for(const id of sampleIds)delete meta[key][id];
+ }
+ saveDeals();saveInterest();saveNegotiations();saveEvidence();saveMeta();
+ $('sysSampleStatus').textContent='Removed '+sampleIds.size+' sample deal(s) and linked deal activity. Real buyer profiles and non-sample deals were preserved.';
+ refreshSampleCount();
+ $('sysDeals').textContent=deals.length;$('sysInterest').textContent=interest.length;$('sysEvidence').textContent=evidence.length;
+ toast('Sample records removed. Real records preserved.');
+}
 
 /* ---------- events ---------- */
 loadScoutConfig();
@@ -2338,6 +2363,7 @@ document.addEventListener('click',e=>{
  if(t.dataset.page&&!t.dataset.action){go(t.dataset.page);return}
  const id=t.dataset.id,a=t.dataset.action;
  switch(a){
+  case 'system-remove-samples':removeSampleRecords();break;
   case 'system-check-run':runSystemCheck();break;
   case 'scout-live-run':runScoutAndImport();break;
    case 'run-scout':{const p=scoutTaskPrompt();navigator.clipboard.writeText(p).then(()=>{$('scoutImportStatus').textContent='Scout task copied. Paste it into ChatGPT and request web research; return the JSON here to import.';toast('Scout task copied to clipboard');}).catch(()=>{$('scoutJson').value=p;$('scoutImportStatus').textContent='Scout task displayed in the import box. Copy it and run in ChatGPT.';toast('Scout task displayed in import box');});break;}

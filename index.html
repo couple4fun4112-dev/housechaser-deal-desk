@@ -106,6 +106,7 @@ details summary{cursor:pointer;color:var(--green);padding:6px 0}
 <button class="tab" data-page="buyers">Buyer Vault</button>
 <button class="tab" data-page="demand">Buyer Demand</button>
 <button class="tab" data-page="performance">Performance &amp; Learning</button>
+<button class="tab" data-page="transactions">Transaction Center</button>
 </nav>
 <div id="banner"></div>
 <noscript><div class="err">HouseChaser Deal Desk needs JavaScript enabled.</div></noscript>
@@ -330,6 +331,21 @@ details summary{cursor:pointer;color:var(--green);padding:6px 0}
 <div id="demandList"></div>
 </div>
 </section>
+<section id="transactions" class="hidden">
+<div class="card"><h2>Transaction Command Center</h2>
+<p class="muted">One operating view from seller conversation through buyer commitment, title, closing and collected assignment fee.</p>
+<div class="notice"><b>Live from your saved records.</b> This screen combines acquisition records, buyer disposition records and execution tasks. It does not assume a checkbox means a contract is legally valid or funds have cleared.</div>
+<div class="grid">
+<div class="card"><div class="muted">Active transaction files</div><div class="metric" id="txActive">0</div></div>
+<div class="card"><div class="muted">Follow-ups / deadlines due</div><div class="metric" id="txDue">0</div></div>
+<div class="card"><div class="muted">Seller contracts signed</div><div class="metric" id="txSellerContract">0</div></div>
+<div class="card"><div class="muted">Buyer agreements executed</div><div class="metric" id="txBuyerContract">0</div></div>
+<div class="card"><div class="muted">Closings scheduled</div><div class="metric" id="txScheduled">0</div></div>
+<div class="card"><div class="muted">Fees recorded / collected</div><div class="metric" id="txCollected">$0</div></div>
+</div>
+<div class="row"><div><label for="txFilter">Transaction view</label><select id="txFilter"><option value="action">Needs action first</option><option value="active">Active files</option><option value="contract">Under contract / closing</option><option value="closed">Closed files</option><option value="all">All deals</option></select></div><div><label for="txSearch">Find property</label><input id="txSearch" type="search" placeholder="Address, city, seller or buyer"></div></div>
+<div id="txAlerts"></div><div id="txList"></div>
+</div></section>
 <section id="performance" class="hidden">
 <div class="card"><h2>Performance &amp; Learning Engine</h2><p class="muted">A transaction scorecard built from outcomes you actually record. It does not invent results from sample leads or treat projected fees as earned money.</p>
 <div class="notice"><b>Data rule:</b> only manually logged outcomes count. A closed deal contributes realized assignment fee; cash received is tracked separately. Keep seller and buyer commitments independently documented.</div>
@@ -393,7 +409,7 @@ const STATUSES=['New','Researching','Needs recheck','Underwriting','Matching','P
 const TYPES=['Single-family','Land / acreage','Multifamily','Manufactured home','RV park','Other'];
 const METHODS=['Phone call','Text message','Email','In person','Written offer / LOI','Proof of funds received','Other'];
 const INTEREST_STATUS={contacted:'Contacted - awaiting reply',verified:'Verified interest',declined:'Declined'};
-const PAGES=['dashboard','deals','calculator','match','approve','execution','acquisition','buyers','demand','performance'];
+const PAGES=['dashboard','deals','calculator','match','approve','execution','acquisition','buyers','demand','performance','transactions'];
 const K={deals:'hcDeals',buyers:'hcBuyers',interest:'hcInterest',negotiations:'hcNegotiations',evidence:'hcEvidence',meta:'hcMeta'};
 const SEEDS=[
 {id:'seed-hurricane-creek',address:'203 Hurricane Creek Dr',location:'Tennessee Ridge, TN',ask:110000,acres:5.12,notes:'5.12 acres; foundation, well, septic and power need verification.',priority:true,sample:true},
@@ -573,6 +589,68 @@ function renderAcquisition(){
  out.innerHTML='<h3>Seller relationship</h3><div class="grid">'+field('Seller / representative','seller.name',v.name)+field('Phone','seller.phone',v.phone,'tel')+field('Email','seller.email',v.email,'email')+field('Preferred contact','seller.preferred',v.preferred)+field('Relationship status','seller.status',v.status)+field('Next follow-up','seller.followUp',v.followUp,'date')+'</div><label>Motivation / conversation notes<textarea data-acq="seller.notes" rows="3">'+esc(v.notes||'')+'</textarea></label><hr><h3>Offer terms</h3><div class="grid">'+field('Seller contract price ($)','offer.price',o.price,'number','min="0" step="any"')+field('Offer structure','offer.structure',o.structure)+field('Earnest money ($)','offer.earnest',o.earnest,'number','min="0" step="any"')+field('Inspection deadline','offer.inspection',o.inspection,'date')+field('Closing date','offer.closing',o.closing,'date')+field('Offer / response status','offer.status',o.status)+field('Seller counteroffer ($)','offer.counter',o.counter,'number','min="0" step="any"')+field('Buyer disposition target ($)','offer.buyerPrice',o.buyerPrice,'number','min="0" step="any"')+'</div><label>Terms / contingencies / notes<textarea data-acq="offer.notes" rows="3">'+esc(o.notes||'')+'</textarea></label><label><input data-acq="offer.assignable" type="checkbox"'+(o.assignable?' checked':'')+'> Assignment / marketing rights reviewed in contract</label><p class="small">Gross spread: '+(num(o.price)!==null&&num(o.buyerPrice)!==null?money(num(o.buyerPrice)-num(o.price)):'Enter both prices')+'. Not net profit or proof of buyer commitment.</p><hr><h3>Contract-to-close milestones</h3><div class="grid">'+milestones.map(([k,label])=>'<label><input data-acq-milestone="'+k+'" type="checkbox"'+(m[k]?' checked':'')+'> '+label+'</label>').join('')+'</div><div class="actions"><button class="primary" data-action="save-acquisition">Save seller / offer / milestones</button></div><hr><h3>Seller contact history</h3><label>Contact note<textarea id="acqLogText" rows="3" maxlength="1500" placeholder="Date, method, response, agreed next step"></textarea></label><div class="actions"><button data-action="log-acquisition">Add contact log</button></div>'+(r.logs||[]).slice().reverse().map(x=>'<div class="card"><b>'+esc(x.date)+' · '+esc(x.method)+'</b><p>'+esc(x.text)+'</p></div>').join('')+'<p class="small muted">Private seller data is stored in this browser only.</p>';
 }
 RENDER.acquisition=renderAcquisition;
+
+/* ---------- transaction command center ---------- */
+function transactionSnapshot(d){
+ const a=getAcq(d.id),m=a.milestones||{},o=a.offer||{},seller=a.seller||{};
+ const disp=dispositionRecords()[d.id]||{};
+ const exits=Object.entries(disp).map(([buyerId,r])=>({buyer:buyers.find(b=>b.id===buyerId),r})).filter(x=>x.buyer);
+ exits.sort((x,y)=>(Number(y.r.updatedAt)||0)-(Number(x.r.updatedAt)||0));
+ const primary=exits[0]||null,dr=primary?.r||{};
+ const tasks=executionTasks().filter(t=>t.dealId===d.id&&t.status!=='done');
+ const today=todayStr(),dates=[];
+ const addDate=(label,date)=>{if(date&&/^\d{4}-\d{2}-\d{2}$/.test(date))dates.push({label,date,late:date<today})};
+ addDate('Seller follow-up',seller.followUp);
+ addDate('Inspection deadline',o.inspection);
+ addDate('Seller closing date',o.closing);
+ addDate('Buyer follow-up',dr.followUp);
+ addDate('Buyer closing date',dr.closingDate);
+ const due=dates.filter(x=>x.date<=today).sort((x,y)=>x.date.localeCompare(y.date));
+ const acqMilestones=[['offerPrepared','Offer prepared'],['offerDelivered','Seller offer delivered'],['counterResolved','Seller terms resolved'],['contractSigned','Seller contract signed'],['titleOpened','Title / escrow opened'],['depositConfirmed','Seller-side deposit confirmed'],['buyerSecured','Buyer terms documented'],['closingScheduled','Closing scheduled'],['closed','Transaction closed']];
+ const dispMilestones=[['offerPrepared','Buyer offer prepared'],['offerDelivered','Buyer offer delivered'],['termsResolved','Buyer terms resolved'],['agreementExecuted','Buyer agreement executed'],['depositConfirmed','Buyer deposit confirmed'],['titleOpened','Buyer title file opened'],['closingScheduled','Buyer closing scheduled'],['transactionClosed','Buyer transaction closed'],['feeReceived','Assignment fee reconciled']];
+ const history=[];
+ acqMilestones.forEach(([key,label],i)=>{if(m[key])history.push({label,side:'Seller side',order:i})});
+ dispMilestones.forEach(([key,label],i)=>{if(primary&&dr.milestones?.[key])history.push({label,side:'Buyer side',order:20+i})});
+ (a.logs||[]).forEach(x=>history.push({label:'Seller contact: '+x.text,side:x.date||'Contact log',order:40+(x.createdAt||0)/1e15}));
+ const completedAcq=acqMilestones.filter(x=>m[x[0]]).length,completedDisp=primary?dispMilestones.filter(x=>dr.milestones?.[x[0]]).length:0;
+ const signed=!!m.contractSigned,buyerSigned=!!dr.milestones?.agreementExecuted;
+ const closed=!!m.closed||!!dr.milestones?.transactionClosed||dr.stage==='closed'||d.status==='Closed';
+ const collected=num(dr.amountReceived)||0;
+ const projected=num(dr.assignmentFee)??(num(o.buyerPrice)!==null&&num(o.price)!==null?num(o.buyerPrice)-num(o.price):null);
+ const next=due[0]||(tasks.length?{label:tasks[0].title,date:tasks[0].due||'',late:!!(tasks[0].due&&tasks[0].due<today)}:null);
+ return {d,a,m,o,seller,primary,dr,tasks,due,history,completedAcq,completedDisp,signed,buyerSigned,closed,collected,projected,next,active:!closed&&d.status!=='Passed'};
+}
+function renderTransactions(){
+ const rows=deals.map(transactionSnapshot),today=todayStr();
+ const active=rows.filter(x=>x.active),due=rows.filter(x=>x.due.length||x.tasks.some(t=>t.due&&t.due<=today));
+ $('txActive').textContent=active.length;$('txDue').textContent=due.length;
+ $('txSellerContract').textContent=rows.filter(x=>x.signed).length;
+ $('txBuyerContract').textContent=rows.filter(x=>x.buyerSigned).length;
+ $('txScheduled').textContent=rows.filter(x=>x.m.closingScheduled||x.dr.milestones?.closingScheduled).length;
+ $('txCollected').textContent=money(rows.reduce((s,x)=>s+x.collected,0));
+ const q=($('txSearch').value||'').toLowerCase().trim(),filter=$('txFilter').value||'action';
+ const shown=rows.filter(x=>{
+  const hay=[dealLabel(x.d),x.seller.name,x.primary?.buyer?.name].join(' ').toLowerCase();
+  if(q&&!hay.includes(q))return false;
+  if(filter==='active')return x.active;
+  if(filter==='contract')return x.signed||x.buyerSigned||x.m.titleOpened||x.dr.milestones?.titleOpened;
+  if(filter==='closed')return x.closed;
+  if(filter==='action')return x.active&&(x.due.length||x.tasks.some(t=>!t.due||t.due<=today)||!x.signed);
+  return true;
+ }).sort((a,b)=>(a.next?.date||'9999').localeCompare(b.next?.date||'9999')||Number(b.d.priority)-Number(a.d.priority));
+ const alertRows=rows.flatMap(x=>x.due.map(v=>({deal:x.d,label:v.label,date:v.date,late:v.late})));
+ $('txAlerts').innerHTML=alertRows.length?'<div class="warn"><b>Deadline radar</b><ul>'+alertRows.sort((a,b)=>a.date.localeCompare(b.date)).slice(0,12).map(x=>'<li><b>'+(x.late?'OVERDUE':'DUE TODAY')+'</b> · '+esc(x.label)+' · '+esc(dealLabel(x.deal))+' · '+esc(x.date)+'</li>').join('')+'</ul></div>':'<div class="notice">No dated follow-ups or deadlines are due today or overdue in the saved transaction records.</div>';
+ $('txList').innerHTML=shown.length?shown.map(x=>{
+  const stage=x.closed?'Closed':x.buyerSigned?'Buyer agreement executed':x.signed?'Seller contract signed':x.m.offerDelivered?'Seller offer delivered':x.seller.name?'Seller identified':'Lead / qualification';
+  const dueLine=x.next?'<p class="'+(x.next.late?'err':'small')+'"><b>'+(x.next.late?'Overdue: ':'Next action: ')+'</b>'+esc(x.next.label)+(x.next.date?' · '+esc(x.next.date):'')+'</p>':'<p class="small muted">No dated next action. Review the open task list.</p>';
+  const buyer=x.primary?.buyer?.name||'No buyer exit selected';
+  const taskLine=x.tasks.length?x.tasks.slice(0,3).map(t=>'<li>'+esc(t.title)+(t.due?' · '+esc(t.due):'')+'</li>').join(''):'<li>No open execution tasks currently recorded.</li>';
+  const hist=x.history.slice().sort((a,b)=>a.order-b.order).slice(-6);
+  return '<div class="card"><div class="row"><div><h3>'+esc(dealLabel(x.d))+'</h3><span class="badge">'+esc(stage)+'</span> '+(x.d.priority?'<span class="badge prio">PRIORITY</span>':'')+'<p class="small">Seller: '+esc(x.seller.name||'Not entered')+' · Buyer: '+esc(buyer)+'</p></div><div><b>'+money(x.collected)+'</b><div class="small">Cash received</div></div></div>'+dueLine+'<div class="grid"><div><b>Seller side</b><p class="small">'+x.completedAcq+'/9 milestones complete'+(x.signed?' · contract signed':'')+'</p></div><div><b>Buyer side</b><p class="small">'+x.completedDisp+'/9 milestones complete'+(x.buyerSigned?' · agreement executed':'')+'</p></div><div><b>Projected assignment fee</b><p class="small">'+(x.projected!==null?money(x.projected):'Not entered')+'</p></div></div><details><summary>Timeline and open actions</summary><ol>'+hist.map(z=>'<li><b>'+esc(z.side)+'</b>: '+esc(z.label)+'</li>').join('')+'</ol><b>Open tasks</b><ul>'+taskLine+'</ul><p class="small">Inspection: '+esc(x.o.inspection||'Not scheduled')+' · Seller closing: '+esc(x.o.closing||'Not scheduled')+' · Buyer closing: '+esc(x.dr.closingDate||'Not scheduled')+'</p></details><div class="actions"><button class="sm" data-action="tx-acquisition" data-id="'+esc(x.d.id)+'">Seller / contract</button><button class="sm" data-action="tx-disposition" data-id="'+esc(x.d.id)+'">Buyer / disposition</button><button class="sm" data-action="tx-execution" data-id="'+esc(x.d.id)+'">Execution tasks</button><button class="sm" data-action="tx-performance" data-id="'+esc(x.d.id)+'">Log outcome</button></div></div>';
+ }).join(''):'<div class="card"><p class="muted">No transactions match this view. Add or import a real lead, then use the Seller Acquisition Desk and Buyer Disposition Engine to build its file.</p></div>';
+}
+RENDER.transactions=renderTransactions;
+
 function saveAcquisition(){
  const id=$('acqDeal').value;if(!id)return;const r=getAcq(id);
  document.querySelectorAll('[data-acq]').forEach(el=>{const [group,key]=el.dataset.acq.split('.');r[group][key]=el.type==='checkbox'?el.checked:el.value.trim()});
@@ -2015,6 +2093,10 @@ document.addEventListener('click',e=>{
   case 'execution-approve':go('approve',id);break;
   case 'execution-edit':editingDeal=id;go('deals');break;
   case 'save-acquisition':saveAcquisition();break;
+  case 'tx-acquisition':{const id=t.dataset.id;go('acquisition');$('acqDeal').value=id;renderAcquisition();break}
+  case 'tx-disposition':{const id=t.dataset.id;ctx.match=id;go('match',id);break}
+  case 'tx-execution':go('execution');break;
+  case 'tx-performance':go('performance');$('perfDeal').value=t.dataset.id;break;
   case 'save-profit-model':saveProfitModel();break;
   case 'save-deal-intel':saveDealIntel();break;
   case 'save-offer-strategy':saveOfferStrategy();break;
@@ -2065,6 +2147,7 @@ document.addEventListener('change',e=>{
  try{
  if(t.id==='importFile'){importData(t.files[0]);t.value='';return}
  if(t.id==='perfFilter'){renderPerformance();return}
+ if(t.id==='txFilter'){renderTransactions();return}
  if(t.id==='acqDeal'){renderAcquisition();return}
  if(t.dataset&&t.dataset.execField){const task=executionTasks().find(x=>x.id===t.dataset.id);if(task){task[t.dataset.execField]=t.value;saveExecutionTasks(executionTasks());if(t.dataset.execField==='due')renderExecution()}return}
  const c=t.dataset&&t.dataset.change;if(!c){if(t.id==='execFilter')renderExecution();return}
@@ -2080,6 +2163,7 @@ document.addEventListener('input',e=>{
  if(t.dataset&&t.dataset.disp){const total=$('disp_buyerTotal');if(t.dataset.disp==='buyerTotal'){total.dataset.manual=total.value.trim()!==''?'1':''}else if(['sellerContract','assignmentFee'].includes(t.dataset.disp)&&total&&!total.dataset.manual){const seller=num($('disp_sellerContract')?.value),fee=num($('disp_assignmentFee')?.value);total.value=seller!==null&&fee!==null?String(seller+fee):''}}
 
  if(t.dataset&&t.dataset.execField==='note'){const task=executionTasks().find(x=>x.id===t.dataset.id);if(task){task.note=t.value;saveExecutionTasks(executionTasks())}return}
+ if(t.id==='txSearch'){renderTransactions();return}
  if(['arv','repairs','costs','fee'].includes(t.id))calcAndRender();
  else if(t.id==='q'){leadView.q=t.value;renderDealList()}
 });

@@ -140,6 +140,16 @@ Validation performed: JavaScript syntax compilation passed after each code updat
 
 Validation: JavaScript syntax compilation passed after the Offer Desk addition. No browser/device end-to-end test has yet been run.
 
+### Buyer-specific assignment-fee optimizer
+- Added a per-buyer fee-capacity calculation to each possible match.
+- Calculates remaining fee headroom at 65%, 70%, and 75% investor-MAO screens after repairs and closing costs, less the target seller contract price.
+- When a buyer has a stated maximum purchase budget, conservatively treats it as an all-in acquisition cap that includes assignment fee, and uses the lower of that cap or investor MAO. The interface explicitly tells the operator to confirm whether the buyer's maximum includes assignment and closing costs.
+- Adds a ranked shortlist of possible buyers by theoretical fee headroom at the 70% working screen.
+- Buyers without a stated maximum show property-level screen capacity only, never buyer-confirmed purchasing power.
+- No buyer is represented as funded, committed, or interested unless the corresponding evidence is independently recorded. No messages or offers are sent automatically.
+
+Validation: JavaScript syntax compilation passed. Browser/device end-to-end testing remains outstanding.
+
 ### Next milestone
 - Add deal-specific buyer economics: estimate buyer acquisition basis including assignment fee, distinguish seller ask from target contract price, and calculate a conservative assignment spread from saved underwriting.
 - Add source/evidence fields and freshness tracking for the newly structured property facts.

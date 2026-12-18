@@ -1969,6 +1969,31 @@ function dispositionPriority(d,ev){
  const score=(ev.status==='fit'?25:ev.status==='possible'?15:0)+(interestRec?.status==='verified'?25:interestRec?12:0)+(pof?15:0)+(affordable?15:max===null?4:0)+Math.round(ready*.10)+(['accepted','contracted','deposit','title','scheduled','closed'].includes(rec.stage)?10:0);
  return {score,rec,interestRec,pof,ready,affordable,max,allIn};
 }
+function dispositionCloseoutReview(d,b,r){
+ const m=r.milestones||{},gaps=[],actual=num(r.actualFee),received=num(r.amountReceived)||0,stage=r.stage||'not-started';
+ if(!m.agreementExecuted)gaps.push('Buyer agreement execution is not recorded');
+ if(!['received','waived'].includes(r.depositStatus))gaps.push('Deposit is neither operator-confirmed received nor documented as waived');
+ if(!['open','cleared'].includes(r.titleStatus))gaps.push('Title / escrow is not recorded open or cleared');
+ if(!r.closingDate)gaps.push('Target closing date is missing');
+ if(stage==='closed'&&!m.transactionClosed)gaps.push('Closed stage requires the transaction-closed milestone');
+ if(m.feeReceived&&(actual==null||actual<=0))gaps.push('Enter the actual assignment fee before marking fee received');
+ if(m.feeReceived&&received<actual)gaps.push('Fee-received milestone requires the full actual fee to be reconciled');
+ if(received>0&&!r.paidDate)gaps.push('Enter the date money was received');
+ if(actual!=null&&received>actual)gaps.push('Amount received exceeds the recorded actual assignment fee');
+ return {ready:gaps.length===0,gaps,actual,received,balance:actual==null?null:Math.max(0,actual-received),milestones:m};
+}
+function dispositionCloseoutHtml(d,b,r){
+ const x=dispositionCloseoutReview(d,b,r);
+ const rows=[
+ ['Buyer agreement executed',!!r.milestones?.agreementExecuted],
+ ['Deposit received or waived',['received','waived'].includes(r.depositStatus)],
+ ['Title / escrow open or cleared',['open','cleared'].includes(r.titleStatus)],
+ ['Closing date recorded',!!r.closingDate],
+ ['Transaction closed',!!r.milestones?.transactionClosed],
+ ['Actual fee and receipts reconciled',r.actualFee!=null&&Number(r.actualFee)>0&&Number(r.amountReceived||0)<=Number(r.actualFee)&&(!(r.milestones?.feeReceived)||Number(r.amountReceived||0)>=Number(r.actualFee))&&(!(Number(r.amountReceived||0)>0)||!!r.paidDate)]
+ ];
+ return '<div class="notice"><b>Closing &amp; fee reconciliation gate</b><p class="small">'+(x.ready?'Recorded closeout checks are complete. Independently confirm closing documents and bank receipt.':'Still needs attention: '+esc(x.gaps.join(' · ')))+'</p><div class="grid">'+rows.map(z=>'<div class="small">'+(z[1]?'☑ ':'☐ ')+esc(z[0])+'</div>').join('')+'</div><p class="small">Actual assignment fee: '+(x.actual==null?'Not entered':esc(money(x.actual)))+' · Received: '+esc(money(x.received))+' · Remaining: '+(x.balance==null?'Not calculated':esc(money(x.balance)))+'</p></div>';
+}
 function dispositionHtml(d,matches){
  const candidates=matches.fit.map(ev=>({ev,rank:dispositionPriority(d,ev)})).sort((a,b)=>b.rank.score-a.rank.score);
  const selected=meta.dispositionSelected?.[d.id]||candidates[0]?.ev.buyer.id||'',b=buyers.find(x=>x.id===selected);
@@ -1982,6 +2007,7 @@ function dispositionHtml(d,matches){
  h+='<h4>Buyer-specific offer worksheet</h4><div class="small">Buyer: <b>'+esc(b.name)+'</b> · POF review evidence: '+(pof?'marked verified by operator':'not marked verified')+'</div><div class="grid">'+field('Seller contract price ($)','sellerContract',r.sellerContract??d.contractPrice,'number','min="0" step="any"')+field('Target assignment fee ($)','assignmentFee',fee,'number','min="0" step="any"')+field('Buyer all-in price ($)','buyerTotal',buyerTotal,'number','min="0" step="any"')+field('Buyer offer date','offerDate',r.offerDate,'date')+field('Response / counter date','responseDate',r.responseDate,'date')+field('Buyer counter total ($)','counterTotal',r.counterTotal,'number','min="0" step="any"')+'</div>';
  h+='<div class="math"><div><span>Stated buyer max</span><b>'+(max===null?'Not entered':esc(money(max)))+'</b></div><div><span>Buyer all-in price</span><b>'+(buyerTotal===null?'Not calculated':esc(money(buyerTotal)))+'</b></div><div><span>Fee ceiling from current underwriting screen</span><b>'+(feeCap.ready?esc(money(feeCap.feeCeiling)):'Not calculable')+'</b></div><div><span>Price check</span><b>'+(max===null?'Unknown, confirm capacity':buyerTotal===null?'Enter buyer price':buyerTotal<=max?'Within stated max':'Exceeds stated max')+'</b></div></div>';
  h+='<div class="grid"><div><label>Buyer disposition stage<select id="disp_stage" data-disp="stage">'+DISPOSITION_STAGES.map(x=>'<option value="'+x[0]+'" '+(r.stage===x[0]?'selected':'')+'>'+x[1]+'</option>').join('')+'</select></label></div><div><label>Deposit status<select id="disp_depositStatus" data-disp="depositStatus">'+[['not-received','Not received'],['expected','Expected'],['received','Received, operator confirmed'],['waived','Waived / not required']].map(x=>'<option value="'+x[0]+'" '+(r.depositStatus===x[0]?'selected':'')+'>'+x[1]+'</option>').join('')+'</select></label></div><div><label>Title / escrow status<select id="disp_titleStatus" data-disp="titleStatus">'+[['not-open','Not opened'],['requested','Requested'],['open','Open, title/escrow confirmed'],['issue','Issue / hold'],['cleared','Clear to schedule, confirm with closing agent']].map(x=>'<option value="'+x[0]+'" '+(r.titleStatus===x[0]?'selected':'')+'>'+x[1]+'</option>').join('')+'</select></label></div>'+field('Deposit amount ($)','depositAmount',r.depositAmount,'number','min="0" step="any"')+field('Deposit received date','depositDate',r.depositDate,'date')+field('Target closing date','closingDate',r.closingDate,'date')+field('Next follow-up date','followUp',r.followUp,'date')+'</div>';
+ h+=dispositionCloseoutHtml(d,b,r);
  h+='<h4>Buyer-side contract-to-close milestones</h4><div class="grid">'+DISP_MILESTONES.map(x=>'<label class="check"><input type="checkbox" data-disp-milestone="'+x[0]+'" '+(r.milestones?.[x[0]]?'checked':'')+'> '+x[1]+'</label>').join('')+'</div><h4>Actual assignment fee and money received</h4><div class="grid">'+field('Actual assignment fee ($)','actualFee',r.actualFee,'number','min="0" step="any"')+field('Amount received ($)','amountReceived',r.amountReceived,'number','min="0" step="any"')+field('Date paid / reconciled','paidDate',r.paidDate,'date')+'</div><div class="math"><div><span>Unpaid assignment-fee balance</span><b>'+(r.actualFee==null||r.amountReceived==null?'Enter actual fee and received amount':esc(money(Math.max(0,r.actualFee-r.amountReceived))))+'</b></div></div><label>Disposition notes<textarea id="disp_notes" data-disp="notes" rows="3" maxlength="2000">'+esc(r.notes||'')+'</textarea></label><div class="actions"><button class="primary" data-action="save-disposition" data-buyer="'+esc(b.id)+'">Save buyer disposition</button><button class="sm" data-action="print-disposition-packet" data-buyer="'+esc(b.id)+'">Print buyer offer brief</button></div><p class="small">This tracker records what you report. It does not send offers, sign agreements, verify bank funds, confirm deposits, open title, or move money. Confirm assignability, disclosures, contract terms, deposit handling and closing instructions with the title/escrow professional and qualified local counsel.</p></div>';
  return h;
 }
@@ -1990,6 +2016,15 @@ function saveDisposition(){
  if(!d||!b){toast('Choose a deal and buyer first.',true);return}
  const r=getDisposition(d.id,b.id),keys=['sellerContract','assignmentFee','buyerTotal','counterTotal','depositAmount','actualFee','amountReceived'];
  for(const k of keys){const el=$('disp_'+k);if(el&&el.value.trim()!==''&&(!Number.isFinite(Number(el.value))||Number(el.value)<0)){toast('Enter a valid non-negative amount for '+k+'.',true);return}}
+ const current=getDisposition(d.id,b.id),milestoneInput={...(current.milestones||{})};
+ document.querySelectorAll('[data-disp-milestone]').forEach(el=>milestoneInput[el.dataset.dispMilestone]=el.checked);
+ const actualEl=$('disp_actualFee'),receivedEl=$('disp_amountReceived'),actual=actualEl?.value.trim()===''?null:num(actualEl?.value),received=receivedEl?.value.trim()===''?0:num(receivedEl?.value),paidDate=$('disp_paidDate')?.value||'';
+ if(actual!=null&&received!=null&&received>actual){toast('Amount received cannot exceed the actual assignment fee.',true);return}
+ if(received>0&&!paidDate){toast('Enter the date money was received.',true);return}
+ if(milestoneInput.feeReceived&&(actual==null||actual<=0||received<actual||!paidDate)){toast('Mark fee received only after the full actual assignment fee and receipt date are recorded.',true);return}
+ const stage=$('disp_stage')?.value,requiredStage={contracted:'agreementExecuted',deposit:'depositConfirmed',title:'titleOpened',scheduled:'closingScheduled',closed:'transactionClosed'};
+ if(requiredStage[stage]&&!milestoneInput[requiredStage[stage]]){toast('Complete the matching buyer-side milestone before advancing to this stage.',true);return}
+ if(stage==='closed'&&!$('disp_closingDate')?.value){toast('Enter the closing date before marking the buyer transaction closed.',true);return}
  ['sellerContract','assignmentFee','buyerTotal','offerDate','responseDate','counterTotal','stage','depositStatus','titleStatus','depositAmount','depositDate','closingDate','followUp','actualFee','amountReceived','paidDate','notes'].forEach(k=>{const el=$('disp_'+k);if(el)r[k]=['sellerContract','assignmentFee','buyerTotal','counterTotal','depositAmount','actualFee','amountReceived'].includes(k)?(el.value.trim()===''?null:Number(el.value)):el.value});
  document.querySelectorAll('[data-disp-milestone]').forEach(el=>r.milestones[el.dataset.dispMilestone]=el.checked);
  r.updatedAt=Date.now();saveMeta();renderMatchOut();toast('Buyer disposition saved');

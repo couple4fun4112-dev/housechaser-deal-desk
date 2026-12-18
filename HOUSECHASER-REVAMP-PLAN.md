@@ -371,3 +371,13 @@ Validation performed: JavaScript syntax compilation passed after both code updat
 ### Next milestone
 - Acquisition-grade Scout Intelligence: improve source-level verification and freshness tracking, add explicit review of price/acreage/type discrepancies, show source links and observation dates in the acquisition queue, and create a human review gate before any lead is treated as seller-motivated or offer-ready. Then test the full Worker-to-import-to-buyer-match path with a small live county run.
 
+## Version 20: Scout Provenance & Source Review Gate
+- Imported Scout records now retain the provider's available listing/source date (including common `lastSeenDate` and `listedDate` fields), Scout observation timestamp, listing status, buyer attribution, run ID, and buyer-fit result.
+- Deal Inventory displays the buyer attribution and observation/listing dates so a user can distinguish when HouseChaser saw a record from when the provider says the listing was last updated.
+- Acquisition Command Queue now surfaces Scout provenance, source link availability, and a **SOURCE REVIEW REQUIRED** status for Scout-imported leads until the required human checklist item confirming current listing/source availability has been completed.
+- The queue routes those records to the due-diligence review screen before seller identification or offer-preparation actions. The checklist is an operator-entered record, not independent proof that the listing remains active.
+- Validation: inline JavaScript syntax compilation passed. App commit: `f2f260c7ded5c81dbdb1d266c4f142cdebbc3320`. Live browser/Worker/Pages testing remains unverified.
+
+### Next milestone
+- Run an end-to-end controlled test: refresh the Scout configuration, search one configured county for one active buyer, verify the Worker response and imported source fields, confirm buyer-specific matching and fee headroom after underwriting, and ensure the source review gate is first in the acquisition queue. Fix any integration mismatch found before widening the search.
+

@@ -2288,7 +2288,7 @@ function restoreSamples(){
 }
 
 /* ---------- system check ---------- */
-function runSystemCheck(){
+async function runSystemCheck(){
  const checks=[];
  const add=(name,ok,detail,severity='warning')=>checks.push({name,ok:!!ok,detail,severity});
  let storageOK=false,probe='hc_system_probe_'+Date.now();
@@ -2309,6 +2309,16 @@ function runSystemCheck(){
  add('At least one deal has underwriting',underwritten.length>0,underwritten.length+' of '+deals.length+' saved deals contain a positive ARV underwriting record.','warning');
  const scoutDeals=deals.filter(d=>d.scoutRunId||d.scoutBuyerId||d.scoutObservedAt);
  add('Scout provenance is available when imported',scoutDeals.length===0||scoutDeals.every(d=>d.scoutObservedAt||d.scoutRunId),scoutDeals.length?scoutDeals.length+' Scout-imported record(s) found; observation/run metadata present on all.':'No Scout-imported records found yet. This is expected before the first live scout.','warning');
+ let workerOK=false,workerDetail='Scout Worker could not be reached.';
+ try{
+  const response=await fetch(SCOUT_BASE+'/scout/config',{headers:{'Accept':'application/json'}});
+  const config=await response.json().catch(()=>null);
+  const countyCount=Array.isArray(config?.counties)?config.counties.length:Object.keys(config?.counties||{}).length;
+  workerOK=response.ok&&countyCount>0;
+  workerDetail='HTTP '+response.status+' · '+countyCount+' configured counties'+(Array.isArray(config?.propertyTypes)?' · '+config.propertyTypes.length+' property types':'')+'.';
+  if(!response.ok)workerDetail+=' '+(config?.error||'Worker returned an error.');
+ }catch(e){workerDetail='Request failed: '+(e&&e.message?e.message:'network or CORS error')+'.'}
+ add('Live Scout Worker configuration',workerOK,workerDetail,'critical');
  const backupReady=typeof exportData==='function'&&typeof Blob!=='undefined'&&typeof URL!=='undefined'&&typeof URL.createObjectURL==='function';
  add('JSON backup export is available',backupReady,backupReady?'The browser supports the app backup export path. Use Export before testing imports.':'This browser may not support backup downloads.','critical');
  const fails=checks.filter(x=>!x.ok&&x.severity==='critical').length,warns=checks.filter(x=>!x.ok&&x.severity!=='critical').length,passed=checks.filter(x=>x.ok).length;

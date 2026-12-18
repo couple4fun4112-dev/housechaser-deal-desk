@@ -134,3 +134,22 @@ Validation performed: JavaScript syntax compilation passed after each code updat
 - Add deal-specific buyer economics: estimate buyer acquisition basis including assignment fee, distinguish seller ask from target contract price, and calculate a conservative assignment spread from saved underwriting.
 - Add source/evidence fields and freshness tracking for the newly structured property facts.
 - Test create/edit/import/export and matching in an actual browser, including mobile.
+
+
+## Build log — 2026-12-17 — Contract price and buyer acquisition economics
+
+Implemented in `index.html`:
+- Added a separate target contract price field to each property lead. Seller asking price remains separate and is never silently substituted for the user's proposed contract price.
+- Existing records safely normalize with no target contract price until one is entered.
+- Added buyer acquisition economics to the property-to-buyer matching view. It calculates buyer basis as target contract price plus the assignment fee saved in underwriting.
+- Shows investor MAO scenarios at 65%, 70%, and 75% of ARV less entered repairs and closing costs, then compares buyer basis with each scenario.
+- Added a buyer-specific budget check comparing estimated total basis with the buyer's stated maximum purchase budget. It explicitly warns that the buyer's max may or may not include assignment and closing costs, so confirm with the buyer.
+- Missing inputs produce a clear incomplete state. Asking price is not used as a substitute for contract price.
+- The economics view is screening math, not a buyer offer, appraisal, profit guarantee, or complete buyer return model. Buyer-specific financing, holding, resale, and transaction costs are not modeled unless reflected in the underwriting inputs.
+
+Validation performed: JavaScript syntax compilation passed after both code updates. Static checks confirmed the contract price field, normalization, edit form population, buyer basis calculation, 65/70/75 scenarios, and buyer budget check. No browser/device end-to-end test has yet been run.
+
+### Next milestone
+- Add a structured offer worksheet: suggested offer range, seller-facing offer amount, target assignment fee, and buyer-facing total price, with clear separation between estimates and negotiated terms.
+- Add evidence and freshness tracking for ARV, repair estimates, contract price, and buyer budget confirmation.
+- Test lead create/edit, backup/restore, and economics calculations in desktop and mobile browsers.

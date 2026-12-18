@@ -231,3 +231,11 @@ Validation performed: JavaScript syntax compilation passed after both code updat
 - Backup export is version 6 and includes acquisition records; older backups remain compatible.
 - No seller outreach, offer delivery, contract execution, legal review, or closing is automated.
 - JavaScript syntax compilation passed. Browser/device end-to-end testing remains outstanding.
+
+
+## Deal Profit Maximizer
+- Added per-deal exit value, extra holding/finance/resale costs, buyer profit reserve and 65/70/75% MAO screen.
+- Calculates an estimated maximum buyer all-in price and fee headroom using the lowest applicable ceiling, including buyer-stated max when entered.
+- Ranks matched buyers by estimated fee room and distinguishes recorded interest from a profile match.
+- Stored in browser metadata and included in version 7 backups. No automatic fee change, outreach or offer delivery.
+- JavaScript syntax passed; live browser testing outstanding.

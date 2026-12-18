@@ -192,6 +192,7 @@ details summary{cursor:pointer;color:var(--green);padding:6px 0}
 <div class="row">
 <div><label for="f_ask">Asking price ($)</label><input id="f_ask" name="ask" type="number" min="0" step="any" inputmode="decimal"></div>
 <div><label for="f_askNote">Price note (e.g. historical, reduced)</label><input id="f_askNote" name="askNote" maxlength="80"></div>
+<div><label for="f_contractPrice">Target contract price ($)</label><input id="f_contractPrice" type="number" min="0" step="any" inputmode="decimal" placeholder="Your proposed seller contract price"></div>
 <div><label for="f_acres">Acreage</label><input id="f_acres" name="acres" type="number" min="0" step="any" inputmode="decimal"></div>
 <div><label for="f_type">Property type</label><select id="f_type" name="type"></select></div>
 <div><label for="f_status">Status</label><select id="f_status" name="status"></select></div>
@@ -444,7 +445,7 @@ function normDeal(d){
  o.id=(typeof d.id==='string'&&d.id)?d.id:uid();
  o.address=str(d.address).trim();o.location=str(d.location).trim();o.county=str(d.county).trim();
  if(!o.address&&!o.location)return null;
- o.ask=num(d.ask);o.acres=num(d.acres);o.askNote=str(d.askNote);o.units=num(d.units);o.occupancy=str(d.occupancy);o.condition=str(d.condition);o.structure=str(d.structure);
+ o.ask=num(d.ask);o.contractPrice=num(d.contractPrice);o.acres=num(d.acres);o.askNote=str(d.askNote);o.units=num(d.units);o.occupancy=str(d.occupancy);o.condition=str(d.condition);o.structure=str(d.structure);
  o.type=TYPES.includes(d.type)?d.type:'';
  o.source=str(d.source).trim();o.notes=str(d.notes);
  o.status=STATUSES.includes(d.status)?d.status:'New';
@@ -594,7 +595,7 @@ function resetDealForm(){
 function fillDealForm(d){
  editingDeal=d.id;showErrors('dealErr',[]);
  $('f_address').value=d.address;$('f_location').value=d.location;$('f_county').value=d.county;
- $('f_ask').value=d.ask!=null?d.ask:'';$('f_askNote').value=d.askNote;$('f_acres').value=d.acres!=null?d.acres:'';
+ $('f_ask').value=d.ask!=null?d.ask:'';$('f_askNote').value=d.askNote;$('f_contractPrice').value=d.contractPrice??'';$('f_acres').value=d.acres!=null?d.acres:'';
  $('f_type').innerHTML='<option value="">Not set</option>'+TYPES.map(t=>'<option>'+esc(t)+'</option>').join('');$('f_type').value=d.type;
  $('f_status').innerHTML=statusOptions(d.status);
  $('f_units').value=d.units??'';$('f_occupancy').value=d.occupancy||'';$('f_condition').value=d.condition||'';$('f_structure').value=d.structure||'';$('f_source').value=d.source;$('f_notes').value=d.notes;$('f_priority').checked=d.priority;
@@ -618,7 +619,9 @@ function validateDeal(){
   if(!s){errs.push('Source URL must be a valid web address starting with http:// or https://.');bad.push('f_source')}else source=s;
  }
  ['f_address','f_location','f_ask','f_acres','f_source'].forEach(id=>markInvalid(id,bad.includes(id)));
- return {errs,bad,v:{address,location,county:$('f_county').value.trim(),ask,acres,askNote:$('f_askNote').value.trim(),type:$('f_type').value,units,occupancy:$('f_occupancy').value,condition:$('f_condition').value,structure:$('f_structure').value.trim(),source,notes:$('f_notes').value,priority:$('f_priority').checked,status:$('f_status').value}};
+ const contractRaw=$('f_contractPrice').value.trim();let contractPrice=null;if(contractRaw!==''){contractPrice=num(contractRaw);if(contractPrice===null||contractPrice<0||contractPrice>1e10){errs.push('Target contract price must be a number from 0 to 10,000,000,000.');bad.push('f_contractPrice')}}
+ ['f_contractPrice'].forEach(id=>markInvalid(id,bad.includes(id)));
+ return {errs,bad,v:{address,location,county:$('f_county').value.trim(),ask,contractPrice,acres,askNote:$('f_askNote').value.trim(),type:$('f_type').value,units,occupancy:$('f_occupancy').value,condition:$('f_condition').value,structure:$('f_structure').value.trim(),source,notes:$('f_notes').value,priority:$('f_priority').checked,status:$('f_status').value}};
 }
 function setStatus(d,status){
  if(d.status===status)return true;
@@ -1143,6 +1146,18 @@ function interestFormHtml(d){
  +'<label for="i_note">Notes (what the buyer said, terms, conditions)</label><textarea id="i_note" rows="2" maxlength="2000">'+esc(cur.note)+'</textarea>'
  +'<div class="actions"><button class="primary" data-action="save-interest">Save response</button><button data-action="cancel-interest">Cancel</button></div></div>';
 }
+function dealEconomics(d){
+ const contract=num(d.contractPrice),fee=d.uw?num(d.uw.fee):null,arv=d.uw?num(d.uw.arv):null,repairs=d.uw?num(d.uw.repairs)||0:null,costs=d.uw?num(d.uw.costs)||0:null;
+ if(contract==null||fee==null||arv==null||repairs==null||costs==null)return {ready:false,contract,fee,arv,repairs,costs};
+ const basis=contract+fee;
+ const scenarios=[65,70,75].map(p=>{const mao=arv*p/100-repairs-costs;return {p,mao,basis,room:mao-basis}});
+ return {ready:true,contract,fee,arv,repairs,costs,basis,scenarios};
+}
+function economicsHtml(d){
+ const e=dealEconomics(d);
+ if(!e.ready)return '<div class="card"><h3>Buyer acquisition economics</h3><p class="small">Enter a target contract price in the lead and save underwriting with ARV, repairs, closing costs, and assignment fee. Asking price is not automatically treated as your contract price.</p><div class="small">'+(e.contract==null?'Target contract price: missing. ':'Target contract price: '+esc(money(e.contract))+' · ')+(e.fee==null?'Assignment fee: missing. ':'Assignment fee: '+esc(money(e.fee))+' · ')+(e.arv==null?'ARV / underwriting: missing.':'Underwriting saved.')+'</div></div>';
+ return '<div class="card"><h3>Buyer acquisition economics</h3><p class="small">Illustrative investor MAO scenarios. Buyer basis = target contract price + assignment fee. These figures exclude buyer-specific financing, holding, resale, and transaction costs unless already included in your underwriting.</p><div class="facts"><div><b>'+esc(money(e.contract))+'</b><span>Target contract</span></div><div><b>'+esc(money(e.fee))+'</b><span>Assignment fee</span></div><div><b>'+esc(money(e.basis))+'</b><span>Buyer acquisition basis</span></div></div><div class="math">'+e.scenarios.map(x=>'<div><span>'+x.p+'% investor MAO</span><b>'+esc(money(x.mao))+'</b></div><div class="tot"><span>'+(x.room>=0?'Room below MAO':'Above MAO')+'</span><b style="color:'+(x.room>=0?'var(--green)':'var(--red)')+'">'+esc(money(Math.abs(x.room)))+'</b></div>').join('')+'</div></div>';
+}
 function renderMatchOut(){
  const out=$('matchOut');
  const d=deals.find(x=>x.id===ctx.match);
@@ -1156,6 +1171,7 @@ function renderMatchOut(){
   out.innerHTML=h;return;
  }
  const m=computeMatches(d);
+ h+=economicsHtml(d);
  h+='<div class="card possible-box"><h3><span class="badge possible">POSSIBLE MATCHES</span> '+m.fit.length+' buyer profile'+(m.fit.length===1?'':'s')+' fit on paper</h3>'
   +'<div class="warn">Criteria comparison only. These buyers have <b>not</b> been contacted and have <b>not</b> confirmed interest in this property. Price is compared against the seller\'s asking price, not your assignment price.</div>';
  h+=m.fit.length?m.fit.map(ev=>'<div class="card"><div>'+buyerMini(ev.buyer)+'</div><div><span class="badge possible">'+(ev.status==='fit'?'FITS ALL ENTERED CRITERIA':'POSSIBLE - '+ev.unknown+' CRITERIA UNCONFIRMED')+'</span></div>'+chipsHtml(ev)+'<button class="sm" data-action="open-interest" data-buyer="'+esc(ev.buyer.id)+'">Record buyer response</button></div>').join(''):'<p class="muted">No buyer profiles fit this property\'s details.</p>';

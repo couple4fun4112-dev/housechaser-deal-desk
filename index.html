@@ -104,6 +104,7 @@ details summary{cursor:pointer;color:var(--green);padding:6px 0}
 <button class="tab" data-page="match">Buyer Match</button>
 <button class="tab" data-page="approve">Approval</button>
 <button class="tab" data-page="buyers">Buyer Vault</button>
+<button class="tab" data-page="demand">Buyer Demand</button>
 </nav>
 <div id="banner"></div>
 <noscript><div class="err">HouseChaser Deal Desk needs JavaScript enabled.</div></noscript>
@@ -311,6 +312,15 @@ details summary{cursor:pointer;color:var(--green);padding:6px 0}
 <div class="actions"><button class="primary" type="submit" id="buyerSave">Save buyer profile</button><button type="button" id="buyerCancel" class="hidden" data-action="cancel-buyer">Cancel edit</button></div>
 </form><div id="buyerList"></div></div>
 </section>
+
+<!-- BUYER DEMAND -->
+<section id="demand" class="hidden">
+<div class="card"><h2>Buyer Demand Engine</h2><p class="muted">Rank active buyer profiles by how complete and actionable their buy boxes are. Scores measure profile readiness, not proof a buyer will close.</p>
+<div class="grid" id="demandStats"></div>
+<div class="row"><div><label for="demandSearch">Filter by market, buyer, or property type</label><input id="demandSearch" type="search" placeholder="Try Knox County, land, or buyer name"></div><div><label for="demandStatus">Relationship status</label><select id="demandStatus"><option value="Active">Active buyers</option><option value="all">All except do-not-contact</option><option value="Needs qualification">Needs qualification</option><option value="On hold">On hold</option></select></div></div>
+<div id="demandList"></div>
+</div>
+</section>
 </main>
 <div id="toast" role="status" aria-live="polite"></div>
 
@@ -340,7 +350,7 @@ const STATUSES=['New','Researching','Needs recheck','Underwriting','Matching','P
 const TYPES=['Single-family','Land / acreage','Multifamily','Manufactured home','RV park','Other'];
 const METHODS=['Phone call','Text message','Email','In person','Written offer / LOI','Proof of funds received','Other'];
 const INTEREST_STATUS={contacted:'Contacted - awaiting reply',verified:'Verified interest',declined:'Declined'};
-const PAGES=['dashboard','deals','calculator','match','approve','buyers'];
+const PAGES=['dashboard','deals','calculator','match','approve','buyers','demand'];
 const K={deals:'hcDeals',buyers:'hcBuyers',interest:'hcInterest',meta:'hcMeta'};
 const SEEDS=[
 {id:'seed-hurricane-creek',address:'203 Hurricane Creek Dr',location:'Tennessee Ridge, TN',ask:110000,acres:5.12,notes:'5.12 acres; foundation, well, septic and power need verification.',priority:true,sample:true},
@@ -446,7 +456,7 @@ function normBuyer(b){
  o.name=str(b.name).trim();if(!o.name)return null;
  o.market=str(b.market);o.type=str(b.type);o.max=num(b.max);o.criteria=str(b.criteria);
  o.minPrice=num(b.minPrice);o.minAcres=num(b.minAcres);o.maxAcres=num(b.maxAcres);
- o.contact=str(b.contact);o.verified=!!b.verified;o.verifiedNote=str(b.verifiedNote);o.minUnits=num(b.minUnits);o.maxUnits=num(b.maxUnits);o.occupancy=str(b.occupancy);o.condition=str(b.condition);o.structure=str(b.structure);o.pof=str(b.pof||'Not requested');o.buyerStatus=str(b.buyerStatus||'Needs qualification');o.capitalSource=str(b.capitalSource);o.closeCapacity=num(b.closeCapacity);o.closeTimeline=str(b.closeTimeline);o.decisionMaker=str(b.decisionMaker);o.lastVerified=str(b.lastVerified);o.createdAt=num(b.createdAt);
+ o.contact=str(b.contact);o.verified=!!b.verified;o.verifiedNote=str(b.verifiedNote);o.minUnits=num(b.minUnits);o.maxUnits=num(b.maxUnits);o.occupancy=str(b.occupancy);o.condition=str(b.condition);o.structure=str(b.structure);o.pof=str(b.pof||'Not requested');o.buyerStatus=str(b.buyerStatus||'Needs qualification');o.capitalSource=str(b.capitalSource);o.closeCapacity=num(b.closeCapacity);o.closeTimeline=str(b.closeTimeline);o.decisionMaker=str(b.decisionMaker);o.lastVerified=str(b.lastVerified);o.lastContacted=str(b.lastContacted);o.nextFollowUp=str(b.nextFollowUp);o.activities=Array.isArray(b.activities)?b.activities.filter(a=>a&&typeof a==='object').slice(-100).map(a=>({id:str(a.id)||uid(),date:str(a.date),type:str(a.type),note:str(a.note)})):[];o.createdAt=num(b.createdAt);
  return o;
 }
 function normInterest(i){
@@ -869,6 +879,9 @@ function buyerCard(b){
  +'<div class="small">Status: '+esc(b.buyerStatus||'Needs qualification')+' · Proof of funds: '+esc(b.pof||'Not requested')+(b.capitalSource?' · Funding: '+esc(b.capitalSource):'')+(b.closeCapacity!=null?' · Typical capacity: '+esc(money(b.closeCapacity)):'')+(b.closeTimeline?' · Close: '+esc(b.closeTimeline):'')+(b.decisionMaker?' · Decision-maker: '+esc(b.decisionMaker):'')+(b.lastVerified?' · Confirmed: '+esc(b.lastVerified):'')+'</div>'
  +(b.verified&&b.verifiedNote?'<div class="small">Verified via: '+esc(b.verifiedNote)+'</div>':'')
  +'<p class="small" style="white-space:pre-wrap">'+esc(b.criteria||'No criteria notes')+'</p>'
+ +'<div class="small">Last contacted: '+esc(b.lastContacted?fmtDay(b.lastContacted):'Not recorded')+' · Next follow-up: '+esc(b.nextFollowUp?fmtDay(b.nextFollowUp):'Not scheduled')+'</div>'
+ +'<details class="small"><summary>Activity history ('+(b.activities||[]).length+')</summary>'+((b.activities||[]).slice().reverse().slice(0,5).map(a=>'<p><b>'+esc(fmtDay(a.date))+' · '+esc(a.type)+'</b><br>'+esc(a.note||'No notes')+'</p>').join('')||'<p>No activity recorded.</p>')+'</details>'
+ +'<div class="card" data-buyer-card="'+esc(b.id)+'"><b>Log buyer interaction</b><div class="row"><div><label>Interaction</label><select class="buyerActivityType"><option>Phone call</option><option>Text message</option><option>Email</option><option>Meeting</option><option>Buy box confirmed</option><option>Proof of funds reviewed</option><option>Deal feedback</option><option>Other</option></select></div><div><label>Contact date</label><input class="buyerActivityDate" type="date" value="'+todayStr()+'" max="'+todayStr()+'"></div><div><label>Next follow-up</label><input class="buyerFollowUp" type="date" min="'+todayStr()+'" value="'+esc(b.nextFollowUp||'')+'"></div></div><label>What happened / next step</label><textarea class="buyerActivityNote" rows="2" maxlength="1500" placeholder="Record the buyer response, criteria changes, or promised next step"></textarea><button class="sm" data-action="save-buyer-activity" data-id="'+esc(b.id)+'">Save interaction</button></div>'
  +'<div class="actions"><button class="sm" data-action="edit-buyer" data-id="'+esc(b.id)+'">Edit</button><button class="sm danger" data-action="delete-buyer" data-id="'+esc(b.id)+'">Remove</button></div></div>';
 }
 function renderBuyerList(){
@@ -881,6 +894,33 @@ function renderBuyerList(){
 }
 function resetBuyerForm(){editingBuyer='';$('buyerForm').reset();showErrors('buyerErr',[]);$('buyerSave').textContent='Save buyer profile';$('buyerCancel').classList.add('hidden');document.querySelectorAll('#buyerForm [aria-invalid]').forEach(x=>x.removeAttribute('aria-invalid'))}
 RENDER.buyers=function(){renderBuyerList();if(!editingBuyer)resetBuyerForm()};
+function buyerReadiness(b){
+ let score=0,checks=[];
+ const add=(ok,pts,label)=>{if(ok)score+=pts;checks.push({ok,pts,label})};
+ add(b.buyerStatus==='Active',20,'Active relationship');
+ add(!!b.verified,15,'Identity and criteria reviewed');
+ add(b.pof==='Verified',20,'Proof of funds marked verified');
+ add(!!b.market,10,'Target market entered');
+ add(!!b.type,5,'Property type entered');
+ add(b.max!=null||b.closeCapacity!=null,10,'Purchase budget entered');
+ add(!!b.contact,5,'Contact information entered');
+ add(!!b.decisionMaker,5,'Decision-maker identified');
+ add(!!b.lastVerified,5,'Criteria confirmation date entered');
+ add(!!b.closeTimeline,5,'Closing timeline entered');
+ return {score,checks};
+}
+function renderBuyerDemand(){
+ const q=($('demandSearch').value||'').trim().toLowerCase();
+ const status=$('demandStatus').value||'Active';
+ const eligible=buyers.filter(b=>b.buyerStatus!=='Do not contact'&&(status==='all'||b.buyerStatus===status));
+ const rows=eligible.map(b=>({b,readiness:buyerReadiness(b)})).filter(x=>!q||[x.b.name,x.b.market,x.b.type,x.b.capitalSource].join(' ').toLowerCase().includes(q)).sort((a,b)=>b.readiness.score-a.readiness.score||String(a.b.name).localeCompare(String(b.b.name)));
+ const active=buyers.filter(b=>b.buyerStatus==='Active').length;
+ const pof=buyers.filter(b=>b.buyerStatus==='Active'&&b.pof==='Verified').length;
+ const due=buyers.filter(b=>b.buyerStatus==='Active'&&b.nextFollowUp&&b.nextFollowUp<=todayStr()).length;
+ $('demandStats').innerHTML='<div class="card"><div class="muted">Active buyers</div><div class="metric">'+active+'</div></div><div class="card"><div class="muted">Funds marked verified</div><div class="metric">'+pof+'</div></div><div class="card"><div class="muted">Follow-ups due</div><div class="metric">'+due+'</div></div>';
+ $('demandList').innerHTML=rows.length?rows.map((x,i)=>'<div class="card"><div class="row" style="align-items:center;justify-content:space-between"><div><b>#'+(i+1)+' · '+esc(x.b.name)+'</b><div class="small">'+esc(x.b.market||'Market not entered')+' · '+esc(x.b.type||'Type not entered')+'</div></div><div><span class="badge">'+x.readiness.score+'/100 readiness</span></div></div><div class="small">Budget: '+esc(x.b.max!=null?money(x.b.max):x.b.closeCapacity!=null?money(x.b.closeCapacity):'Not entered')+' · Funding: '+esc(x.b.capitalSource||'Not entered')+' · POF: '+esc(x.b.pof||'Not requested')+' · Close: '+esc(x.b.closeTimeline||'Not confirmed')+'</div><div class="chips">'+x.readiness.checks.map(c=>'<span class="chip '+(c.ok?'pass':'unk')+'">'+(c.ok?'✓ ':'○ ')+esc(c.label)+'</span>').join('')+'</div><div class="small">'+(x.b.nextFollowUp?'Next follow-up: '+esc(fmtDay(x.b.nextFollowUp)):'No follow-up scheduled')+'</div><div class="actions"><button class="sm" data-action="edit-buyer" data-id="'+esc(x.b.id)+'">Open buyer profile</button><button class="sm" data-action="copy-buyer-brief" data-id="'+esc(x.b.id)+'">Copy scout brief</button></div></div>').join(''):'<div class="card muted">No buyer profiles match this filter. Add real buyer buy boxes in the Buyer Vault first.</div>';
+}
+RENDER.demand=renderBuyerDemand;
 function submitBuyer(e){
  e.preventDefault();
  const errs=[],bad=[];
@@ -910,6 +950,27 @@ function editBuyer(id){
  $('b_contact').value=b.contact;$('b_status').value=b.buyerStatus||'Needs qualification';$('b_capital').value=b.capitalSource||'';$('b_capacity').value=b.closeCapacity??'';$('b_closeTime').value=b.closeTimeline||'';$('b_minUnits').value=b.minUnits??'';$('b_maxUnits').value=b.maxUnits??'';$('b_occupancy').value=b.occupancy||'';$('b_condition').value=b.condition||'';$('b_structure').value=b.structure||'';$('b_pof').value=b.pof||'Not requested';$('b_decisionMaker').value=b.decisionMaker||'';$('b_lastVerified').value=b.lastVerified||'';$('b_criteria').value=b.criteria;$('b_verified').checked=b.verified;$('b_vnote').value=b.verifiedNote;
  $('buyerSave').textContent='Save changes';$('buyerCancel').classList.remove('hidden');
  $('buyerForm').scrollIntoView({behavior:'smooth',block:'start'});$('b_name').focus();
+}
+function saveBuyerActivity(id,button){
+ const b=buyers.find(x=>x.id===id),card=button.closest('[data-buyer-card]');
+ if(!b||!card)return;
+ const date=card.querySelector('.buyerActivityDate').value;
+ const next=card.querySelector('.buyerFollowUp').value;
+ const type=card.querySelector('.buyerActivityType').value;
+ const note=card.querySelector('.buyerActivityNote').value.trim();
+ if(!date||date>todayStr()){toast('Enter a valid contact date.',true);return}
+ if(next&&next<date){toast('Follow-up date cannot be before the interaction date.',true);return}
+ if(!note){toast('Add a short note about the interaction.',true);return}
+ b.activities=Array.isArray(b.activities)?b.activities:[];
+ b.activities.push({id:uid(),date,type,note});
+ b.activities=b.activities.slice(-100);b.lastContacted=date;b.nextFollowUp=next;
+ saveBuyers();renderBuyerList();renderBuyerDemand();toast('Buyer interaction saved');
+}
+function copyBuyerBrief(id){
+ const b=buyers.find(x=>x.id===id);if(!b)return;
+ const brief=['HOUSECHASER BUYER SCOUT BRIEF','Buyer: '+b.name,'Markets: '+(b.market||'Not specified'),'Property type: '+(b.type||'Not specified'),'Price range: '+(b.minPrice!=null?money(b.minPrice):'Any minimum')+' to '+(b.max!=null?money(b.max):'No max entered'),'Acreage: '+(b.minAcres??'Any')+' to '+(b.maxAcres??'Any'),'Units / pads: '+(b.minUnits??'Any')+' to '+(b.maxUnits??'Any'),'Occupancy: '+(b.occupancy||'Not specified'),'Condition: '+(b.condition||'Not specified'),'Accepted structures: '+(b.structure||'Not confirmed'),'Funding: '+(b.capitalSource||'Not confirmed'),'Typical capacity: '+(b.closeCapacity!=null?money(b.closeCapacity):'Not entered'),'Closing timeline: '+(b.closeTimeline||'Not confirmed'),'Buyer status: '+(b.buyerStatus||'Needs qualification'),'IMPORTANT: These are buyer-stated criteria. Confirm current availability, authority, funding, and terms directly before relying on them.'].join('\n');
+ if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(brief).then(()=>toast('Buyer-specific scout brief copied')).catch(()=>toast('Could not copy. Clipboard permissions may be blocked.',true));
+ else toast('Clipboard unavailable in this browser.',true);
 }
 function deleteBuyer(id){
  const b=buyers.find(x=>x.id===id);if(!b)return;
@@ -1367,6 +1428,8 @@ document.addEventListener('click',e=>{
   case 'delete-comp':deleteComp(id);break;
   case 'use-comps-arv':useCompsForArv();break;
   case 'edit-buyer':editBuyer(id);break;
+  case 'save-buyer-activity':saveBuyerActivity(id,t);break;
+  case 'copy-buyer-brief':copyBuyerBrief(id);break;
   case 'delete-buyer':deleteBuyer(id);break;
   case 'cancel-buyer':resetBuyerForm();break;
   case 'open-interest':interestForm={id:'',buyerId:t.dataset.buyer||''};renderMatchOut();break;
@@ -1407,6 +1470,8 @@ $('fStatus').addEventListener('change',e=>{leadView.status=e.target.value;render
 $('fSort').addEventListener('change',e=>{leadView.sort=e.target.value;renderDealList()});
 $('dealForm').addEventListener('submit',submitDeal);
 $('buyerForm').addEventListener('submit',submitBuyer);
+$('demandSearch').addEventListener('input',renderBuyerDemand);
+$('demandStatus').addEventListener('change',renderBuyerDemand);
 window.addEventListener('error',()=>{toast('Something went wrong. Your saved data is safe - try reloading.',true)});
 window.addEventListener('unhandledrejection',()=>{toast('Something went wrong. Your saved data is safe - try reloading.',true)});
 

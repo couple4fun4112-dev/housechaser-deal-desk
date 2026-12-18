@@ -105,6 +105,7 @@ details summary{cursor:pointer;color:var(--green);padding:6px 0}
 <button class="tab" data-page="approve">Approval</button><button class="tab" data-page="execution">Execution Desk</button><button class="tab" data-page="acquisition">Seller Acquisition</button>
 <button class="tab" data-page="buyers">Buyer Vault</button>
 <button class="tab" data-page="demand">Buyer Demand</button>
+<button class="tab" data-page="performance">Performance &amp; Learning</button>
 </nav>
 <div id="banner"></div>
 <noscript><div class="err">HouseChaser Deal Desk needs JavaScript enabled.</div></noscript>
@@ -329,6 +330,40 @@ details summary{cursor:pointer;color:var(--green);padding:6px 0}
 <div id="demandList"></div>
 </div>
 </section>
+<section id="performance" class="hidden">
+<div class="card"><h2>Performance &amp; Learning Engine</h2><p class="muted">A transaction scorecard built from outcomes you actually record. It does not invent results from sample leads or treat projected fees as earned money.</p>
+<div class="notice"><b>Data rule:</b> only manually logged outcomes count. A closed deal contributes realized assignment fee; cash received is tracked separately. Keep seller and buyer commitments independently documented.</div>
+<div class="grid">
+<div class="card"><div class="muted">Deals logged</div><div class="metric" id="perfLogged">0</div></div>
+<div class="card"><div class="muted">Under contract</div><div class="metric" id="perfContracted">0</div></div>
+<div class="card"><div class="muted">Closed deals</div><div class="metric" id="perfClosed">0</div></div>
+<div class="card"><div class="muted">Realized assignment fees</div><div class="metric" id="perfFees">$0</div></div>
+<div class="card"><div class="muted">Cash received</div><div class="metric" id="perfCash">$0</div></div>
+<div class="card"><div class="muted">Average contract-to-close</div><div class="metric" id="perfDays">Not enough data</div></div>
+</div>
+</div>
+<div class="card"><h3>Log a deal outcome</h3><p class="small muted">Add a dated snapshot whenever a meaningful deal milestone or final outcome changes. Use one record per milestone. The latest record per deal is used for the current pipeline snapshot; closed-fee totals use closed records only.</p>
+<div id="perfErr"></div>
+<div class="row">
+<div><label for="perfDeal">Property / deal *</label><select id="perfDeal"></select></div>
+<div><label for="perfBuyer">Buyer (optional)</label><select id="perfBuyer"></select></div>
+<div><label for="perfStage">Outcome stage *</label><select id="perfStage"><option value="lead">Qualified lead</option><option value="offer">Offer / LOI sent</option><option value="counter">Counter / negotiation</option><option value="contract">Under contract</option><option value="closed">Closed</option><option value="lost">Lost</option><option value="withdrawn">Withdrawn</option></select></div>
+<div><label for="perfDate">Milestone date *</label><input id="perfDate" type="date" value="${todayStr()}"></div>
+</div>
+<div class="row">
+<div><label for="perfContractDate">Contract effective date</label><input id="perfContractDate" type="date"></div>
+<div><label for="perfCloseDate">Closing date</label><input id="perfCloseDate" type="date"></div>
+<div><label for="perfProjected">Projected assignment fee ($)</label><input id="perfProjected" type="number" min="0" step="any" inputmode="decimal"></div>
+<div><label for="perfActual">Actual assignment fee ($)</label><input id="perfActual" type="number" min="0" step="any" inputmode="decimal"></div>
+<div><label for="perfReceived">Cash received ($)</label><input id="perfReceived" type="number" min="0" step="any" inputmode="decimal"></div>
+</div>
+<div class="row"><div><label for="perfReason">Why it fell through (if lost / withdrawn)</label><select id="perfReason"><option value="">Not applicable / not known</option><option>Seller backed out</option><option>Buyer backed out</option><option>Title / ownership issue</option><option>Inspection / repair issue</option><option>Financing / proof of funds</option><option>Numbers did not work</option><option>Contract / legal / compliance issue</option><option>Could not reach decision-maker</option><option>Competing offer</option><option>Other / unknown</option></select></div>
+<div><label for="perfNotes">Notes / feedback (no sensitive bank details)</label><input id="perfNotes" maxlength="1000" placeholder="What happened? What should we learn?"></div></div>
+<div class="actions"><button class="primary" data-action="save-performance-event">Save outcome</button></div>
+</div>
+<div class="card"><h3>Performance breakdown</h3><div id="perfBreakdown"></div></div>
+<div class="card"><div class="row" style="justify-content:space-between;align-items:center"><h3>Outcome history</h3><label for="perfFilter">Filter<select id="perfFilter"><option value="all">All outcomes</option><option value="closed">Closed</option><option value="contract">Under contract</option><option value="lost">Lost</option><option value="withdrawn">Withdrawn</option></select></label></div><div id="perfHistory"></div></div>
+</section>
 </main>
 <div id="toast" role="status" aria-live="polite"></div>
 
@@ -358,7 +393,7 @@ const STATUSES=['New','Researching','Needs recheck','Underwriting','Matching','P
 const TYPES=['Single-family','Land / acreage','Multifamily','Manufactured home','RV park','Other'];
 const METHODS=['Phone call','Text message','Email','In person','Written offer / LOI','Proof of funds received','Other'];
 const INTEREST_STATUS={contacted:'Contacted - awaiting reply',verified:'Verified interest',declined:'Declined'};
-const PAGES=['dashboard','deals','calculator','match','approve','execution','acquisition','buyers','demand'];
+const PAGES=['dashboard','deals','calculator','match','approve','execution','acquisition','buyers','demand','performance'];
 const K={deals:'hcDeals',buyers:'hcBuyers',interest:'hcInterest',negotiations:'hcNegotiations',evidence:'hcEvidence',meta:'hcMeta'};
 const SEEDS=[
 {id:'seed-hurricane-creek',address:'203 Hurricane Creek Dr',location:'Tennessee Ridge, TN',ask:110000,acres:5.12,notes:'5.12 acres; foundation, well, septic and power need verification.',priority:true,sample:true},
@@ -989,6 +1024,55 @@ function buyerReadiness(b){
  add(!!b.closeTimeline,5,'Closing timeline entered');
  return {score,checks};
 }
+
+/* ---------- PERFORMANCE & LEARNING ---------- */
+function performanceEvents(){if(!Array.isArray(meta.performanceEvents))meta.performanceEvents=[];return meta.performanceEvents}
+function normalizePerformanceEvent(e){
+ if(!e||typeof e!=='object'||!e.dealId)return null;
+ const stages=['lead','offer','counter','contract','closed','lost','withdrawn'];
+ if(!stages.includes(e.stage))return null;
+ return {id:str(e.id)||uid(),dealId:str(e.dealId),buyerId:str(e.buyerId),stage:e.stage,date:str(e.date),contractDate:str(e.contractDate),closeDate:str(e.closeDate),projectedFee:num(e.projectedFee),actualFee:num(e.actualFee),received:num(e.received),reason:str(e.reason),notes:str(e.notes),createdAt:num(e.createdAt)||Date.now()};
+}
+function savePerformanceEvent(){
+ const dealId=$('perfDeal').value,buyerId=$('perfBuyer').value,stage=$('perfStage').value,date=$('perfDate').value,contractDate=$('perfContractDate').value,closeDate=$('perfCloseDate').value;
+ const projectedFee=num($('perfProjected').value),actualFee=num($('perfActual').value),received=num($('perfReceived').value),reason=$('perfReason').value,notes=$('perfNotes').value.trim();
+ const errors=[];
+ if(!deals.some(d=>d.id===dealId))errors.push('Choose a property lead.');
+ if(buyerId&&!buyers.some(b=>b.id===buyerId))errors.push('The selected buyer is no longer in the Buyer Vault.');
+ if(!date||date>todayStr())errors.push('Enter a valid milestone date that is not in the future.');
+ if(contractDate&&contractDate>todayStr())errors.push('Contract effective date cannot be in the future.');
+ if(closeDate&&closeDate>todayStr())errors.push('Closing date cannot be in the future.');
+ if(contractDate&&closeDate&&closeDate<contractDate)errors.push('Closing date cannot be earlier than contract effective date.');
+ if(stage==='contract'&&!contractDate)errors.push('Enter the contract effective date for an under-contract outcome.');
+ if(stage==='closed'&&(!contractDate||!closeDate||actualFee===null))errors.push('A closed outcome needs the contract date, closing date, and actual assignment fee (enter 0 if none).');
+ if([projectedFee,actualFee,received].some(v=>v!==null&&v<0))errors.push('Fee and cash amounts cannot be negative.');
+ if(actualFee!==null&&received!==null&&received>actualFee)errors.push('Cash received cannot exceed the actual assignment fee.');
+ $('perfErr').innerHTML=errors.length?'<div class="err"><b>Please fix:</b><ul>'+errors.map(esc).map(x=>'<li>'+x+'</li>').join('')+'</ul></div>':'';
+ if(errors.length)return;
+ const row=normalizePerformanceEvent({id:uid(),dealId,buyerId,stage,date,contractDate,closeDate,projectedFee,actualFee,received,reason,notes,createdAt:Date.now()});
+ const rows=performanceEvents();rows.push(row);meta.performanceEvents=rows.slice(-1000);saveMeta();
+ $('perfActual').value='';$('perfReceived').value='';$('perfNotes').value='';$('perfErr').innerHTML='';
+ renderPerformance();toast('Outcome saved to the learning history');
+}
+function renderPerformance(){
+ const events=performanceEvents().map(normalizePerformanceEvent).filter(e=>e&&deals.some(d=>d.id===e.dealId)&&(!e.buyerId||buyers.some(b=>b.id===e.buyerId)));
+ meta.performanceEvents=events;
+ const byDeal=new Map();events.forEach(e=>{const prev=byDeal.get(e.dealId);if(!prev||((e.date||'')>(prev.date||''))||((e.date||'')===(prev.date||'')&&e.createdAt>prev.createdAt))byDeal.set(e.dealId,e)});
+ const latest=[...byDeal.values()],closed=events.filter(e=>e.stage==='closed'),contracts=latest.filter(e=>e.stage==='contract'),closedLatest=latest.filter(e=>e.stage==='closed');
+ const sum=arr=>arr.reduce((s,e)=>s+(e.actualFee||0),0),cash=closed.reduce((s,e)=>s+(e.received||0),0);
+ const durations=closed.map(e=>e.contractDate&&e.closeDate?Math.round((new Date(e.closeDate+'T00:00:00')-new Date(e.contractDate+'T00:00:00'))/86400000):null).filter(n=>n!==null&&n>=0);
+ $('perfLogged').textContent=latest.length;$('perfContracted').textContent=contracts.length;$('perfClosed').textContent=closedLatest.length;$('perfFees').textContent=money(sum(closed));$('perfCash').textContent=money(cash);$('perfDays').textContent=durations.length?(durations.reduce((a,b)=>a+b,0)/durations.length).toFixed(1)+' days':'Not enough data';
+ const groups={};closed.forEach(e=>{const d=deals.find(x=>x.id===e.dealId);const key=d?(d.type||'Unspecified type'):'Unknown';groups[key]=(groups[key]||0)+(e.actualFee||0)});
+ const groupRows=Object.entries(groups).sort((a,b)=>b[1]-a[1]);
+ $('perfBreakdown').innerHTML=groupRows.length?'<table><thead><tr><th>Property type</th><th>Realized fees</th></tr></thead><tbody>'+groupRows.map(([k,v])=>'<tr><td>'+esc(k)+'</td><td>'+money(v)+'</td></tr>').join('')+'</tbody></table>':'<p class="muted">No closed outcomes recorded yet. Once a deal closes and its actual fee is entered, the learning breakdown appears here.</p>';
+ const filter=$('perfFilter').value||'all',shown=events.slice().sort((a,b)=>(b.date||'').localeCompare(a.date||'')||b.createdAt-a.createdAt).filter(e=>filter==='all'||e.stage===filter);
+ const names={lead:'Qualified lead',offer:'Offer / LOI sent',counter:'Counter / negotiation',contract:'Under contract',closed:'Closed',lost:'Lost',withdrawn:'Withdrawn'};
+ $('perfHistory').innerHTML=shown.length?'<div class="table-wrap"><table><thead><tr><th>Date</th><th>Property</th><th>Buyer</th><th>Outcome</th><th>Projected fee</th><th>Actual fee</th><th>Received</th><th>Learning / reason</th><th></th></tr></thead><tbody>'+shown.map(e=>{const d=deals.find(x=>x.id===e.dealId),b=buyers.find(x=>x.id===e.buyerId);return '<tr><td>'+esc(e.date)+'</td><td>'+esc(d?dealLabel(d):'Deleted deal')+'</td><td>'+esc(b?b.name:'Not recorded')+'</td><td>'+esc(names[e.stage]||e.stage)+'</td><td>'+money(e.projectedFee)+'</td><td>'+money(e.stage==='closed'?e.actualFee:null)+'</td><td>'+money(e.received)+'</td><td>'+esc([e.reason,e.notes].filter(Boolean).join(' · '))+'</td><td><button class="sm danger" data-action="delete-performance-event" data-id="'+esc(e.id)+'">Delete</button></td></tr>'}).join('')+'</tbody></table></div>':'<p class="muted">No outcome records match this filter.</p>';
+ $('perfDeal').innerHTML=deals.map(d=>'<option value="'+esc(d.id)+'">'+esc(dealLabel(d))+'</option>').join('')||'<option value="">No deals available</option>';
+ const prev=$('perfBuyer').value;$('perfBuyer').innerHTML='<option value="">No buyer / not recorded</option>'+buyers.map(b=>'<option value="'+esc(b.id)+'">'+esc(b.name)+'</option>').join('');if(buyers.some(b=>b.id===prev))$('perfBuyer').value=prev;
+}
+RENDER.performance=renderPerformance;
+
 function renderBuyerDemand(){
  const q=($('demandSearch').value||'').trim().toLowerCase();
  const status=$('demandStatus').value||'Active';
@@ -1735,7 +1819,7 @@ function recordDecision(){
 /* ---------- backup ---------- */
 function exportData(){
  try{
-  const data={app:'HouseChaser Deal Desk',version:10,exportedAt:new Date().toISOString(),deals,buyers,interest,negotiations,evidence,executionTasks:executionTasks(),acquisitionRecords:acquisitionRecords(),profitModels:(meta.profitModels||{}),dealIntelligence:(meta.dealIntelligence||{}),offerStrategies:(meta.offerStrategies||{}),dispositionRecords:(meta.dispositionRecords||{}),dispositionSelected:(meta.dispositionSelected||{})};
+  const data={app:'HouseChaser Deal Desk',version:11,exportedAt:new Date().toISOString(),deals,buyers,interest,negotiations,evidence,executionTasks:executionTasks(),acquisitionRecords:acquisitionRecords(),profitModels:(meta.profitModels||{}),dealIntelligence:(meta.dealIntelligence||{}),offerStrategies:(meta.offerStrategies||{}),dispositionRecords:(meta.dispositionRecords||{}),dispositionSelected:(meta.dispositionSelected||{}),performanceEvents:performanceEvents()};
   const blob=new Blob([JSON.stringify(data,null,2)],{type:'application/json'});
   const url=URL.createObjectURL(blob);const a=document.createElement('a');
   a.href=url;a.download='housechaser-backup-'+todayStr()+'.json';document.body.appendChild(a);a.click();
@@ -1757,9 +1841,10 @@ function importData(file){
   const ni=(Array.isArray(data.interest)?data.interest:[]).map(normInterest).filter(Boolean).filter(x=>nd.some(d=>d.id===x.dealId)&&nb.some(b=>b.id===x.buyerId));
   const nn=(Array.isArray(data.negotiations)?data.negotiations:[]).map(normNegotiation).filter(Boolean).filter(x=>nd.some(d=>d.id===x.dealId)&&nb.some(b=>b.id===x.buyerId));
   const ne=(Array.isArray(data.evidence)?data.evidence:[]).map(normEvidence).filter(Boolean).filter(x=>x.subjectType==='buyer'?nb.some(b=>b.id===x.subjectId):nd.some(d=>d.id===x.subjectId));
+  const np=Array.isArray(data.performanceEvents)?data.performanceEvents.map(normalizePerformanceEvent).filter(Boolean).filter(x=>nd.some(d=>d.id===x.dealId)&&(!x.buyerId||nb.some(b=>b.id===x.buyerId))):[];
   const nt=Array.isArray(data.executionTasks)?data.executionTasks.filter(t=>t&&typeof t==='object'&&nd.some(d=>d.id===t.dealId)).map(t=>({id:str(t.id)||uid(),key:str(t.key),dealId:str(t.dealId),code:str(t.code),title:str(t.title),why:str(t.why),priority:t.priority==='high'?'high':'normal',status:t.status==='done'?'done':'open',due:str(t.due),note:str(t.note),createdAt:num(t.createdAt)||Date.now(),completedAt:num(t.completedAt)})):[];
   if(!confirm('Replace ALL current data with this backup ('+nd.length+' leads, '+nb.length+' buyers, '+ni.length+' buyer responses, '+nn.length+' negotiation records, '+ne.length+' evidence records)? This cannot be undone.'))return;
-  deals=nd;buyers=nb;interest=ni;negotiations=nn;evidence=ne;meta.executionTasks=nt;meta.acquisitionRecords=(data.acquisitionRecords&&typeof data.acquisitionRecords==='object')?data.acquisitionRecords:{};meta.profitModels=(data.profitModels&&typeof data.profitModels==='object')?data.profitModels:{};meta.dealIntelligence=(data.dealIntelligence&&typeof data.dealIntelligence==='object')?data.dealIntelligence:{};Object.keys(meta.dealIntelligence).forEach(id=>{if(!nd.some(d=>d.id===id))delete meta.dealIntelligence[id]});meta.offerStrategies=(data.offerStrategies&&typeof data.offerStrategies==='object')?data.offerStrategies:{};Object.keys(meta.offerStrategies).forEach(id=>{if(!nd.some(d=>d.id===id))delete meta.offerStrategies[id]});Object.keys(meta.acquisitionRecords).forEach(id=>{if(!nd.some(d=>d.id===id))delete meta.acquisitionRecords[id]});meta.dispositionRecords=(data.dispositionRecords&&typeof data.dispositionRecords==='object')?data.dispositionRecords:{};Object.keys(meta.dispositionRecords).forEach(did=>{if(!nd.some(d=>d.id===did)){delete meta.dispositionRecords[did];return}if(!meta.dispositionRecords[did]||typeof meta.dispositionRecords[did]!=='object'){delete meta.dispositionRecords[did];return}Object.keys(meta.dispositionRecords[did]).forEach(bid=>{if(!nb.some(b=>b.id===bid))delete meta.dispositionRecords[did][bid]})});meta.dispositionSelected=(data.dispositionSelected&&typeof data.dispositionSelected==='object')?data.dispositionSelected:{};Object.keys(meta.dispositionSelected).forEach(did=>{if(!nd.some(d=>d.id===did)||!nb.some(b=>b.id===meta.dispositionSelected[did]))delete meta.dispositionSelected[did]});meta.seeded=true;
+  deals=nd;buyers=nb;interest=ni;negotiations=nn;evidence=ne;meta.executionTasks=nt;meta.performanceEvents=np;meta.acquisitionRecords=(data.acquisitionRecords&&typeof data.acquisitionRecords==='object')?data.acquisitionRecords:{};meta.profitModels=(data.profitModels&&typeof data.profitModels==='object')?data.profitModels:{};meta.dealIntelligence=(data.dealIntelligence&&typeof data.dealIntelligence==='object')?data.dealIntelligence:{};Object.keys(meta.dealIntelligence).forEach(id=>{if(!nd.some(d=>d.id===id))delete meta.dealIntelligence[id]});meta.offerStrategies=(data.offerStrategies&&typeof data.offerStrategies==='object')?data.offerStrategies:{};Object.keys(meta.offerStrategies).forEach(id=>{if(!nd.some(d=>d.id===id))delete meta.offerStrategies[id]});Object.keys(meta.acquisitionRecords).forEach(id=>{if(!nd.some(d=>d.id===id))delete meta.acquisitionRecords[id]});meta.dispositionRecords=(data.dispositionRecords&&typeof data.dispositionRecords==='object')?data.dispositionRecords:{};Object.keys(meta.dispositionRecords).forEach(did=>{if(!nd.some(d=>d.id===did)){delete meta.dispositionRecords[did];return}if(!meta.dispositionRecords[did]||typeof meta.dispositionRecords[did]!=='object'){delete meta.dispositionRecords[did];return}Object.keys(meta.dispositionRecords[did]).forEach(bid=>{if(!nb.some(b=>b.id===bid))delete meta.dispositionRecords[did][bid]})});meta.dispositionSelected=(data.dispositionSelected&&typeof data.dispositionSelected==='object')?data.dispositionSelected:{};Object.keys(meta.dispositionSelected).forEach(did=>{if(!nd.some(d=>d.id===did)||!nb.some(b=>b.id===meta.dispositionSelected[did]))delete meta.dispositionSelected[did]});meta.seeded=true;
   saveDeals();saveBuyers();saveInterest();saveNegotiations();saveEvidence();saveMeta();
   editingDeal='';editingBuyer='';ctx={uw:'',match:'',approve:''};
   RENDER.dashboard();toast('Backup imported');
@@ -1952,6 +2037,8 @@ document.addEventListener('click',e=>{
   case 'copy-buyer-brief':copyBuyerBrief(id);break;
   case 'load-buyer-scout':loadBuyerIntoScout(id);break;
   case 'delete-buyer':deleteBuyer(id);break;
+  case 'save-performance-event':savePerformanceEvent();break;
+  case 'delete-performance-event':if(confirm('Delete this performance history entry?')){meta.performanceEvents=performanceEvents().filter(x=>x.id!==id);saveMeta();renderPerformance();toast('Outcome entry deleted')}break;
   case 'cancel-buyer':resetBuyerForm();break;
   case 'open-interest':interestForm={id:'',buyerId:t.dataset.buyer||''};renderMatchOut();break;
   case 'edit-interest':interestForm={id:id,buyerId:''};renderMatchOut();break;
@@ -1976,6 +2063,7 @@ document.addEventListener('change',e=>{
  const t=e.target;
  try{
  if(t.id==='importFile'){importData(t.files[0]);t.value='';return}
+ if(t.id==='perfFilter'){renderPerformance();return}
  if(t.id==='acqDeal'){renderAcquisition();return}
  if(t.dataset&&t.dataset.execField){const task=executionTasks().find(x=>x.id===t.dataset.id);if(task){task[t.dataset.execField]=t.value;saveExecutionTasks(executionTasks());if(t.dataset.execField==='due')renderExecution()}return}
  const c=t.dataset&&t.dataset.change;if(!c){if(t.id==='execFilter')renderExecution();return}

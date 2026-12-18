@@ -1978,7 +1978,10 @@ function dispositionCloseoutReview(d,b,r){
  if(stage==='closed'&&!m.transactionClosed)gaps.push('Closed stage requires the transaction-closed milestone');
  if(m.feeReceived&&(actual==null||actual<=0))gaps.push('Enter the actual assignment fee before marking fee received');
  if(m.feeReceived&&received<actual)gaps.push('Fee-received milestone requires the full actual fee to be reconciled');
+ if(received>0&&actual==null)gaps.push('Enter the actual assignment fee before reconciling receipts');
  if(received>0&&!r.paidDate)gaps.push('Enter the date money was received');
+ if(r.paidDate&&r.paidDate>todayStr())gaps.push('Recorded payment date is in the future');
+ if(r.depositDate&&r.depositDate>todayStr())gaps.push('Recorded deposit date is in the future');
  if(actual!=null&&received>actual)gaps.push('Amount received exceeds the recorded actual assignment fee');
  return {ready:gaps.length===0,gaps,actual,received,balance:actual==null?null:Math.max(0,actual-received),milestones:m};
 }
@@ -2021,6 +2024,9 @@ function saveDisposition(){
  const actualEl=$('disp_actualFee'),receivedEl=$('disp_amountReceived'),actual=actualEl?.value.trim()===''?null:num(actualEl?.value),received=receivedEl?.value.trim()===''?0:num(receivedEl?.value),paidDate=$('disp_paidDate')?.value||'';
  if(actual!=null&&received!=null&&received>actual){toast('Amount received cannot exceed the actual assignment fee.',true);return}
  if(received>0&&!paidDate){toast('Enter the date money was received.',true);return}
+ if(received>0&&actual==null){toast('Enter the actual assignment fee before recording a receipt.',true);return}
+ if(paidDate&&paidDate>todayStr()){toast('Payment date cannot be in the future.',true);return}
+ const depositDate=$('disp_depositDate')?.value||'';if(depositDate&&depositDate>todayStr()){toast('Deposit received date cannot be in the future.',true);return}
  if(milestoneInput.feeReceived&&(actual==null||actual<=0||received<actual||!paidDate)){toast('Mark fee received only after the full actual assignment fee and receipt date are recorded.',true);return}
  const stage=$('disp_stage')?.value,requiredStage={contracted:'agreementExecuted',deposit:'depositConfirmed',title:'titleOpened',scheduled:'closingScheduled',closed:'transactionClosed'};
  if(requiredStage[stage]&&!milestoneInput[requiredStage[stage]]){toast('Complete the matching buyer-side milestone before advancing to this stage.',true);return}

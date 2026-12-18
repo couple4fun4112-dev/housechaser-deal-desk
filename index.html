@@ -386,7 +386,7 @@ details summary{cursor:pointer;color:var(--green);padding:6px 0}
 <div><label for="perfNotes">Notes / feedback (no sensitive bank details)</label><input id="perfNotes" maxlength="1000" placeholder="What happened? What should we learn?"></div></div>
 <div class="actions"><button class="primary" data-action="save-performance-event">Save outcome</button></div>
 </div>
-<div class="card"><h3>Performance breakdown</h3><div id="perfBreakdown"></div></div>
+<div class="card"><h3>Performance breakdown</h3><div id="perfBreakdown"></div></div><div class="card"><h3>HouseChaser Intelligence &amp; Learning</h3><p class="small muted">Descriptive analysis of outcomes you actually log. It excludes sample/demo deals, labels missing attribution, and does not claim causation or predict future closings.</p><div id="learningIntelligence"></div></div>
 <div class="card"><div class="row" style="justify-content:space-between;align-items:center"><h3>Outcome history</h3><label for="perfFilter">Filter<select id="perfFilter"><option value="all">All outcomes</option><option value="closed">Closed</option><option value="contract">Under contract</option><option value="lost">Lost</option><option value="withdrawn">Withdrawn</option></select></label></div><div id="perfHistory"></div></div>
 </section>
 <section id="systemcheck" class="hidden">
@@ -1406,8 +1406,42 @@ function savePerformanceEvent(){
  $('perfActual').value='';$('perfReceived').value='';$('perfNotes').value='';$('perfErr').innerHTML='';
  renderPerformance();toast('Outcome saved to the learning history');
 }
+function learningLatestEvents(){
+ const valid=performanceEvents().map(normalizePerformanceEvent).filter(e=>e&&deals.some(d=>d.id===e.dealId&&!d.sample)&&(!e.buyerId||buyers.some(b=>b.id===e.buyerId)));
+ const byDeal=new Map();
+ valid.forEach(e=>{const p=byDeal.get(e.dealId);if(!p||(e.date||'')>(p.date||'')||((e.date||'')===(p.date||'')&&e.createdAt>p.createdAt))byDeal.set(e.dealId,e)});
+ return {events:valid,latest:[...byDeal.values()]};
+}
+function learningCounty(d){
+ if(d.county)return d.county.replace(/ county$/i,'');
+ const m=String(d.location||'').match(/([^,]+?)\s+County\b/i);
+ return m?m[1]:'Not recorded';
+}
+function learningGroupTable(rows,title){
+ if(!rows.length)return '<h4>'+esc(title)+'</h4><p class="small muted">No attributable outcome records yet.</p>';
+ return '<h4>'+esc(title)+'</h4><div class="table-wrap"><table><thead><tr><th>Segment</th><th>Deals</th><th>Contracted</th><th>Closed</th><th>Close rate</th><th>Realized fees</th><th>Avg. fee / close</th></tr></thead><tbody>'+rows.map(x=>'<tr><td>'+esc(x.name)+'</td><td>'+x.total+'</td><td>'+x.contracts+'</td><td>'+x.closed+'</td><td>'+(x.total?(100*x.closed/x.total).toFixed(0)+'%':'—')+'</td><td>'+money(x.fees)+'</td><td>'+(x.closed?money(x.fees/x.closed):'—')+'</td></tr>').join('')+'</tbody></table></div>';
+}
+function renderLearningIntelligence(){
+ const el=$('learningIntelligence');if(!el)return;
+ const pack=learningLatestEvents(),events=pack.events,latest=pack.latest;
+ const activeDeals=latest.map(e=>({e,d:deals.find(x=>x.id===e.dealId)})).filter(x=>x.d);
+ const segment=(nameOf,rows)=>{const map=new Map();rows.forEach(x=>{const key=nameOf(x)||'Not recorded';if(!map.has(key))map.set(key,{name:key,total:0,contracts:0,closed:0,fees:0});const v=map.get(key);v.total++;if(['contract','closed'].includes(x.e.stage))v.contracts++;if(x.e.stage==='closed'){v.closed++;v.fees+=x.e.actualFee||0}});return [...map.values()].sort((a,b)=>b.closed-a.closed||b.fees-a.fees||b.total-a.total)};
+ const sourceRows=segment(x=>x.d.scoutImported?'RentCast Scout':(x.d.source||'Not recorded'),activeDeals);
+ const countyRows=segment(x=>learningCounty(x.d),activeDeals);
+ const typeRows=segment(x=>x.d.type||'Not recorded',activeDeals);
+ const sellerRows=segment(x=>{const s=acquisitionRecords()[x.d.id]?.seller||{};return s.motivationStatus||s.timeline||'Not recorded'},activeDeals);
+ const buyersMap=new Map();
+ activeDeals.forEach(x=>{const b=buyers.find(y=>y.id===x.e.buyerId);if(!b)return;const k=b.id;if(!buyersMap.has(k))buyersMap.set(k,{name:b.name,total:0,contracts:0,closed:0,fees:0});const v=buyersMap.get(k);v.total++;if(['contract','closed'].includes(x.e.stage))v.contracts++;if(x.e.stage==='closed'){v.closed++;v.fees+=x.e.actualFee||0}});
+ const buyerRows=[...buyersMap.values()].sort((a,b)=>b.closed-a.closed||b.fees-a.fees||b.total-a.total);
+ const stages=['lead','offer','counter','contract','closed','lost','withdrawn'],labels={lead:'Qualified lead',offer:'Offer sent',counter:'Counter / negotiation',contract:'Under contract',closed:'Closed',lost:'Lost',withdrawn:'Withdrawn'};
+ const counts=stages.map(stage=>({stage,count:new Set(events.filter(e=>e.stage===stage).map(e=>e.dealId)).size}));
+ const lostMap=new Map();latest.filter(e=>['lost','withdrawn'].includes(e.stage)).forEach(e=>{const k=e.reason||'Reason not recorded';lostMap.set(k,(lostMap.get(k)||0)+1)});
+ const lostRows=[...lostMap.entries()].sort((a,b)=>b[1]-a[1]);
+ const minimum=2,credible=sourceRows.concat(countyRows,typeRows,sellerRows,buyerRows).filter(x=>x.total>=minimum&&x.closed>0).length;
+ el.innerHTML='<div class="facts"><div><b>'+latest.length+'</b><span>Non-sample deals with outcomes</span></div><div><b>'+counts.find(x=>x.stage==='contract').count+'</b><span>Deals ever recorded under contract</span></div><div><b>'+counts.find(x=>x.stage==='closed').count+'</b><span>Deals ever recorded closed</span></div><div><b>'+credible+'</b><span>Segments with 2+ deals and a close</span></div></div><h4>Outcome funnel · unique deals ever recorded at each stage</h4><div class="facts">'+counts.map(x=>'<div><b>'+x.count+'</b><span>'+labels[x.stage]+'</span></div>').join('')+'</div>'+learningGroupTable(sourceRows,'Results by lead source')+learningGroupTable(countyRows,'Results by county')+learningGroupTable(typeRows,'Results by property type')+learningGroupTable(sellerRows,'Results by recorded seller situation')+learningGroupTable(buyerRows,'Results by buyer')+'<h4>Recorded lost / withdrawn reasons</h4>'+(lostRows.length?'<ul>'+lostRows.map(x=>'<li>'+esc(x[0])+': '+x[1]+'</li>').join('')+'</ul>':'<p class="small muted">No lost or withdrawn reasons recorded yet.</p>')+'<div class="notice"><b>How to use this:</b> Record every meaningful milestone, select the buyer involved, and enter the actual fee only after closing. Segment rates are descriptive, not proof a source, county, seller profile or buyer caused the result. Segments with fewer than two deals are too thin to guide strategy. Missing source, county, seller or buyer attribution stays visible as “Not recorded.”</div>';
+}
 function renderPerformance(){
- const events=performanceEvents().map(normalizePerformanceEvent).filter(e=>e&&deals.some(d=>d.id===e.dealId)&&(!e.buyerId||buyers.some(b=>b.id===e.buyerId)));
+ const events=performanceEvents().map(normalizePerformanceEvent).filter(e=>e&&deals.some(d=>d.id===e.dealId&&!d.sample)&&(!e.buyerId||buyers.some(b=>b.id===e.buyerId)));
  meta.performanceEvents=events;
  const byDeal=new Map();events.forEach(e=>{const prev=byDeal.get(e.dealId);if(!prev||((e.date||'')>(prev.date||''))||((e.date||'')===(prev.date||'')&&e.createdAt>prev.createdAt))byDeal.set(e.dealId,e)});
  const latest=[...byDeal.values()],closed=latest.filter(e=>e.stage==='closed'),contracts=latest.filter(e=>e.stage==='contract'),closedLatest=closed;
@@ -1417,6 +1451,7 @@ function renderPerformance(){
  const groups={};closed.forEach(e=>{const d=deals.find(x=>x.id===e.dealId);const key=d?(d.type||'Unspecified type'):'Unknown';groups[key]=(groups[key]||0)+(e.actualFee||0)});
  const groupRows=Object.entries(groups).sort((a,b)=>b[1]-a[1]);
  $('perfBreakdown').innerHTML=groupRows.length?'<table><thead><tr><th>Property type</th><th>Realized fees</th></tr></thead><tbody>'+groupRows.map(([k,v])=>'<tr><td>'+esc(k)+'</td><td>'+money(v)+'</td></tr>').join('')+'</tbody></table>':'<p class="muted">No closed outcomes recorded yet. Once a deal closes and its actual fee is entered, the learning breakdown appears here.</p>';
+ renderLearningIntelligence();
  const filter=$('perfFilter').value||'all',shown=events.slice().sort((a,b)=>(b.date||'').localeCompare(a.date||'')||b.createdAt-a.createdAt).filter(e=>filter==='all'||e.stage===filter);
  const names={lead:'Qualified lead',offer:'Offer / LOI sent',counter:'Counter / negotiation',contract:'Under contract',closed:'Closed',lost:'Lost',withdrawn:'Withdrawn'};
  $('perfHistory').innerHTML=shown.length?'<div class="table-wrap"><table><thead><tr><th>Date</th><th>Property</th><th>Buyer</th><th>Outcome</th><th>Projected fee</th><th>Actual fee</th><th>Received</th><th>Learning / reason</th><th></th></tr></thead><tbody>'+shown.map(e=>{const d=deals.find(x=>x.id===e.dealId),b=buyers.find(x=>x.id===e.buyerId);return '<tr><td>'+esc(e.date)+'</td><td>'+esc(d?dealLabel(d):'Deleted deal')+'</td><td>'+esc(b?b.name:'Not recorded')+'</td><td>'+esc(names[e.stage]||e.stage)+'</td><td>'+money(e.projectedFee)+'</td><td>'+money(e.stage==='closed'?e.actualFee:null)+'</td><td>'+money(e.received)+'</td><td>'+esc([e.reason,e.notes].filter(Boolean).join(' · '))+'</td><td><button class="sm danger" data-action="delete-performance-event" data-id="'+esc(e.id)+'">Delete</button></td></tr>'}).join('')+'</tbody></table></div>':'<p class="muted">No outcome records match this filter.</p>';

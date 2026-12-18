@@ -1541,7 +1541,8 @@ function readinessHtml(d,b){
 
 function profitModel(d){
  if(!meta.profitModels||typeof meta.profitModels!=='object')meta.profitModels={};
- if(!meta.profitModels[d.id])meta.profitModels[d.id]={exitValue:d.uw?num(d.uw.arv):null,extraCosts:0,profitFloor:25000,screenPct:70,updatedAt:null};
+ if(!meta.profitModels[d.id])meta.profitModels[d.id]={exitValue:d.uw?num(d.uw.arv):null,extraCosts:0,profitFloor:25000,screenPct:70,targetPct:90,floorPct:50,updatedAt:null};
+ const m0=meta.profitModels[d.id];if(m0.targetPct==null)m0.targetPct=90;if(m0.floorPct==null)m0.floorPct=50;
  const m=meta.profitModels[d.id];
  if(m.exitValue==null&&d.uw&&num(d.uw.arv)!=null)m.exitValue=num(d.uw.arv);
  return m;
@@ -1556,17 +1557,28 @@ function profitMaxForBuyer(d,b,m){
  const allInCap=Math.min(ruleCap,profitCap,...(buyerCap==null?[]:[buyerCap]));
  return {ready:true,contract,exit,repairs,baseCosts,extra,floor,pct,ruleCap,profitCap,buyerCap,allInCap,feeCeiling:allInCap-contract,projectedProfit:exit-(contract+Math.max(0,allInCap-contract))-repairs-baseCosts-extra};
 }
+function feeNegotiationPlan(calc,m){
+ if(!calc.ready)return {ready:false};
+ const ceiling=calc.feeCeiling;
+ if(ceiling<=0)return {ready:true,viable:false,ceiling,ask:0,target:0,floor:0};
+ const targetPct=Math.min(100,Math.max(50,num(m.targetPct)||90));
+ const floorPct=Math.min(targetPct,Math.max(0,num(m.floorPct)??50));
+ const ask=ceiling;
+ const target=Math.min(ask,Math.round(ceiling*targetPct/100/100)*100);
+ const floor=Math.min(target,Math.round(ceiling*floorPct/100/100)*100);
+ return {ready:true,viable:true,ceiling,ask,target,floor,targetPct,floorPct,projectedBuyerProfit:calc.exit-(calc.contract+target)-calc.repairs-calc.baseCosts-calc.extra};
+}
 function profitMaxHtml(d){
  const m=profitModel(d),x=profitMaxForBuyer(d,{max:null},m);
  const eligible=computeMatches(d).fit;
  const ranked=eligible.map(ev=>({buyer:ev.buyer,calc:profitMaxForBuyer(d,ev.buyer,m),ev})).filter(x=>x.calc.ready).sort((a,b)=>b.calc.feeCeiling-a.calc.feeCeiling);
  const field=(label,key,val)=>'<div><label>'+label+'<input data-profit="'+key+'" type="number" min="0" step="any" value="'+esc(val??'')+'"></label></div>';
  let h='<div class="card" id="profitMax"><h3>💰 Deal Profit Maximizer</h3><p class="small">Find the highest defensible fee after protecting the buyer’s economics. Uses your saved target contract, ARV, repairs and costs, plus buyer-specific stated price caps. These are estimates, not offers or commitments.</p>';
- h+='<div class="grid">'+field('Investor exit / resale value ($)','exitValue',m.exitValue)+field('Additional holding, finance &amp; resale costs ($)','extraCosts',m.extraCosts)+field('Buyer minimum profit reserve ($)','profitFloor',m.profitFloor)+'</div><div class="row"><div><label>Investor MAO screen</label><select data-profit="screenPct"><option value="65"'+(Number(m.screenPct)===65?' selected':'')+'>65% conservative</option><option value="70"'+(Number(m.screenPct)===70?' selected':'')+'>70% working</option><option value="75"'+(Number(m.screenPct)===75?' selected':'')+'>75% loose</option></select></div><div class="actions"><button class="primary" data-action="save-profit-model">Save profit assumptions</button></div></div>';
+ h+='<div class="grid">'+field('Investor exit / resale value ($)','exitValue',m.exitValue)+field('Additional holding, finance &amp; resale costs ($)','extraCosts',m.extraCosts)+field('Buyer minimum profit reserve ($)','profitFloor',m.profitFloor)+field('Target fee as % of maximum supportable fee','targetPct',m.targetPct)+field('Walk-away floor as % of maximum fee','floorPct',m.floorPct)+'</div><div class="row"><div><label>Investor MAO screen</label><select data-profit="screenPct"><option value="65"'+(Number(m.screenPct)===65?' selected':'')+'>65% conservative</option><option value="70"'+(Number(m.screenPct)===70?' selected':'')+'>70% working</option><option value="75"'+(Number(m.screenPct)===75?' selected':'')+'>75% loose</option></select></div><div class="actions"><button class="primary" data-action="save-profit-model">Save profit assumptions</button></div></div>';
  if(!x.ready)h+='<p class="warn">Enter target seller contract price and save ARV, repairs and costs in underwriting to calculate a fee ceiling.</p>';
- else h+='<div class="facts"><div><b>'+esc(money(x.ruleCap))+'</b><span>'+x.pct+'% MAO ceiling before assignment</span></div><div><b>'+esc(money(x.profitCap))+'</b><span>Exit value less costs and profit reserve</span></div><div><b>'+esc(money(x.feeCeiling))+'</b><span>Property-level fee room before buyer cap</span></div></div>';
+ else {const plan=feeNegotiationPlan(x,m);h+='<div class="facts"><div><b>'+esc(money(x.ruleCap))+'</b><span>'+x.pct+'% MAO ceiling before assignment</span></div><div><b>'+esc(money(x.profitCap))+'</b><span>Exit value less costs and profit reserve</span></div><div><b>'+esc(money(x.feeCeiling))+'</b><span>Property-level maximum fee room</span></div></div><div class="notice"><b>Negotiation guidance</b><p class="small">Opening ask: '+(plan.viable?esc(money(plan.ask)):'No positive fee room')+' · Target fee: '+esc(money(plan.target))+' · Walk-away floor: '+esc(money(plan.floor))+'</p><p class="small">These are starting positions derived from your assumptions, not market-validated pricing or a guarantee a buyer will accept. Confirm the buyer&#39;s actual all-in cap and all transaction costs before quoting.</p></div>'}
  h+='<h4>Buyer-specific fee ceilings</h4>';
- if(ranked.length)h+=ranked.slice(0,8).map((v,i)=>'<div class="math"><div><span>'+(i+1)+'. '+esc(v.buyer.name)+'</span><b>'+esc(money(v.calc.feeCeiling))+'</b></div><div class="small">All-in buyer ceiling: '+esc(money(v.calc.allInCap))+' · Stated max: '+(v.calc.buyerCap==null?'Not entered':esc(money(v.calc.buyerCap)))+' · Possible match only, interest: '+(interest.some(z=>z.dealId===d.id&&z.buyerId===v.buyer.id&&z.status==='verified')?'recorded':'not verified')+'</div></div>').join('');
+ if(ranked.length)h+=ranked.slice(0,8).map((v,i)=>{const plan=feeNegotiationPlan(v.calc,m);return '<div class="math"><div><span>'+(i+1)+'. '+esc(v.buyer.name)+'</span><b>'+esc(money(v.calc.feeCeiling))+' max fee</b></div><div class="small">Recommended opening ask: '+(plan.viable?esc(money(plan.ask)):'No positive fee room')+' · Target: '+esc(money(plan.target))+' · Walk-away floor: '+esc(money(plan.floor))+' · Buyer profit at target: '+(plan.viable?esc(money(plan.projectedBuyerProfit)):'Not viable')+'</div><div class="small">All-in buyer ceiling: '+esc(money(v.calc.allInCap))+' · Stated max: '+(v.calc.buyerCap==null?'Not entered':esc(money(v.calc.buyerCap)))+' · Property-specific verified interest: '+(interest.some(z=>z.dealId===d.id&&z.buyerId===v.buyer.id&&z.status==='verified')?'recorded':'not verified')+'</div></div>'}).join('');
  else h+='<p class="muted small">No matched buyer with enough saved financial inputs yet. Add qualified buyer profiles and complete underwriting.</p>';
  h+='<p class="small muted">Fee ceiling formula: the lower of (1) exit value × selected MAO percentage minus repairs, saved costs and extra costs, (2) exit value minus those costs and the buyer profit reserve, and (3) the buyer’s stated max when entered, less seller contract price. Buyer max must be confirmed as an all-in limit. Financing terms, taxes, title, insurance and market-specific expenses must be included in costs where applicable.</p></div>';
  return h;
@@ -1575,7 +1587,7 @@ function saveProfitModel(){
  const id=ctx.match,d=deals.find(z=>z.id===id);if(!d)return;
  const m=profitModel(d);
  document.querySelectorAll('[data-profit]').forEach(el=>m[el.dataset.profit]=num(el.value));
- if(m.exitValue==null||m.exitValue<=0||m.extraCosts==null||m.extraCosts<0||m.profitFloor==null||m.profitFloor<0||![65,70,75].includes(m.screenPct)){toast('Enter a positive exit value, non-negative costs and profit reserve, and a valid screen.',true);return}
+ if(m.exitValue==null||m.exitValue<=0||m.extraCosts==null||m.extraCosts<0||m.profitFloor==null||m.profitFloor<0||![65,70,75].includes(m.screenPct)||m.targetPct==null||m.targetPct<50||m.targetPct>100||m.floorPct==null||m.floorPct<0||m.floorPct>m.targetPct){toast('Enter valid exit value, costs, profit reserve, target percentage (50-100), and floor percentage (0 through target).',true);return}
  m.updatedAt=Date.now();saveMeta();renderMatchOut();toast('Profit assumptions saved');
 }
 

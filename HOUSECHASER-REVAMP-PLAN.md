@@ -393,3 +393,11 @@ Validation performed: JavaScript syntax compilation passed after both code updat
 - App commit: 27216fcb4988e3977cb32df21ea18c91a9c69817.
 - Follow-up test-readiness refinement: System Check now performs a browser-originated request to the configured Scout Worker's `/scout/config` endpoint and reports HTTP status plus configured county count. This is the first live connectivity/CORS probe; it does not yet validate listing search results or RentCast filtering.
 - Latest app commit: 0dd7b5ec9c4c47e84e0fad9609fa43b168ee95bd.
+
+
+## Version 22 - Safe Sample Data Cleanup
+- Added a System Check control that counts clearly marked sample deal records and allows an operator to remove only records marked `sample:true` or with IDs beginning `seed-`.
+- Cleanup removes linked deal interest, negotiations, deal evidence, performance events, execution tasks, and deal-keyed acquisition/disposition/underwriting strategy metadata.
+- Real buyer profiles, buyer evidence, and non-sample deal records are preserved. The app asks for confirmation before deletion.
+- JavaScript syntax compilation passed. Runtime cleanup against a browser profile remains to be tested; export a backup before using the control.
+- App commit: 35715f40a6524564b77c3acd80295edb68914a31.

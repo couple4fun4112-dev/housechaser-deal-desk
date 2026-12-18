@@ -466,3 +466,13 @@ Validation performed: JavaScript syntax compilation passed after both code updat
 - No predictive model or causal claim is made. Segments with fewer than two deals are flagged by the explanatory threshold and should not drive strategy. Actual fees count only when logged as closed outcomes.
 - JavaScript syntax compilation passed. Browser rendering, live user data behavior and deployment have not been independently tested.
 - App commit: `bf9d4ed3971f312c824932924fc62ff756f3e5ff`.
+
+
+## Version 29: Buyer Demand Intelligence & Target Prioritization (December 17, 2026)
+- Added Buyer Demand Intelligence above the Buyer-First Target Board.
+- Builds market/property-type demand segments from active buyer profiles and displays buyer counts, profiles with readiness >=70, POF marked verified, and highest stated budget. Market strings are tokenized using the existing geography parser; unrecognized or broad markets remain labeled as entered rather than geocoded.
+- Adds buyer priority ranking using 55% of existing buyer profile-readiness score plus documented active status, POF marker, logged closed-deal history and verified property-specific response history. Displays logged closed deals, realized fees and verified responses.
+- One-click target actions load the selected buyer's buy-box filters into the existing multi-county Live Scout workflow. The existing scout search still requires an exact configured county match and imports only criteria-fit/possible candidates with provenance.
+- Ranking is a transparent operational prioritization heuristic, not proof of current capital, buyer authority, present interest, or predicted closing probability. POF and profile verification markers must be independently refreshed by the operator.
+- JavaScript syntax compilation passed. Browser rendering, real buyer data, county selection, Worker requests and live deployment have not been independently tested.
+- App commit: `f925666ac435e614b8f4619bd244101a35a5d67f`.

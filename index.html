@@ -107,6 +107,7 @@ details summary{cursor:pointer;color:var(--green);padding:6px 0}
 <button class="tab" data-page="demand">Buyer Demand</button>
 <button class="tab" data-page="performance">Performance &amp; Learning</button>
 <button class="tab" data-page="transactions">Transaction Center</button>
+<button class="tab" data-page="systemcheck">System Check</button>
 </nav>
 <div id="banner"></div>
 <noscript><div class="err">HouseChaser Deal Desk needs JavaScript enabled.</div></noscript>
@@ -388,6 +389,11 @@ details summary{cursor:pointer;color:var(--green);padding:6px 0}
 <div class="card"><h3>Performance breakdown</h3><div id="perfBreakdown"></div></div>
 <div class="card"><div class="row" style="justify-content:space-between;align-items:center"><h3>Outcome history</h3><label for="perfFilter">Filter<select id="perfFilter"><option value="all">All outcomes</option><option value="closed">Closed</option><option value="contract">Under contract</option><option value="lost">Lost</option><option value="withdrawn">Withdrawn</option></select></label></div><div id="perfHistory"></div></div>
 </section>
+<section id="systemcheck" class="hidden">
+<div class="card"><h2>System Check &amp; Test Readiness</h2><p class="muted">Run a local health check before live testing. These checks inspect the records saved in this browser. They do not verify property facts, seller authority, buyer funds, title, or live provider availability.</p>
+<div class="row" style="align-items:center;justify-content:space-between"><div><div class="metric" id="sysSummary">Not run yet</div><div class="small muted" id="sysWhen">Run the check to inspect this browser's HouseChaser data.</div></div><button class="primary" data-action="system-check-run">Run system check</button></div><div id="sysResults" class="stack"><div class="notice">No checks have been run in this session.</div></div></div>
+<div class="grid"><div class="card"><div class="muted">Saved deals</div><div class="metric" id="sysDeals">—</div></div><div class="card"><div class="muted">Buyer profiles</div><div class="metric" id="sysBuyers">—</div></div><div class="card"><div class="muted">Buyer responses</div><div class="metric" id="sysInterest">—</div></div><div class="card"><div class="muted">Evidence records</div><div class="metric" id="sysEvidence">—</div></div></div>
+<div class="card"><h3>Before the first live deal</h3><ul><li>Confirm Worker configuration loads and one county search returns provider data.</li><li>Verify a returned listing's address, status, source date, and source link independently.</li><li>Underwrite one real lead with supported comps, repair scope, costs, and buyer profit requirements.</li><li>Confirm a real buyer's current buy box and property-specific interest directly.</li><li>Have local counsel review the acquisition, assignment, disclosure, and marketing process for the transaction's state.</li></ul><p class="small muted">A successful local system check is not a live integration test. It does not send messages or make offers.</p></div></section>
 </main>
 <div id="toast" role="status" aria-live="polite"></div>
 
@@ -417,7 +423,7 @@ const STATUSES=['New','Researching','Needs recheck','Underwriting','Matching','P
 const TYPES=['Single-family','Land / acreage','Multifamily','Manufactured home','RV park','Other'];
 const METHODS=['Phone call','Text message','Email','In person','Written offer / LOI','Proof of funds received','Other'];
 const INTEREST_STATUS={contacted:'Contacted - awaiting reply',verified:'Verified interest',declined:'Declined'};
-const PAGES=['dashboard','deals','calculator','match','approve','execution','acquisition','buyers','demand','performance','transactions'];
+const PAGES=['dashboard','deals','calculator','match','approve','execution','acquisition','buyers','demand','performance','transactions','systemcheck'];
 const K={deals:'hcDeals',buyers:'hcBuyers',interest:'hcInterest',negotiations:'hcNegotiations',evidence:'hcEvidence',meta:'hcMeta'};
 const SEEDS=[
 {id:'seed-hurricane-creek',address:'203 Hurricane Creek Dr',location:'Tennessee Ridge, TN',ask:110000,acres:5.12,notes:'5.12 acres; foundation, well, septic and power need verification.',priority:true,sample:true},
@@ -2281,6 +2287,39 @@ function restoreSamples(){
  deals=add.concat(deals);saveDeals();RENDER.dashboard();toast(add.length+' sample record'+(add.length===1?'':'s')+' restored');
 }
 
+/* ---------- system check ---------- */
+function runSystemCheck(){
+ const checks=[];
+ const add=(name,ok,detail,severity='warning')=>checks.push({name,ok:!!ok,detail,severity});
+ let storageOK=false,probe='hc_system_probe_'+Date.now();
+ try{localStorage.setItem(probe,'ok');storageOK=localStorage.getItem(probe)==='ok';localStorage.removeItem(probe)}catch(e){try{localStorage.removeItem(probe)}catch(_){}}
+ add('Browser storage is writable',storageOK,storageOK?'A temporary test value was saved, read, and removed.':'Storage is blocked or unavailable. Export backups frequently.','critical');
+ const duplicateIds=rows=>{const ids=rows.map(x=>x&&x.id).filter(Boolean);return ids.length-new Set(ids).size};
+ const dupDeals=duplicateIds(deals),dupBuyers=duplicateIds(buyers);
+ add('Deal IDs are unique',dupDeals===0,dupDeals?dupDeals+' duplicate deal ID(s) found.':'No duplicate deal IDs found.',dupDeals?'critical':'warning');
+ add('Buyer IDs are unique',dupBuyers===0,dupBuyers?dupBuyers+' duplicate buyer ID(s) found.':'No duplicate buyer IDs found.',dupBuyers?'critical':'warning');
+ const dealIds=new Set(deals.map(x=>x.id)),buyerIds=new Set(buyers.map(x=>x.id));
+ const orphanInterest=interest.filter(x=>!dealIds.has(x.dealId)||!buyerIds.has(x.buyerId)).length;
+ const orphanEvidence=evidence.filter(x=>x.subjectType==='buyer'?!buyerIds.has(x.subjectId):!dealIds.has(x.subjectId)).length;
+ add('Buyer responses link to saved records',orphanInterest===0,orphanInterest?orphanInterest+' response(s) point to a missing deal or buyer.':'All saved buyer responses have matching deal and buyer records.',orphanInterest?'critical':'warning');
+ add('Evidence records link to saved records',orphanEvidence===0,orphanEvidence?orphanEvidence+' evidence record(s) point to a missing subject.':'All saved evidence records have a matching deal or buyer.',orphanEvidence?'critical':'warning');
+ const activeBuyers=buyers.filter(b=>b.buyerStatus==='Active'),readyBuyers=activeBuyers.filter(b=>b.market&&b.type);
+ add('Active buyers have basic buy boxes',activeBuyers.length===0||readyBuyers.length===activeBuyers.length,activeBuyers.length?readyBuyers.length+' of '+activeBuyers.length+' active buyers have both market and property type recorded.':'No active buyers yet. Add a real buyer before buyer-first scouting.','warning');
+ const underwritten=deals.filter(d=>d.uw&&num(d.uw.arv)>0);
+ add('At least one deal has underwriting',underwritten.length>0,underwritten.length+' of '+deals.length+' saved deals contain a positive ARV underwriting record.','warning');
+ const scoutDeals=deals.filter(d=>d.scoutRunId||d.scoutBuyerId||d.scoutObservedAt);
+ add('Scout provenance is available when imported',scoutDeals.length===0||scoutDeals.every(d=>d.scoutObservedAt||d.scoutRunId),scoutDeals.length?scoutDeals.length+' Scout-imported record(s) found; observation/run metadata present on all.':'No Scout-imported records found yet. This is expected before the first live scout.','warning');
+ const backupReady=typeof exportData==='function'&&typeof Blob!=='undefined'&&typeof URL!=='undefined'&&typeof URL.createObjectURL==='function';
+ add('JSON backup export is available',backupReady,backupReady?'The browser supports the app backup export path. Use Export before testing imports.':'This browser may not support backup downloads.','critical');
+ const fails=checks.filter(x=>!x.ok&&x.severity==='critical').length,warns=checks.filter(x=>!x.ok&&x.severity!=='critical').length,passed=checks.filter(x=>x.ok).length;
+ $('sysSummary').textContent=fails?fails+' critical issue(s)':warns?passed+' passed · '+warns+' item(s) to prepare':passed+' checks passed';
+ $('sysWhen').textContent='Checked '+new Date().toLocaleString()+' · Local browser data only';
+ $('sysDeals').textContent=deals.length;$('sysBuyers').textContent=buyers.length;$('sysInterest').textContent=interest.length;$('sysEvidence').textContent=evidence.length;
+ $('sysResults').innerHTML=checks.map(c=>'<div class="row" style="align-items:flex-start;gap:10px;border-bottom:1px solid var(--line);padding:10px 0"><div style="min-width:28px;font-weight:800;color:'+(c.ok?'var(--good)':c.severity==='critical'?'var(--bad)':'var(--warn)')+'">'+(c.ok?'PASS':c.severity==='critical'?'FAIL':'CHECK')+'</div><div style="flex:1"><b>'+esc(c.name)+'</b><div class="small muted">'+esc(c.detail)+'</div></div></div>').join('');
+ toast(fails?'System check found critical issues.':'System check complete.');
+}
+RENDER.systemcheck=()=>{if(!$('sysWhen').textContent.includes('Checked')){$('sysDeals').textContent=deals.length;$('sysBuyers').textContent=buyers.length;$('sysInterest').textContent=interest.length;$('sysEvidence').textContent=evidence.length}};
+
 /* ---------- events ---------- */
 loadScoutConfig();
 document.addEventListener('click',e=>{
@@ -2289,6 +2328,7 @@ document.addEventListener('click',e=>{
  if(t.dataset.page&&!t.dataset.action){go(t.dataset.page);return}
  const id=t.dataset.id,a=t.dataset.action;
  switch(a){
+  case 'system-check-run':runSystemCheck();break;
   case 'scout-live-run':runScoutAndImport();break;
    case 'run-scout':{const p=scoutTaskPrompt();navigator.clipboard.writeText(p).then(()=>{$('scoutImportStatus').textContent='Scout task copied. Paste it into ChatGPT and request web research; return the JSON here to import.';toast('Scout task copied to clipboard');}).catch(()=>{$('scoutJson').value=p;$('scoutImportStatus').textContent='Scout task displayed in the import box. Copy it and run in ChatGPT.';toast('Scout task displayed in import box');});break;}
   case 'import-scout-batch':loadScoutBatch001();importScoutLeads();break;

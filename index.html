@@ -98,16 +98,16 @@ details summary{cursor:pointer;color:var(--green);padding:6px 0}
 <header><div class="brand">HOUSECHASER</div><h1>Deal Desk</h1><p>Find the deal. Prove the numbers. Match the buyer.</p></header>
 <main>
 <nav aria-label="Main navigation">
-<button class="tab active" data-page="dashboard">Dashboard</button>
-<button class="tab" data-page="deals">Deal Inventory</button>
-<button class="tab" data-page="calculator">Wholesale Calculator</button>
-<button class="tab" data-page="match">Buyer Match</button>
-<button class="tab" data-page="approve">Approval</button><button class="tab" data-page="execution">Execution Desk</button><button class="tab" data-page="acquisition">Seller Acquisition</button>
-<button class="tab" data-page="buyers">Buyer Vault</button>
-<button class="tab" data-page="demand">Buyer Demand</button>
-<button class="tab" data-page="performance">Performance &amp; Learning</button>
-<button class="tab" data-page="transactions">Transaction Center</button>
-<button class="tab" data-page="systemcheck">System Check</button>
+<button type="button" class="tab active" data-page="dashboard">Dashboard</button>
+<button type="button" class="tab" data-page="deals">Deal Inventory</button>
+<button type="button" class="tab" data-page="calculator">Wholesale Calculator</button>
+<button type="button" class="tab" data-page="match">Buyer Match</button>
+<button type="button" class="tab" data-page="approve">Approval</button><button type="button" class="tab" data-page="execution">Execution Desk</button><button type="button" class="tab" data-page="acquisition">Seller Acquisition</button>
+<button type="button" class="tab" data-page="buyers">Buyer Vault</button>
+<button type="button" class="tab" data-page="demand">Buyer Demand</button>
+<button type="button" class="tab" data-page="performance">Performance &amp; Learning</button>
+<button type="button" class="tab" data-page="transactions">Transaction Center</button>
+<button type="button" class="tab" data-page="systemcheck">System Check</button>
 </nav>
 <div id="banner"></div>
 <noscript><div class="err">HouseChaser Deal Desk needs JavaScript enabled.</div></noscript>
@@ -2812,6 +2812,17 @@ function removeSampleRecords(){
  toast('Sample records removed. Real records preserved.');
 }
 
+/* ---------- resilient primary navigation ---------- */
+const primaryNav=document.querySelector('nav[aria-label="Main navigation"]');
+if(primaryNav){
+ primaryNav.addEventListener('click',e=>{
+  const tab=e.target.closest('button.tab[data-page]');
+  if(!tab)return;
+  e.preventDefault();
+  e.stopImmediatePropagation();
+  go(tab.dataset.page);
+ },true);
+}
 /* ---------- events ---------- */
 loadScoutConfig();
 document.addEventListener('click',e=>{

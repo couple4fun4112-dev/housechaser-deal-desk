@@ -1538,7 +1538,7 @@ function recordDecision(){
 /* ---------- backup ---------- */
 function exportData(){
  try{
-  const data={app:'HouseChaser Deal Desk',version:3,exportedAt:new Date().toISOString(),deals,buyers,interest,meta};
+  let buyerProspects=[];try{buyerProspects=JSON.parse(localStorage.getItem('hcBuyerProspects')||'[]')}catch(_){}\n   const data={app:'HouseChaser Deal Desk',version:4,exportedAt:new Date().toISOString(),deals,buyers,interest,buyerProspects,meta};
   const blob=new Blob([JSON.stringify(data,null,2)],{type:'application/json'});
   const url=URL.createObjectURL(blob);const a=document.createElement('a');
   a.href=url;a.download='housechaser-backup-'+todayStr()+'.json';document.body.appendChild(a);a.click();
@@ -1557,8 +1557,8 @@ function importData(file){
   if(!data||typeof data!=='object'||!Array.isArray(data.deals)){toast('That file does not look like a HouseChaser backup.',true);return}
   const nd=data.deals.map(normDeal).filter(Boolean);
   const nb=(Array.isArray(data.buyers)?data.buyers:[]).map(normBuyer).filter(Boolean);
-  const ni=(Array.isArray(data.interest)?data.interest:[]).map(normInterest).filter(Boolean).filter(x=>nd.some(d=>d.id===x.dealId)&&nb.some(b=>b.id===x.buyerId));
-  if(!confirm('Replace ALL current data with this backup ('+nd.length+' leads, '+nb.length+' buyers, '+ni.length+' buyer responses)? This cannot be undone.'))return;
+  const ni=(Array.isArray(data.interest)?data.interest:[]).map(normInterest).filter(Boolean).filter(x=>nd.some(d=>d.id===x.dealId)&&nb.some(b=>b.id===x.buyerId));\n   const np=Array.isArray(data.buyerProspects)?data.buyerProspects.filter(x=>x&&typeof x==='object'&&x.name&&x.source):[];
+  if(!confirm('Replace ALL current data with this backup ('+nd.length+' leads, '+nb.length+' buyers, '+np.length+' buyer prospects, '+ni.length+' buyer responses)? This cannot be undone.'))return;
   deals=nd;buyers=nb;interest=ni;meta=(data.meta&&typeof data.meta==='object'&&!Array.isArray(data.meta))?data.meta:{};meta.seeded=true;
   saveDeals();saveBuyers();saveInterest();saveMeta();
   editingDeal='';editingBuyer='';ctx={uw:'',match:'',approve:''};

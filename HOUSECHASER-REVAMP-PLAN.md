@@ -173,3 +173,18 @@ Validation performed: JavaScript syntax compilation passed after both code updat
 - Add a structured offer worksheet: suggested offer range, seller-facing offer amount, target assignment fee, and buyer-facing total price, with clear separation between estimates and negotiated terms.
 - Add evidence and freshness tracking for ARV, repair estimates, contract price, and buyer budget confirmation.
 - Test lead create/edit, backup/restore, and economics calculations in desktop and mobile browsers.
+
+
+### Buyer Negotiation & Disposition Desk
+- Added a deal-specific negotiation log inside the property-to-buyer Match view.
+- Records the selected buyer, negotiation stage (offer sent, counter received, terms accepted, declined, follow-up needed, closed), seller contract price, buyer total price, target assignment fee, date, next follow-up, contact method, and notes.
+- Keeps seller contract price, buyer total price, and assignment fee as distinct fields. Shows the arithmetic difference between buyer total and seller contract price and flags when it does not reconcile with the recorded fee.
+- Adds closing guardrails to verify written terms, assignability, title, earnest money, inspection period, closing date, and buyer funds. The tool does not send offers, accept terms, sign contracts, or represent a buyer as committed.
+- Negotiation history is stored locally under `hcNegotiations`, separate from lead, buyer, and buyer-interest records.
+- Backup export now includes negotiation history (version 3). Import remains backward-compatible with older backups that do not contain negotiation records.
+- JavaScript syntax compilation passed after implementation. No browser/device end-to-end test has yet been run, so test saving records, backup/restore, and mobile layout before relying on it for a live transaction.
+
+### Next milestone
+- Add evidence/freshness tracking for ARV, repair estimates, contract price, buyer budget confirmation, and proof-of-funds review.
+- Add a buyer-facing deal packet preview with only verified facts and clearly labeled estimates, plus a clean print/share workflow.
+- Test lead create/edit, underwriting, buyer matching, negotiation save, backup/restore, and mobile/desktop browser behavior.

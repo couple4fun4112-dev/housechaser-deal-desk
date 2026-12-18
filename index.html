@@ -1241,7 +1241,7 @@ function dealBuyerReadiness(d,b){
   const diff=(num(ng.buyerTotal)||0)-(num(ng.sellerContract)||0);
   if(ng.sellerContract==null||ng.buyerTotal==null||ng.assignmentFee==null)blockers.push('Latest negotiation is missing price or fee fields');
   else if(Math.abs(diff-ng.assignmentFee)>1)blockers.push('Latest negotiation price spread does not reconcile to recorded fee');
-  if(ng.stage==='declined')blockers.push('Buyer negotiation is marked declined');
+  if(ng.stage==='rejected')blockers.push('Buyer negotiation is marked rejected');
   if(ng.stage!=='accepted'&&ng.stage!=='closed')warnings.push('Latest negotiation stage: '+ng.stage);
  }else warnings.push('No negotiation terms logged for this buyer');
  if(!review.decision||review.decision!=='approve')warnings.push('Human deal approval has not been recorded');

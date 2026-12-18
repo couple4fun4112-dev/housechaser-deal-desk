@@ -2627,8 +2627,6 @@ document.addEventListener('click',e=>{
   case 'tx-packet':printExecutionPacket(id);break;
   case 'tx-command-open':{const page=t.dataset.target||'acquisition';if(page==='acquisition'){go('acquisition');$('acqDeal').value=id;renderAcquisition()}else if(page==='calculator'){go('calculator',id)}else if(page==='match'){go('match',id)}else if(page==='approve'){go('approve',id)}else go(page);break;}
   case 'tx-acquisition':{const id=t.dataset.id;go('acquisition');$('acqDeal').value=id;renderAcquisition();break}
-  case 'tx-acquisition':{const id=t.dataset.id;go('acquisition');$('acqDeal').value=id;renderAcquisition();break}
-  case 'tx-disposition':{const id=t.dataset.id;ctx.match=id;go('match',id);break}
   case 'tx-disposition':{const id=t.dataset.id;ctx.match=id;go('match',id);break}
   case 'tx-execution':go('execution');break;
   case 'tx-performance':go('performance');$('perfDeal').value=t.dataset.id;break;

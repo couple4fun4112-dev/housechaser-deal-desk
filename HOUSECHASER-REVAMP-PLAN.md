@@ -422,3 +422,14 @@ Validation performed: JavaScript syntax compilation passed after both code updat
 - This is a structured operator interview record, not proof of ownership, authority, seller motivation, occupancy, liens, or property condition. Verify material facts independently and use local counsel for transaction-specific requirements.
 - JavaScript syntax compilation passed. Browser persistence, rendering, and live deployment still require end-to-end browser testing.
 - App commit: `e7def19ed2a4324d6b84c47f9b991918f5b5e689`.
+
+
+## Version 25: Seller Conversion Engine (December 17, 2026)
+- Added a Seller Conversion Engine card inside each Acquisition file.
+- Builds a conversation outline with a respectful opener, discovery questions, motivation-aware discussion angle, offer discussion guardrails, and follow-up prompt. The angle changes only from seller notes/reason text entered by the operator; it does not infer a verified hardship or motivation.
+- Calculates the maximum seller contract price that preserves an entered or derivable target assignment fee, using saved underwriting, the profit screen, costs/reserve, and the strongest currently matching buyer profile's stated cap where available. If no buyer match is available, it can show only the generic underwriting ceiling and clearly does not represent verified buyer interest.
+- Calculates a planning opening offer from the seller's recorded price expectation and an editable concession assumption (default 5%, adjustable 0–30%), capped at the target-fee contract ceiling. The concession is a user planning assumption, not market evidence. If the target fee exceeds buyer economics, the engine suppresses the offer estimate and surfaces the gap.
+- Includes editable target assignment fee and follow-up interval. Can copy the seller conversation plan or place the calculated opening into the existing offer-price field for human review. Applying the opening also sets the suggested seller follow-up date; it does not send a message or deliver an offer.
+- The plan is not a valuation, market-validated offer, seller acceptance prediction, legal contract, or proof of buyer commitment. Confirm ownership/authority, title, contract rights, buyer interest/funds, repair costs, exit value, and applicable legal requirements independently.
+- JavaScript syntax compilation passed after the feature and safety refinement. Browser rendering/persistence, real deal calculations, clipboard, and live deployment have not been independently exercised.
+- App commits: `ecc320ee935436cb31c6837860e12413162aaaf0`, `93b1ee8cafd4cdd03f4b252731d9ba546eec7db9`.

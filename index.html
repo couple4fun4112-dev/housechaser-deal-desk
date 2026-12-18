@@ -600,6 +600,18 @@ function loadAll(){
  meta=readKey(K.meta,{});if(!meta||typeof meta!=='object'||Array.isArray(meta))meta={};
  const d=readKey(K.deals,[]);deals=(Array.isArray(d)?d:[]).map(normDeal).filter(Boolean);
  const b=readKey(K.buyers,[]);buyers=(Array.isArray(b)?b:[]).map(normBuyer).filter(Boolean);
+ // Import previously researched Close CRM prospects as unqualified leads, never as verified buyers.
+ const prospectSeeds=[
+  {name:'Fogelman Properties',market:'Tennessee / Southeast - exact counties to confirm',type:'Multifamily',buyerStatus:'Needs qualification',criteria:'Close CRM research prospect only. Public portfolio fit noted; current acquisition buy box, price/unit range, assignment acceptance, decision-maker and proof of funds NOT confirmed.',source:'Close CRM prospect lead'},
+  {name:'Lion Real Estate Group',market:'Tennessee / Sun Belt - exact counties to confirm',type:'Multifamily',buyerStatus:'Needs qualification',criteria:'Close CRM research prospect only. Tennessee/Sun Belt multifamily fit noted; current buy box, unit/price range, assignment acceptance, decision-maker and proof of funds NOT confirmed.',source:'Close CRM prospect lead'},
+  {name:'Elmington',market:'Tennessee / Sun Belt - exact counties to confirm',type:'Multifamily',buyerStatus:'Needs qualification',criteria:'Close CRM research prospect only. Multifamily / build-to-rent platform fit noted; current buy box, unit/price range, assignment acceptance, decision-maker and proof of funds NOT confirmed.',source:'Close CRM prospect lead'},
+  {name:'Freeman Webb Company',market:'Tennessee / Southeast - exact counties to confirm',type:'Multifamily',buyerStatus:'Needs qualification',criteria:'Close CRM research prospect only. Multifamily acquisition/management fit noted; current buy box, unit/price range, assignment acceptance, decision-maker and proof of funds NOT confirmed.',source:'Close CRM prospect lead'},
+  {name:'Carter-Haston',market:'Tennessee / Southeast - exact counties to confirm',type:'Multifamily',buyerStatus:'Needs qualification',criteria:'Close CRM research prospect only. Nashville-based multifamily platform fit noted; current buy box, unit/price range, assignment acceptance, decision-maker and proof of funds NOT confirmed.',source:'Close CRM prospect lead'},
+  {name:'Urban Equities Capital Management',market:'Tennessee / Nashville and other confirmed markets',type:'Multifamily',minUnits:120,buyerStatus:'Needs qualification',criteria:'Close CRM research prospect only. Public company profile indicates 120+ unit apartment focus; verify current thresholds, price range, markets, assignment acceptance, decision-maker and proof of funds.',source:'Close CRM prospect lead'}
+ ];
+ const existingBuyerNames=new Set(buyers.map(x=>x.name.toLowerCase()));
+ let importedProspects=0;
+ prospectSeeds.forEach(p=>{if(!existingBuyerNames.has(p.name.toLowerCase())){buyers.push(normBuyer(Object.assign({id:uid(),createdAt:Date.now(),verified:false,pof:'Not requested'},p)));existingBuyerNames.add(p.name.toLowerCase());importedProspects++}});
  const i=readKey(K.interest,[]);interest=(Array.isArray(i)?i:[]).map(normInterest).filter(Boolean);
  const ng=readKey(K.negotiations,[]);negotiations=(Array.isArray(ng)?ng:[]).map(normNegotiation).filter(Boolean);
  const ev=readKey(K.evidence,[]);evidence=(Array.isArray(ev)?ev:[]).map(normEvidence).filter(Boolean);
@@ -1921,7 +1933,7 @@ function evaluate(b,d){
 }
 function computeMatches(d){
  // Respect buyer relationship controls: on-hold and do-not-contact profiles never enter matching.
- const eligible=buyers.filter(b=>!['On hold','Do not contact'].includes(b.buyerStatus));
+ const eligible=buyers.filter(b=>b.buyerStatus==='Active'&&b.verified===true&&b.market&&b.type&&((num(b.max)||0)>0||String(b.criteria||'').trim()));
  const all=eligible.map(b=>evaluate(b,d));
  const rank=x=>x.status==='fit'?0:1;
  return {fit:all.filter(x=>x.status==='fit'||x.status==='possible').sort((a,b)=>rank(a)-rank(b)||a.unknown-b.unknown||buyerReadiness(b.buyer).score-buyerReadiness(a.buyer).score||(b.buyer.closeCapacity||b.buyer.max||0)-(a.buyer.closeCapacity||a.buyer.max||0)),excluded:all.filter(x=>x.status==='excluded'),nocrit:all.filter(x=>x.status==='nocrit')};

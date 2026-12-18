@@ -391,3 +391,5 @@ Validation performed: JavaScript syntax compilation passed after both code updat
 - The page is explicit that local checks do not establish live Worker availability, listing truth, seller authority, proof of funds, title status, legal compliance, or transaction completion.
 - Static JavaScript syntax compilation passed after the change. Browser interaction and live integration tests remain outstanding.
 - App commit: 27216fcb4988e3977cb32df21ea18c91a9c69817.
+- Follow-up test-readiness refinement: System Check now performs a browser-originated request to the configured Scout Worker's `/scout/config` endpoint and reports HTTP status plus configured county count. This is the first live connectivity/CORS probe; it does not yet validate listing search results or RentCast filtering.
+- Latest app commit: 0dd7b5ec9c4c47e84e0fad9609fa43b168ee95bd.

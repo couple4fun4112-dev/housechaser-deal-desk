@@ -2315,7 +2315,7 @@ function runSystemCheck(){
  $('sysSummary').textContent=fails?fails+' critical issue(s)':warns?passed+' passed · '+warns+' item(s) to prepare':passed+' checks passed';
  $('sysWhen').textContent='Checked '+new Date().toLocaleString()+' · Local browser data only';
  $('sysDeals').textContent=deals.length;$('sysBuyers').textContent=buyers.length;$('sysInterest').textContent=interest.length;$('sysEvidence').textContent=evidence.length;
- $('sysResults').innerHTML=checks.map(c=>'<div class="row" style="align-items:flex-start;gap:10px;border-bottom:1px solid var(--line);padding:10px 0"><div style="min-width:28px;font-weight:800;color:'+(c.ok?'var(--good)':c.severity==='critical'?'var(--bad)':'var(--warn)')+'">'+(c.ok?'PASS':c.severity==='critical'?'FAIL':'CHECK')+'</div><div style="flex:1"><b>'+esc(c.name)+'</b><div class="small muted">'+esc(c.detail)+'</div></div></div>').join('');
+ $('sysResults').innerHTML=checks.map(c=>'<div class="row" style="align-items:flex-start;gap:10px;border-bottom:1px solid var(--line);padding:10px 0"><div style="min-width:28px;font-weight:800;color:'+(c.ok?'var(--green)':c.severity==='critical'?'var(--red)':'var(--amber)')+'">'+(c.ok?'PASS':c.severity==='critical'?'FAIL':'CHECK')+'</div><div style="flex:1"><b>'+esc(c.name)+'</b><div class="small muted">'+esc(c.detail)+'</div></div></div>').join('');
  toast(fails?'System check found critical issues.':'System check complete.');
 }
 RENDER.systemcheck=()=>{if(!$('sysWhen').textContent.includes('Checked')){$('sysDeals').textContent=deals.length;$('sysBuyers').textContent=buyers.length;$('sysInterest').textContent=interest.length;$('sysEvidence').textContent=evidence.length}};

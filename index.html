@@ -399,6 +399,30 @@ details summary{cursor:pointer;color:var(--green);padding:6px 0}
 <div id="toast" role="status" aria-live="polite"></div>
 
 <script>
+/* Independent recovery layer: keeps navigation usable and exposes startup errors. */
+(function(){
+  function report(message){
+    var box=document.getElementById('hcEmergencyError');
+    if(!box){
+      box=document.createElement('div');
+      box.id='hcEmergencyError';
+      box.style.cssText='position:fixed;z-index:99999;left:10px;right:10px;bottom:10px;padding:12px;background:#3a1717;color:#fff;border:2px solid #ff7777;border-radius:10px;font:14px/1.4 Arial,sans-serif;max-height:35vh;overflow:auto';
+      document.body.appendChild(box);
+    }
+    box.textContent='HouseChaser startup error: '+message;
+  }
+  window.addEventListener('error',function(e){report((e.message||'Script error')+(e.filename?' | '+e.filename.split('/').pop():'')+(e.lineno?' | line '+e.lineno:''));});
+  window.addEventListener('unhandledrejection',function(e){var r=e.reason;report(r&&r.message?r.message:String(r||'Unhandled promise rejection'));});
+  document.addEventListener('click',function(e){
+    var tab=e.target.closest&&e.target.closest('button.tab[data-page]');
+    if(!tab)return;
+    var page=tab.getAttribute('data-page');
+    document.querySelectorAll('main > section[id]').forEach(function(section){section.classList.toggle('hidden',section.id!==page);});
+    document.querySelectorAll('nav .tab[data-page]').forEach(function(button){button.classList.toggle('active',button===tab);});
+  },true);
+})();
+</script>
+<script>
 (function(){
 'use strict';
 /* ---------- helpers ---------- */

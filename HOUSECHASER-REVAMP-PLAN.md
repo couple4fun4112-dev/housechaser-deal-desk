@@ -211,3 +211,12 @@ Validation performed: JavaScript syntax compilation passed after both code updat
 - Uses freshness windows: 90 days for ARV and repairs; 30 days for seller contract price, buyer budget, proof-of-funds review, and buyer criteria verification.
 - Distinguishes blocking items from review warnings; never auto-approves, sends offers, or claims legal/funding verification. Even a fully clear result is only "READY FOR HUMAN DISPOSITION REVIEW."
 - Existing records remain intact; no schema or storage migration required.
+
+
+## Deal Execution Command Center
+- Added an Execution Desk page with persistent per-deal action tasks.
+- Seeds next-step tasks from lead status, underwriting, repair evidence, buyer fit/interest, and approval state.
+- Tracks open/completed/overdue tasks, due dates, notes, priority, and completion timestamps.
+- Provides direct navigation from tasks to Buyer Match, Due Diligence, and lead editing.
+- Tasks are stored in browser metadata and included in version 5 JSON backups/imports; older backups remain compatible.
+- Tasks are prompts for operator work, not proof that work occurred. No seller/buyer contact, offer sending, contract execution, or legal approval is automated.

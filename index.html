@@ -1416,7 +1416,7 @@ function offerStrategyRecord(d){
  return meta.offerStrategies[d.id];
 }
 function offerStrategyCalc(d){
- const r=offerStrategyRecord(d),pm=profitModel(d),base=profitMaxForBuyer(d,{max:null},pm);
+ const r=offerStrategyRecord(d),pm=profitModel(d),base=profitMaxForBuyer(Object.assign({},d,{contractPrice:0}),{max:null},pm);
  const ask=num(d.ask),targetFee=Math.max(0,num(r.targetFee)||0),buffer=Math.max(0,Math.min(40,num(r.bufferPct)||0));
  if(!base.ready)return {ready:false,record:r,ask,targetFee,buffer};
  const maxSeller=base.allInCap-targetFee;

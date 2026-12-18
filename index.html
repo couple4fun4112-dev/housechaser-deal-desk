@@ -1271,7 +1271,7 @@ function renderBuyerDemand(){
 }
 function renderBuyerTargetBoard(){
  const active=buyers.filter(b=>b.buyerStatus==='Active');
- const liveDeals=deals.filter(d=>!['Closed','Lost','Withdrawn'].includes(d.status));
+ const liveDeals=deals.filter(d=>d.status!=='Passed');
  const candidates=[];
  active.forEach(b=>{
   const scored=liveDeals.map(d=>({d,ev:evaluate(b,d)})).filter(x=>x.ev.status==='fit'||x.ev.status==='possible');

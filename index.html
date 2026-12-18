@@ -1153,6 +1153,13 @@ function dealEconomics(d){
  const scenarios=[65,70,75].map(p=>{const mao=arv*p/100-repairs-costs;return {p,mao,basis,room:mao-basis}});
  return {ready:true,contract,fee,arv,repairs,costs,basis,scenarios};
 }
+function buyerEconomicsHtml(b,d){
+ const e=dealEconomics(d);
+ if(!e.ready)return '<div class="small">Buyer budget check: complete the property economics above first.</div>';
+ if(b.max==null)return '<div class="small">Buyer budget check: no maximum purchase budget entered.</div>';
+ const within=e.basis<=b.max;
+ return '<div class="small"><b>Buyer budget check:</b> '+esc(money(e.basis))+' estimated total basis vs '+esc(money(b.max))+' stated max '+(within?'<span class="badge verified">Within stated cap</span>':'<span class="badge declined">Over stated cap</span>')+'. Confirm whether buyer max includes assignment and closing costs.</div>';
+}
 function economicsHtml(d){
  const e=dealEconomics(d);
  if(!e.ready)return '<div class="card"><h3>Buyer acquisition economics</h3><p class="small">Enter a target contract price in the lead and save underwriting with ARV, repairs, closing costs, and assignment fee. Asking price is not automatically treated as your contract price.</p><div class="small">'+(e.contract==null?'Target contract price: missing. ':'Target contract price: '+esc(money(e.contract))+' · ')+(e.fee==null?'Assignment fee: missing. ':'Assignment fee: '+esc(money(e.fee))+' · ')+(e.arv==null?'ARV / underwriting: missing.':'Underwriting saved.')+'</div></div>';
@@ -1174,7 +1181,7 @@ function renderMatchOut(){
  h+=economicsHtml(d);
  h+='<div class="card possible-box"><h3><span class="badge possible">POSSIBLE MATCHES</span> '+m.fit.length+' buyer profile'+(m.fit.length===1?'':'s')+' fit on paper</h3>'
   +'<div class="warn">Criteria comparison only. These buyers have <b>not</b> been contacted and have <b>not</b> confirmed interest in this property. Price is compared against the seller\'s asking price, not your assignment price.</div>';
- h+=m.fit.length?m.fit.map(ev=>'<div class="card"><div>'+buyerMini(ev.buyer)+'</div><div><span class="badge possible">'+(ev.status==='fit'?'FITS ALL ENTERED CRITERIA':'POSSIBLE - '+ev.unknown+' CRITERIA UNCONFIRMED')+'</span></div>'+chipsHtml(ev)+'<button class="sm" data-action="open-interest" data-buyer="'+esc(ev.buyer.id)+'">Record buyer response</button></div>').join(''):'<p class="muted">No buyer profiles fit this property\'s details.</p>';
+ h+=m.fit.length?m.fit.map(ev=>'<div class="card"><div>'+buyerMini(ev.buyer)+'</div>'+buyerEconomicsHtml(ev.buyer,d)+'<div><span class="badge possible">'+(ev.status==='fit'?'FITS ALL ENTERED CRITERIA':'POSSIBLE - '+ev.unknown+' CRITERIA UNCONFIRMED')+'</span></div>'+chipsHtml(ev)+'<button class="sm" data-action="open-interest" data-buyer="'+esc(ev.buyer.id)+'">Record buyer response</button></div>').join(''):'<p class="muted">No buyer profiles fit this property\'s details.</p>';
  h+='</div>';
  if(m.excluded.length)h+='<details class="card"><summary>Excluded by criteria ('+m.excluded.length+')</summary>'+m.excluded.map(ev=>'<div class="card"><div>'+buyerMini(ev.buyer)+'</div>'+chipsHtml(ev)+'</div>').join('')+'</details>';
  if(m.nocrit.length)h+='<details class="card"><summary>Buyers with no structured criteria to compare ('+m.nocrit.length+')</summary>'+m.nocrit.map(ev=>'<div class="card">'+buyerMini(ev.buyer)+'<div class="small">Add a market, property type, price or acreage to this buyer\'s profile so it can be compared.</div></div>').join('')+'</details>';

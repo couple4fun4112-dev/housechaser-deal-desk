@@ -433,3 +433,6 @@ Validation performed: JavaScript syntax compilation passed after both code updat
 - The plan is not a valuation, market-validated offer, seller acceptance prediction, legal contract, or proof of buyer commitment. Confirm ownership/authority, title, contract rights, buyer interest/funds, repair costs, exit value, and applicable legal requirements independently.
 - JavaScript syntax compilation passed after the feature and safety refinement. Browser rendering/persistence, real deal calculations, clipboard, and live deployment have not been independently exercised.
 - App commits: `ecc320ee935436cb31c6837860e12413162aaaf0`, `93b1ee8cafd4cdd03f4b252731d9ba546eec7db9`.
+
+- Follow-up refinement: the seller contract ceiling is now calculated directly from saved exit value, repairs, costs, reserve, MAO screen, and any matching buyer profile cap, so it can be calculated before a seller contract price is entered. If the target fee leaves no positive contract-price room, the opening estimate is suppressed. Buyer profile caps are explicitly labeled as unverified interest.
+- Follow-up app commits: `abace8c365c6d7b2bd8ef3186c232953c2eb5d4f`, `fd5c8c24c79426ed83f5fd3b15316da66d22b247`.

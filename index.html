@@ -519,7 +519,7 @@ function normComp(c){
 }
 function normUW(u){
  if(!u||typeof u!=='object')return null;
- const a=num(u.arv);if(a===null)return null;
+ const a=num(u.arv);if(a===null||a<=0)return null;
  const comps=Array.isArray(u.comps)?u.comps.map(normComp).filter(Boolean):[];
  return Object.assign({},u,{arv:a,repairs:num(u.repairs)||0,costs:num(u.costs)||0,fee:num(u.fee)||0,arvSource:str(u.arvSource),savedAt:num(u.savedAt),comps:comps});
 }
@@ -1236,7 +1236,8 @@ function submitDeal(e){
 }
 
 /* ---------- UNDERWRITE ---------- */
-const UW_DEFAULT={arv:'',repairs:'',costs:'',fee:'',arvSource:''};
+const DEFAULT_ASSIGNMENT_FEE=15000;
+const UW_DEFAULT={arv:'',repairs:'',costs:'',fee:String(DEFAULT_ASSIGNMENT_FEE),arvSource:''};
 const RENTCAST_WORKER='https://housechaserapi.couple4fun4112.workers.dev';
 let rentcastCache={};let rentcastCurrent=null;let currentComps=[];
 let editingCompId='';
@@ -1394,7 +1395,7 @@ function renderRentCast(data,loading,error){
 async function fetchRentCast(d,force){
  if(!d){renderRentCast(null,false,'Select a saved property first.');return}
  const address=(d.address+', '+d.location).trim(),key=address.toLowerCase();
- if(!force&&rentcastCache[key]){rentcastCurrent=rentcastCache[key];renderRentCast(rentcastCurrent);if(!$('arv').value&&num(rentcastCurrent.price)!=null){$('arv').value=num(rentcastCurrent.price);$('arvSource').value='RentCast AVM estimate for '+address+' (automated estimate, not closed-sale comps)';calcAndRender()}return}
+ if(!force&&rentcastCache[key]){rentcastCurrent=rentcastCache[key];renderRentCast(rentcastCurrent);if((num($('arv').value)==null||num($('arv').value)<=0||String($('arvSource').value).startsWith('RentCast AVM estimate'))&&num(rentcastCurrent.price)!=null){$('arv').value=num(rentcastCurrent.price);$('arvSource').value='RentCast AVM estimate for '+address+' (automated estimate, not closed-sale comps)';calcAndRender()}return}
  renderRentCast(null,true);
  try{
   const response=await fetch(RENTCAST_WORKER+'/value?address='+encodeURIComponent(address),{method:'GET',headers:{'Accept':'application/json'}});
@@ -1402,7 +1403,7 @@ async function fetchRentCast(d,force){
   if(!response.ok||!data||data.error)throw new Error(data&&data.error?data.error:'HTTP '+response.status+' from valuation service');
   if(num(data.price)==null)throw new Error('The API responded, but did not include a usable estimated value.');
   rentcastCache[key]=data;rentcastCurrent=data;renderRentCast(data);
-  if(!$('arv').value||String($('arvSource').value).startsWith('RentCast AVM estimate')){$('arv').value=num(data.price);$('arvSource').value='RentCast AVM estimate for '+address+' (automated estimate, not closed-sale comps)';calcAndRender()}
+  if(num($('arv').value)==null||num($('arv').value)<=0||String($('arvSource').value).startsWith('RentCast AVM estimate')){$('arv').value=num(data.price);$('arvSource').value='RentCast AVM estimate for '+address+' (automated estimate, not closed-sale comps)';calcAndRender()}
   toast('RentCast valuation loaded');
  }catch(err){
   renderRentCast(null,false,'Valuation request failed: '+(err&&err.message?err.message:'unknown error')+'. Check Worker URL, deployment, and browser connection.');
@@ -1411,7 +1412,7 @@ async function fetchRentCast(d,force){
 }
 function applyRentCastARV(){
  if(!rentcastCurrent||num(rentcastCurrent.price)==null){toast('Fetch a valuation first.',true);return}
- $('arv').value=num(rentcastCurrent.price);$('arvSource').value='RentCast AVM estimate (automated estimate, not closed-sale comps)';
+ $('arv').value=num(rentcastCurrent.price);$('arvSource').value='RentCast AVM estimate for '+(deals.find(x=>x.id===ctx.uw)?.address||'selected property')+' (automated estimate, not closed-sale comps)';
  calcAndRender();toast('RentCast estimate placed in ARV field. Save underwriting to keep it.');
 }
 function loadUWFor(id){
@@ -1419,10 +1420,10 @@ function loadUWFor(id){
  resetCompForm();rentcastCurrent=null;renderRentCast(null);
  if(d){
   if(d.uw){
-   setUWFields(d.uw);
+   setUWFields(Object.assign({},d.uw,{fee:num(d.uw.fee)>0?d.uw.fee:DEFAULT_ASSIGNMENT_FEE}));
    currentComps=Array.isArray(d.uw.comps)?d.uw.comps.map(normComp).filter(Boolean):[];
   }else{
-   setUWFields({arv:'',repairs:'',costs:'',fee:'',arvSource:''});
+   setUWFields({arv:'',repairs:'',costs:'',fee:String(DEFAULT_ASSIGNMENT_FEE),arvSource:''});
    currentComps=[];
   }
   $('uwSummary').innerHTML='<div class="card"><b>'+esc(d.address)+'</b> <span class="muted">'+esc(d.location)+(d.county?' &middot; '+esc(d.county):'')+'</span><div class="small">Ask: '+esc(money(d.ask))+(d.askNote?' ('+esc(d.askNote)+')':'')+' &middot; Acres: '+esc(fmtNum(d.acres))+(d.type?' &middot; '+esc(d.type):'')+'</div>'
@@ -2734,7 +2735,7 @@ function importScoutLeads(){
   const notes=str(x.notes||x.summary||x.description);
   const combined=[notes,details.join('\n')].filter(Boolean).join('\n\n');
   const now=Date.now();
-  const rec=normDeal({id:uid(),address,location,county:str(x.county),ask,askNote:str(x.priceNote||x.priceStatus||''),acres,type,source,notes:combined,status:'New',priority:!!x.priority||Number(x.score)>=70,createdAt:now,updatedAt:now,scoutImported:true,scoutSourceDate:str(x.sourceDate||x.lastSeenDate||x.listedDate),scoutObservedAt:str(x.houseChaserRunAt||scoutImportContext?.runAt),scoutListingStatus:str(x.status||x.listingStatus),scoutRunId:str(x.houseChaserRunId||scoutImportContext?.runId),scoutRunAt:str(x.houseChaserRunAt||scoutImportContext?.runAt),scoutBuyerId:str(x.houseChaserBuyerId||scoutImportContext?.buyerId),scoutBuyerName:str(x.houseChaserBuyerName||scoutImportContext?.buyerName),scoutFitStatus:str(x.houseChaserFit),scoutUnknownCriteria:num(x.houseChaserUnknownCriteria)});if(rec)deals.unshift(rec);
+  const rec=normDeal({id:uid(),address,location,county:str(x.county),ask,askNote:str(x.priceNote||x.priceStatus||''),acres,type,source,notes:combined,status:'New',priority:!!x.priority||Number(x.score)>=70,bedrooms:num(x.bedrooms??x.beds),bathrooms:num(x.bathrooms??x.baths),squareFootage:num(x.squareFootage??x.sqft??x.livingArea),yearBuilt:num(x.yearBuilt),condition:str(x.condition||x.propertyCondition||''),propertyDetails:x.propertyDetails||null,createdAt:now,updatedAt:now,scoutImported:true,scoutSourceDate:str(x.sourceDate||x.lastSeenDate||x.listedDate),scoutObservedAt:str(x.houseChaserRunAt||scoutImportContext?.runAt),scoutListingStatus:str(x.status||x.listingStatus),scoutRunId:str(x.houseChaserRunId||scoutImportContext?.runId),scoutRunAt:str(x.houseChaserRunAt||scoutImportContext?.runAt),scoutBuyerId:str(x.houseChaserBuyerId||scoutImportContext?.buyerId),scoutBuyerName:str(x.houseChaserBuyerName||scoutImportContext?.buyerName),scoutFitStatus:str(x.houseChaserFit),scoutUnknownCriteria:num(x.houseChaserUnknownCriteria)});if(rec)deals.unshift(rec);
   added++;
  });
  if(added){saveDeals();RENDER.deals();renderOverview();status.textContent='Imported '+added+' lead(s). Skipped '+dupes+' duplicate(s); '+invalid+' incomplete record(s).';box.value='';toast('Scout imported '+added+' leads');}

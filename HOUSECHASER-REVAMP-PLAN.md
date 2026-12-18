@@ -455,3 +455,14 @@ Validation performed: JavaScript syntax compilation passed after both code updat
 - Seller and buyer follow-ups are surfaced from their saved dates. The queue does not send messages, create external calendar reminders, or imply permission to contact. Operator must confirm consent, preferred channel and actual next step.
 - JavaScript syntax compilation passed after implementation and cleanup. Browser behavior, clipboard permissions, local-storage persistence and live deployment have not been independently tested.
 - App commits: `4510a7ffad31304465debf1938ae8025fd5bab5d`, `0ae2706ab380f4a2d3b7d9010050bc177d4bf1f4`, `23781f95170ebb0f9fa9a62681a00cfa5886910a`.
+
+
+## Version 28: HouseChaser Intelligence & Learning Engine (December 17, 2026)
+- Added an outcome-analysis panel to Performance & Learning, based only on operator-recorded milestone/outcome history.
+- Displays unique-deal stage funnel counts and segment tables for lead source, county, property type, recorded seller situation, and buyer. Segment tables include deals with recorded outcomes, under-contract/closed counts, close rate, realized assignment fees and average fee per close.
+- Adds recorded lost/withdrawn reason counts. Attribution gaps remain explicitly labeled Not recorded.
+- Excludes sample/demo deals from the performance history and learning metrics so seeded examples cannot distort actual results.
+- Uses latest recorded outcome per deal for segment status and realized fee; funnel counts represent unique deals ever recorded at each stage. Buyer analysis requires buyer attribution on the latest outcome record.
+- No predictive model or causal claim is made. Segments with fewer than two deals are flagged by the explanatory threshold and should not drive strategy. Actual fees count only when logged as closed outcomes.
+- JavaScript syntax compilation passed. Browser rendering, live user data behavior and deployment have not been independently tested.
+- App commit: `bf9d4ed3971f312c824932924fc62ff756f3e5ff`.

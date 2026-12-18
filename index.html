@@ -104,6 +104,7 @@ details summary{cursor:pointer;color:var(--green);padding:6px 0}
 <button class="tab" data-page="match">Buyer Match</button>
 <button class="tab" data-page="approve">Approval</button>
 <button class="tab" data-page="buyers">Buyer Vault</button>
+<button class="tab" data-page="buyerhunter">Buyer Hunter</button>
 </nav>
 <div id="banner"></div>
 <noscript><div class="err">HouseChaser Deal Desk needs JavaScript enabled.</div></noscript>
@@ -332,6 +333,72 @@ details summary{cursor:pointer;color:var(--green);padding:6px 0}
 <div class="actions"><button class="primary" type="submit" id="buyerSave">Save buyer profile</button><button type="button" id="buyerCancel" class="hidden" data-action="cancel-buyer">Cancel edit</button></div>
 </form><div id="buyerList"></div></div>
 </section>
+
+<!-- BUYER HUNTER -->
+<section id="buyerhunter" class="hidden">
+<div class="card">
+<h2>🎯 Buyer Hunter | Investor Research Pipeline</h2>
+<p class="muted">Build a buyer network before scouting properties. Record public evidence, research status and buy-box gaps. This tool does not contact anyone or claim a prospect is a qualified buyer.</p>
+<div class="grid">
+<div class="card"><div class="muted">Prospects tracked</div><div class="metric" id="bhCount">0</div></div>
+<div class="card"><div class="muted">Research verified</div><div class="metric" id="bhVerified">0</div></div>
+<div class="card"><div class="muted">Qualified buy boxes</div><div class="metric" id="bhQualified">0</div></div>
+</div>
+<div class="notice"><b>Research rule:</b> Public company activity or a website is a prospecting signal, not proof of current buying intent. Mark criteria verified only when supported by a dated, attributable source or direct confirmation recorded by you.</div>
+</div>
+<div class="card">
+<h3>Find buyer prospects</h3>
+<label for="bhSearchType">Research target</label>
+<select id="bhSearchType">
+<option value="multifamily">Multifamily acquisition companies</option>
+<option value="mobile-home parks">Mobile-home park operators</option>
+<option value="land developers">Land developers and acreage buyers</option>
+<option value="residential investors">Residential fix-and-flip and rental investors</option>
+<option value="Tennessee real estate investors">Tennessee real estate investment companies</option>
+</select>
+<label for="bhMarket">Market</label>
+<input id="bhMarket" value="Roane, Monroe, McMinn, Meigs, Loudon, Anderson, Knox, Hamilton and Bradley Counties, Tennessee">
+<div class="actions"><button class="primary" data-bh-action="search">Open public research search</button><button data-bh-action="query">Generate research query</button></div>
+<p class="small">Search opens a public web search in a new tab. Review each result manually and save only real, attributable prospects.</p>
+</div>
+<div class="card">
+<h3>Record a buyer prospect</h3>
+<form id="bhForm">
+<div class="row">
+<div><label for="bhName">Company / investor name *</label><input id="bhName" maxlength="160" required></div>
+<div><label for="bhWebsite">Official website</label><input id="bhWebsite" type="url" maxlength="500" placeholder="https://"></div>
+<div><label for="bhSource">Public source URL *</label><input id="bhSource" type="url" maxlength="500" placeholder="Company acquisition page, portfolio, press release..." required></div>
+<div><label for="bhSourceDate">Source date / checked date</label><input id="bhSourceDate" type="date"></div>
+</div>
+<div class="row">
+<div><label for="bhAsset">Asset type</label><select id="bhAsset"><option>Multifamily</option><option>Mobile-home park</option><option>Land / acreage</option><option>Single-family</option><option>RV park</option><option>Mixed / other</option></select></div>
+<div><label for="bhMarkets">Markets / counties</label><input id="bhMarkets" maxlength="300" placeholder="Only markets supported by source"></div>
+<div><label for="bhPrice">Publicly supported price range / notes</label><input id="bhPrice" maxlength="160" placeholder="Leave blank if unknown"></div>
+<div><label for="bhSize">Units / pads / acreage criteria</label><input id="bhSize" maxlength="160" placeholder="Leave blank if unknown"></div>
+</div>
+<div class="row">
+<div><label for="bhSignal">Evidence type</label><select id="bhSignal"><option value="acquisition">Published acquisition criteria</option><option value="portfolio">Owned / operated portfolio</option><option value="transaction">Publicly reported transaction</option><option value="company">Company profile only</option><option value="directory">Business directory / third-party profile</option></select></div>
+<div><label for="bhStatus">Research status</label><select id="bhStatus"><option value="new">New prospect</option><option value="researching">Researching</option><option value="criteria-found">Criteria found, not confirmed current</option><option value="qualified">Qualified buy box verified</option><option value="paused">Inactive / paused</option><option value="disqualified">Disqualified</option></select></div>
+<div><label for="bhContact">Public business contact page / role</label><input id="bhContact" maxlength="240" placeholder="URL or publicly listed department"></div>
+<div><label for="bhVerifiedDate">Criteria verified date</label><input id="bhVerifiedDate" type="date"></div>
+</div>
+<label for="bhEvidence">What the source actually supports (separate fact from inference)</label>
+<textarea id="bhEvidence" rows="3" maxlength="2500" placeholder="Quote/paraphrase the published acquisition criteria or portfolio evidence. Do not infer current interest."></textarea>
+<label for="bhGaps">Missing buy-box information / next research step</label>
+<textarea id="bhGaps" rows="2" maxlength="1200" placeholder="Price, exact counties, minimum units, condition, financing, assignment policy, current buying activity..."></textarea>
+<div class="actions"><button class="primary" type="submit">Save buyer prospect</button><button type="reset">Clear form</button></div>
+</form>
+</div>
+<div class="card">
+<h3>Prospect pipeline</h3>
+<div class="row">
+<div><label for="bhFilter">Filter status</label><select id="bhFilter"><option value="">All statuses</option><option value="new">New</option><option value="researching">Researching</option><option value="criteria-found">Criteria found</option><option value="qualified">Qualified</option><option value="paused">Paused</option><option value="disqualified">Disqualified</option></select></div>
+<div><label for="bhAssetFilter">Filter asset</label><select id="bhAssetFilter"><option value="">All asset types</option><option>Multifamily</option><option>Mobile-home park</option><option>Land / acreage</option><option>Single-family</option><option>RV park</option><option>Mixed / other</option></select></div>
+</div>
+<div id="bhList"></div>
+<div class="actions"><button data-bh-action="export">Export prospect backup (.json)</button><button data-bh-action="promote-all">Open Buyer Vault for saved profiles</button></div>
+</div>
+</section>
 </main>
 <div id="toast" role="status" aria-live="polite"></div>
 
@@ -362,7 +429,7 @@ const DISPO_STAGES=['Not started','Buyer identified','Package prepared','Marketi
 const TYPES=['Single-family','Land / acreage','Multifamily','Manufactured home','RV park','Other'];
 const METHODS=['Phone call','Text message','Email','In person','Written offer / LOI','Proof of funds received','Other'];
 const INTEREST_STATUS={contacted:'Contacted - awaiting reply',verified:'Verified interest',declined:'Declined'};
-const PAGES=['dashboard','deals','calculator','match','approve','buyers'];
+const PAGES=['dashboard','deals','calculator','match','approve','buyers','buyerhunter'];
 const K={deals:'hcDeals',buyers:'hcBuyers',interest:'hcInterest',meta:'hcMeta'};
 const SEEDS=[
 {id:'seed-hurricane-creek',address:'203 Hurricane Creek Dr',location:'Tennessee Ridge, TN',ask:110000,acres:5.12,notes:'5.12 acres; foundation, well, septic and power need verification.',priority:true,sample:true},

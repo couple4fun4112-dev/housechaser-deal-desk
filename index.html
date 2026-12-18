@@ -358,7 +358,7 @@ const TYPES=['Single-family','Land / acreage','Multifamily','Manufactured home',
 const METHODS=['Phone call','Text message','Email','In person','Written offer / LOI','Proof of funds received','Other'];
 const INTEREST_STATUS={contacted:'Contacted - awaiting reply',verified:'Verified interest',declined:'Declined'};
 const PAGES=['dashboard','deals','calculator','match','approve','buyers','demand'];
-const K={deals:'hcDeals',buyers:'hcBuyers',interest:'hcInterest',meta:'hcMeta'};
+const K={deals:'hcDeals',buyers:'hcBuyers',interest:'hcInterest',negotiations:'hcNegotiations',meta:'hcMeta'};
 const SEEDS=[
 {id:'seed-hurricane-creek',address:'203 Hurricane Creek Dr',location:'Tennessee Ridge, TN',ask:110000,acres:5.12,notes:'5.12 acres; foundation, well, septic and power need verification.',priority:true,sample:true},
 {id:'seed-lower-big-sandy',address:'3342 Lower Big Sandy Rd',location:'Big Sandy, TN',ask:299500,acres:26,notes:'26 acres; roof, HVAC, well and siding concerns reported.',sample:true},
@@ -406,8 +406,8 @@ function readKey(key,fb){
 function writeKey(key,val){
  try{localStorage.setItem(key,JSON.stringify(val));return true}catch(e){banner('Could not save to browser storage (it may be full or blocked). Changes will be lost when you close the app. Use Export backup now.');return false}
 }
-let deals=[],buyers=[],interest=[],meta={};
-const saveDeals=()=>writeKey(K.deals,deals),saveBuyers=()=>writeKey(K.buyers,buyers),saveInterest=()=>writeKey(K.interest,interest),saveMeta=()=>writeKey(K.meta,meta);
+let deals=[],buyers=[],interest=[],negotiations=[],meta={};
+const saveDeals=()=>writeKey(K.deals,deals),saveBuyers=()=>writeKey(K.buyers,buyers),saveInterest=()=>writeKey(K.interest,interest),saveNegotiations=()=>writeKey(K.negotiations,negotiations),saveMeta=()=>writeKey(K.meta,meta);
 
 /* ---------- normalizers (keep legacy fields, add new ones) ---------- */
 function normComp(c){
@@ -471,15 +471,22 @@ function normInterest(i){
  if(!i.dealId||!i.buyerId)return null;
  return {id:(typeof i.id==='string'&&i.id)?i.id:uid(),dealId:str(i.dealId),buyerId:str(i.buyerId),status:INTEREST_STATUS[i.status]?i.status:'contacted',method:str(i.method),date:str(i.date),note:str(i.note),createdAt:num(i.createdAt)};
 }
+function normNegotiation(n){
+ if(!n||typeof n!=='object'||!n.dealId||!n.buyerId)return null;
+ const stages=['sent','countered','accepted','rejected','followup','closed'];
+ return {id:typeof n.id==='string'&&n.id?n.id:uid(),dealId:str(n.dealId),buyerId:str(n.buyerId),stage:stages.includes(n.stage)?n.stage:'sent',sellerContract:num(n.sellerContract),buyerTotal:num(n.buyerTotal),assignmentFee:num(n.assignmentFee),date:str(n.date),followUp:str(n.followUp),method:str(n.method),note:str(n.note),createdAt:num(n.createdAt)||Date.now()};
+}
 function loadAll(){
  meta=readKey(K.meta,{});if(!meta||typeof meta!=='object'||Array.isArray(meta))meta={};
  const d=readKey(K.deals,[]);deals=(Array.isArray(d)?d:[]).map(normDeal).filter(Boolean);
  const b=readKey(K.buyers,[]);buyers=(Array.isArray(b)?b:[]).map(normBuyer).filter(Boolean);
  const i=readKey(K.interest,[]);interest=(Array.isArray(i)?i:[]).map(normInterest).filter(Boolean);
+ const ng=readKey(K.negotiations,[]);negotiations=(Array.isArray(ng)?ng:[]).map(normNegotiation).filter(Boolean);
  if(!meta.seeded){const have=new Set(deals.map(x=>x.id));deals=SEEDS.filter(s=>!have.has(s.id)).map(normDeal).concat(deals);meta.seeded=true}
  meta.version=2;
  interest=interest.filter(x=>deals.some(d=>d.id===x.dealId)&&buyers.some(b=>b.id===x.buyerId));
- saveDeals();saveBuyers();saveInterest();saveMeta();
+ negotiations=negotiations.filter(x=>deals.some(d=>d.id===x.dealId)&&buyers.some(b=>b.id===x.buyerId));
+ saveDeals();saveBuyers();saveInterest();saveNegotiations();saveMeta();
 }
 
 /* ---------- navigation ---------- */
@@ -1222,8 +1229,32 @@ function renderMatchOut(){
  if(interestForm)h+=interestFormHtml(d);
  else h+='<button class="sm" data-action="open-interest" data-buyer="">+ Record buyer response</button>';
  h+='</div>';
+ h+=negotiationHtml(d);
  out.innerHTML=h;
  if(interestForm)$('interestCard').scrollIntoView({block:'nearest'});
+}
+function negotiationHtml(d){
+ const rows=negotiations.filter(n=>n.dealId===d.id).sort((a,b)=>(b.createdAt||0)-(a.createdAt||0));
+ const buyersForDeal=buyers.filter(b=>computeMatches(d).fit.some(x=>x.buyer.id===b.id));
+ const stages=[['sent','Offer sent'],['countered','Counter received'],['accepted','Terms accepted'],['rejected','Declined'],['followup','Follow-up needed'],['closed','Closed']];
+ let h='<div class="card"><h3>🤝 Negotiation & disposition desk</h3><p class="small">Log actual buyer-facing terms and responses. Seller contract price, buyer total price, and your assignment fee are separate fields. A recorded stage is your note, not proof of a signed contract or funds.</p>';
+ if(!buyers.length){h+='<p class="muted">Add a buyer profile before logging negotiations.</p></div>';return h}
+ h+='<div class="grid"><div><label for="n_buyer">Buyer</label><select id="n_buyer">'+buyers.map(b=>'<option value="'+esc(b.id)+'">'+esc(b.name)+'</option>').join('')+'</select></div><div><label for="n_stage">Negotiation stage</label><select id="n_stage">'+stages.map(x=>'<option value="'+x[0]+'">'+x[1]+'</option>').join('')+'</select></div><div><label for="n_seller">Seller contract price ($)</label><input id="n_seller" type="number" min="0" step="1" value="'+(d.contractPrice==null?'':esc(d.contractPrice))+'"></div><div><label for="n_buyer_total">Buyer total price ($)</label><input id="n_buyer_total" type="number" min="0" step="1" value="'+(d.contractPrice==null?'':esc(d.contractPrice))+'"></div><div><label for="n_fee">Assignment fee ($)</label><input id="n_fee" type="number" min="0" step="1" value="'+esc(d.uw&&d.uw.fee!=null?d.uw.fee:0)+'"></div><div><label for="n_date">Date</label><input id="n_date" type="date" value="'+todayStr()+'"></div><div><label for="n_follow">Next follow-up</label><input id="n_follow" type="date"></div><div><label for="n_method">Contact method</label><select id="n_method"><option value="">Select...</option>'+METHODS.map(m=>'<option>'+esc(m)+'</option>').join('')+'</select></div></div>';
+ h+='<label for="n_note">What was offered, countered, agreed, or still needs verification?</label><textarea id="n_note" rows="2" maxlength="2000" placeholder="Record exact terms, conditions, deadlines, and who said what."></textarea><div class="actions"><button class="primary" data-action="save-negotiation">Save negotiation record</button></div>';
+ h+='<div class="notice"><b>Closing guardrails</b><ul><li>Do not call a deal accepted until the actual parties have agreed to the written terms.</li><li>Confirm assignability, title, earnest money, inspection period, closing date, and buyer funds before relying on a disposition.</li><li>If buyer total price minus seller contract price does not equal the proposed assignment fee, stop and reconcile the numbers.</li></ul></div>';
+ h+='<h4>Negotiation history ('+rows.length+')</h4>';
+ h+=rows.length?rows.map(n=>{const b=buyers.find(x=>x.id===n.buyerId);const label=stages.find(x=>x[0]===n.stage)?.[1]||n.stage;const spread=n.buyerTotal!=null&&n.sellerContract!=null?n.buyerTotal-n.sellerContract:null;return '<div class="card"><div class="row" style="justify-content:space-between"><b>'+esc(b?b.name:'Unknown buyer')+'</b><span class="badge possible">'+esc(label)+'</span></div><div class="facts"><div><b>'+esc(money(n.sellerContract))+'</b><span>Seller contract</span></div><div><b>'+esc(money(n.buyerTotal))+'</b><span>Buyer total</span></div><div><b>'+esc(money(n.assignmentFee))+'</b><span>Target fee</span></div></div><div class="small">'+(n.date?fmtDay(n.date):'Date not entered')+(n.followUp?' · Follow-up '+fmtDay(n.followUp):'')+(n.method?' · '+esc(n.method):'')+'</div>'+(spread!=null?'<div class="small">Buyer total less seller contract: <b>'+esc(money(spread))+'</b>'+(Math.abs(spread-(n.assignmentFee||0))>1?' · <span style="color:var(--red)">Does not equal recorded fee. Reconcile before presenting terms.</span>':' · Fee arithmetic reconciles.')+'</div>':'')+(n.note?'<p class="small" style="white-space:pre-wrap">'+esc(n.note)+'</p>':'')+'</div>'}).join(''):'<p class="muted">No negotiation records for this property yet.</p>';
+ h+='</div>';return h;
+}
+function saveNegotiation(){
+ const buyerId=$('n_buyer').value,stage=$('n_stage').value;
+ const sellerContract=num($('n_seller').value),buyerTotal=num($('n_buyer_total').value),assignmentFee=num($('n_fee').value);
+ const date=$('n_date').value,followUp=$('n_follow').value,method=$('n_method').value,note=$('n_note').value.trim();
+ if(!buyers.some(b=>b.id===buyerId)){toast('Choose a buyer first.',true);return}
+ if(sellerContract==null||buyerTotal==null||assignmentFee==null||sellerContract<0||buyerTotal<0||assignmentFee<0){toast('Enter valid non-negative amounts for all three price fields.',true);return}
+ if(!date||date>todayStr()||(followUp&&followUp<date)){toast('Check the negotiation date and follow-up date.',true);return}
+ negotiations.push({id:uid(),dealId:ctx.match,buyerId,stage,sellerContract,buyerTotal,assignmentFee,date,followUp,method,note,createdAt:Date.now()});
+ saveNegotiations();renderMatchOut();toast('Negotiation record saved');
 }
 function renderOverview(){
  if(!deals.length||!buyers.length){$('matchOverview').innerHTML='';return}
@@ -1344,7 +1375,7 @@ function recordDecision(){
 /* ---------- backup ---------- */
 function exportData(){
  try{
-  const data={app:'HouseChaser Deal Desk',version:2,exportedAt:new Date().toISOString(),deals,buyers,interest};
+  const data={app:'HouseChaser Deal Desk',version:3,exportedAt:new Date().toISOString(),deals,buyers,interest,negotiations};
   const blob=new Blob([JSON.stringify(data,null,2)],{type:'application/json'});
   const url=URL.createObjectURL(blob);const a=document.createElement('a');
   a.href=url;a.download='housechaser-backup-'+todayStr()+'.json';document.body.appendChild(a);a.click();
@@ -1364,9 +1395,10 @@ function importData(file){
   const nd=data.deals.map(normDeal).filter(Boolean);
   const nb=(Array.isArray(data.buyers)?data.buyers:[]).map(normBuyer).filter(Boolean);
   const ni=(Array.isArray(data.interest)?data.interest:[]).map(normInterest).filter(Boolean).filter(x=>nd.some(d=>d.id===x.dealId)&&nb.some(b=>b.id===x.buyerId));
-  if(!confirm('Replace ALL current data with this backup ('+nd.length+' leads, '+nb.length+' buyers, '+ni.length+' buyer responses)? This cannot be undone.'))return;
-  deals=nd;buyers=nb;interest=ni;meta.seeded=true;
-  saveDeals();saveBuyers();saveInterest();saveMeta();
+  const nn=(Array.isArray(data.negotiations)?data.negotiations:[]).map(normNegotiation).filter(Boolean).filter(x=>nd.some(d=>d.id===x.dealId)&&nb.some(b=>b.id===x.buyerId));
+  if(!confirm('Replace ALL current data with this backup ('+nd.length+' leads, '+nb.length+' buyers, '+ni.length+' buyer responses, '+nn.length+' negotiation records)? This cannot be undone.'))return;
+  deals=nd;buyers=nb;interest=ni;negotiations=nn;meta.seeded=true;
+  saveDeals();saveBuyers();saveInterest();saveNegotiations();saveMeta();
   editingDeal='';editingBuyer='';ctx={uw:'',match:'',approve:''};
   RENDER.dashboard();toast('Backup imported');
  };
@@ -1551,6 +1583,7 @@ document.addEventListener('click',e=>{
   case 'edit-interest':interestForm={id:id,buyerId:''};renderMatchOut();break;
   case 'cancel-interest':interestForm=null;renderMatchOut();break;
   case 'save-interest':saveInterest_();break;
+  case 'save-negotiation':saveNegotiation();break;
   case 'delete-interest':if(confirm('Delete this buyer response?')){interest=interest.filter(i=>i.id!==id);saveInterest();renderMatchOut();renderOverview();toast('Response deleted')}break;
   case 'record-decision':recordDecision();break;
   case 'reopen-review':{const d=deals.find(x=>x.id===ctx.approve);if(!d||!d.review)break;if(!confirm('Reopen this review? The recorded decision will be cleared and the checklist unlocked.'))break;d.review.decision='';d.review.decidedAt=null;d.review.ack=false;d.status='Pending approval';saveDeals();renderApproveOut();toast('Review reopened');break}

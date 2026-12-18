@@ -381,3 +381,13 @@ Validation performed: JavaScript syntax compilation passed after both code updat
 ### Next milestone
 - Run an end-to-end controlled test: refresh the Scout configuration, search one configured county for one active buyer, verify the Worker response and imported source fields, confirm buyer-specific matching and fee headroom after underwriting, and ensure the source review gate is first in the acquisition queue. Fix any integration mismatch found before widening the search.
 - Follow-up matching refinement: when a buyer specifies a county plus TN, HouseChaser selects the named county rather than treating the entire state as the target. A TN-only buy box still selects all configured Tennessee counties. App follow-up commit: `5539d4bcfaebc1d1448644e10fc53f7d1da74088`.
+
+
+## Version 21 - System Check & Test Readiness
+- Added a dedicated System Check page to the app navigation.
+- Local checks cover browser storage write/read/remove, duplicate deal and buyer IDs, orphaned buyer-response and evidence references, basic buy-box completeness for active buyers, presence of saved underwriting, Scout provenance metadata, and browser backup-export support.
+- Displays saved record counts and a timestamped PASS / FAIL / CHECK report.
+- Includes a practical first-live-deal checklist covering Worker configuration, independent listing verification, underwriting, buyer confirmation, and state-specific legal review.
+- The page is explicit that local checks do not establish live Worker availability, listing truth, seller authority, proof of funds, title status, legal compliance, or transaction completion.
+- Static JavaScript syntax compilation passed after the change. Browser interaction and live integration tests remain outstanding.
+- App commit: 27216fcb4988e3977cb32df21ea18c91a9c69817.

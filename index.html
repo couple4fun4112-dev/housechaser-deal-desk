@@ -1409,6 +1409,60 @@ function saveDealIntel(){
  r.updatedAt=Date.now();saveMeta();renderMatchOut();toast('Deal intelligence saved');
 }
 
+
+function offerStrategyRecord(d){
+ if(!meta.offerStrategies||typeof meta.offerStrategies!=='object')meta.offerStrategies={};
+ if(!meta.offerStrategies[d.id])meta.offerStrategies[d.id]={targetFee:15000,bufferPct:10,approach:'Cash',sellerGoal:'',questions:'',updatedAt:null};
+ return meta.offerStrategies[d.id];
+}
+function offerStrategyCalc(d){
+ const r=offerStrategyRecord(d),pm=profitModel(d),base=profitMaxForBuyer(d,{max:null},pm);
+ const ask=num(d.ask),targetFee=Math.max(0,num(r.targetFee)||0),buffer=Math.max(0,Math.min(40,num(r.bufferPct)||0));
+ if(!base.ready)return {ready:false,record:r,ask,targetFee,buffer};
+ const maxSeller=base.allInCap-targetFee;
+ const anchor=maxSeller>0?Math.max(0,maxSeller*(1-buffer/100)):0;
+ const askGap=ask==null?null:ask-maxSeller;
+ return {ready:true,record:r,ask,targetFee,buffer,base,maxSeller,anchor,askGap,feeAtAsk:ask==null?null:base.allInCap-ask};
+}
+function offerStrategyScript(d,x){
+ const name=x.record.sellerGoal||'your current situation';
+ const max=x.ready?money(x.maxSeller):'a price supported by verified numbers';
+ const anchor=x.ready?money(x.anchor):'a preliminary number after reviewing the property and costs';
+ return 'Thanks for taking the time to talk with me. I want to understand what matters most to you and see whether there is a straightforward way to make this work. Before discussing a number, can I ask: What has you considering selling? What timeline would be ideal? What happens if it does not sell by then? Are there repairs, title issues, tenants, liens, or other details I should understand? How flexible are you on price if the terms and closing timeline fit?\n\nBased on what we know so far, I would like to explore an initial offer around '+anchor+'. That is not a final offer or commitment. I would need to verify ownership, condition, title, access, and the numbers before putting written terms in front of you. If price is the main obstacle, would you be open to discussing seller financing or another structure with clear written terms?\n\nI do not want to waste your time or promise something I cannot deliver. What would need to happen for a sale to make sense for you?';
+}
+function offerStrategyHtml(d){
+ const x=offerStrategyCalc(d),r=x.record;
+ const field=(label,key,val,type,extra)=>'<div><label>'+label+'<input data-offer-strategy="'+key+'" type="'+(type||'text')+'" value="'+esc(val??'')+'" '+(extra||'')+'></label></div>';
+ let h='<div class="card" id="offerStrategy"><h3>🎯 Seller Conversion & Offer Strategy</h3><p class="small">Build a seller conversation around their actual goals, then calculate a price ceiling that protects the buyer exit and your intended assignment fee. This is a negotiation worksheet, not a sent offer or legal document.</p>';
+ h+='<div class="grid">'+field('Target assignment fee ($)','targetFee',r.targetFee,'number','min="0" step="any"')+field('Negotiation buffer below max seller price (%)','bufferPct',r.bufferPct,'number','min="0" max="40" step="1"')+'<div><label>Opening approach<select data-offer-strategy="approach">'+['Cash','Seller financing','Subject-to','Novation','Lease option','Explore after conversation'].map(v=>'<option'+(r.approach===v?' selected':'')+'>'+v+'</option>').join('')+'</select></label></div>'+field('Seller’s stated goal / concern','sellerGoal',r.sellerGoal)+'</div>';
+ if(!x.ready)h+='<div class="warn">Complete target seller contract price, exit value, repairs and costs in underwriting / Profit Maximizer before calculating a defensible seller price ceiling.</div>';
+ else{
+  h+='<div class="facts"><div><b>'+esc(money(x.maxSeller))+'</b><span>Maximum seller contract price to preserve target fee</span></div><div><b>'+esc(money(x.anchor))+'</b><span>Suggested opening discussion anchor</span></div><div><b>'+esc(money(x.targetFee))+'</b><span>Target assignment fee</span></div></div>';
+  if(x.maxSeller<=0)h+='<p class="warn">The current numbers do not support this target fee at a positive seller contract price. Recheck ARV, repairs, costs, buyer cap, or structure.</p>';
+  else if(x.askGap!=null&&x.askGap>0)h+='<p class="warn">Current asking price is '+esc(money(x.askGap))+' above the maximum seller price for your target fee. You need a lower price, improved economics, or a different structure. Do not assume a creative structure fixes a bad deal.</p>';
+  else if(x.askGap!=null)h+='<p class="small">Current ask is within the calculated ceiling for the target fee, subject to verified inputs and buyer confirmation.</p>';
+ }
+ h+='<h4>Seller discovery questions</h4><p class="small">Ask, listen, and record the seller’s own words. Do not imply distress or urgency that has not been established.</p><div class="grid">'+field('What is driving the sale?','q1',r.q1)+field('What timeline would work best?','q2',r.q2)+field('What happens if it does not sell?','q3',r.q3)+field('What repairs, liens, tenants or title issues exist?','q4',r.q4)+field('What matters besides price?','q5',r.q5)+field('What terms could create flexibility?','q6',r.q6)+'</div>';
+ h+='<label>Conversation notes / exact seller statements<textarea data-offer-strategy="questions" rows="3" maxlength="1800" placeholder="Capture exact statements, dates, and follow-up commitments.">'+esc(r.questions||'')+'</textarea></label>';
+ h+='<div class="actions"><button class="primary" data-action="save-offer-strategy">Save strategy</button><button class="sm" data-action="copy-seller-script">Copy conversation opener</button></div>';
+ h+='<div class="small muted">The calculated maximum is only as reliable as ARV, repairs, costs, exit assumptions and buyer limits. The opening anchor is a negotiation starting point, not a valuation. For seller financing, subject-to, novation or lease options, obtain jurisdiction-specific legal and title guidance, disclose the actual structure, and verify consent, loan terms, due-on-sale exposure, licensing and assignability before proceeding.</div></div>';
+ return h;
+}
+function saveOfferStrategy(){
+ const d=deals.find(x=>x.id===ctx.match);if(!d)return;
+ const r=offerStrategyRecord(d);
+ document.querySelectorAll('[data-offer-strategy]').forEach(el=>r[el.dataset.offerStrategy]=el.value.trim());
+ r.targetFee=num(r.targetFee);r.bufferPct=num(r.bufferPct);
+ if(r.targetFee==null||r.targetFee<0||r.bufferPct==null||r.bufferPct<0||r.bufferPct>40){toast('Enter a non-negative target fee and a buffer from 0 to 40%.',true);return}
+ r.updatedAt=Date.now();saveMeta();renderMatchOut();toast('Seller strategy saved');
+}
+async function copySellerScript(){
+ const d=deals.find(x=>x.id===ctx.match);if(!d)return;
+ const x=offerStrategyCalc(d),script=offerStrategyScript(d,x);
+ try{await navigator.clipboard.writeText(script);toast('Seller conversation opener copied');}
+ catch(e){toast('Clipboard unavailable. Save the strategy and copy the questions manually.',true)}
+}
+
 function renderMatchOut(){
  const out=$('matchOut');
  const d=deals.find(x=>x.id===ctx.match);
@@ -1425,6 +1479,7 @@ function renderMatchOut(){
  h+=economicsHtml(d);
  h+=profitMaxHtml(d);
  h+=dealIntelHtml(d);
+ h+=offerStrategyHtml(d);
  h+=offerDeskHtml(d);
  h+=evidenceDeskHtml(d);
  h+='<div class="card possible-box"><h3><span class="badge possible">POSSIBLE MATCHES</span> '+m.fit.length+' buyer profile'+(m.fit.length===1?'':'s')+' fit on paper</h3>'
@@ -1629,7 +1684,7 @@ function recordDecision(){
 /* ---------- backup ---------- */
 function exportData(){
  try{
-  const data={app:'HouseChaser Deal Desk',version:8,exportedAt:new Date().toISOString(),deals,buyers,interest,negotiations,evidence,executionTasks:executionTasks(),acquisitionRecords:acquisitionRecords(),profitModels:(meta.profitModels||{}),dealIntelligence:(meta.dealIntelligence||{})};
+  const data={app:'HouseChaser Deal Desk',version:8,exportedAt:new Date().toISOString(),deals,buyers,interest,negotiations,evidence,executionTasks:executionTasks(),acquisitionRecords:acquisitionRecords(),profitModels:(meta.profitModels||{}),dealIntelligence:(meta.dealIntelligence||{}),offerStrategies:(meta.offerStrategies||{})};
   const blob=new Blob([JSON.stringify(data,null,2)],{type:'application/json'});
   const url=URL.createObjectURL(blob);const a=document.createElement('a');
   a.href=url;a.download='housechaser-backup-'+todayStr()+'.json';document.body.appendChild(a);a.click();
@@ -1653,7 +1708,7 @@ function importData(file){
   const ne=(Array.isArray(data.evidence)?data.evidence:[]).map(normEvidence).filter(Boolean).filter(x=>x.subjectType==='buyer'?nb.some(b=>b.id===x.subjectId):nd.some(d=>d.id===x.subjectId));
   const nt=Array.isArray(data.executionTasks)?data.executionTasks.filter(t=>t&&typeof t==='object'&&nd.some(d=>d.id===t.dealId)).map(t=>({id:str(t.id)||uid(),key:str(t.key),dealId:str(t.dealId),code:str(t.code),title:str(t.title),why:str(t.why),priority:t.priority==='high'?'high':'normal',status:t.status==='done'?'done':'open',due:str(t.due),note:str(t.note),createdAt:num(t.createdAt)||Date.now(),completedAt:num(t.completedAt)})):[];
   if(!confirm('Replace ALL current data with this backup ('+nd.length+' leads, '+nb.length+' buyers, '+ni.length+' buyer responses, '+nn.length+' negotiation records, '+ne.length+' evidence records)? This cannot be undone.'))return;
-  deals=nd;buyers=nb;interest=ni;negotiations=nn;evidence=ne;meta.executionTasks=nt;meta.acquisitionRecords=(data.acquisitionRecords&&typeof data.acquisitionRecords==='object')?data.acquisitionRecords:{};meta.profitModels=(data.profitModels&&typeof data.profitModels==='object')?data.profitModels:{};meta.dealIntelligence=(data.dealIntelligence&&typeof data.dealIntelligence==='object')?data.dealIntelligence:{};Object.keys(meta.dealIntelligence).forEach(id=>{if(!nd.some(d=>d.id===id))delete meta.dealIntelligence[id]});Object.keys(meta.acquisitionRecords).forEach(id=>{if(!nd.some(d=>d.id===id))delete meta.acquisitionRecords[id]});meta.seeded=true;
+  deals=nd;buyers=nb;interest=ni;negotiations=nn;evidence=ne;meta.executionTasks=nt;meta.acquisitionRecords=(data.acquisitionRecords&&typeof data.acquisitionRecords==='object')?data.acquisitionRecords:{};meta.profitModels=(data.profitModels&&typeof data.profitModels==='object')?data.profitModels:{};meta.dealIntelligence=(data.dealIntelligence&&typeof data.dealIntelligence==='object')?data.dealIntelligence:{};Object.keys(meta.dealIntelligence).forEach(id=>{if(!nd.some(d=>d.id===id))delete meta.dealIntelligence[id]});meta.offerStrategies=(data.offerStrategies&&typeof data.offerStrategies==='object')?data.offerStrategies:{};Object.keys(meta.offerStrategies).forEach(id=>{if(!nd.some(d=>d.id===id))delete meta.offerStrategies[id]});Object.keys(meta.acquisitionRecords).forEach(id=>{if(!nd.some(d=>d.id===id))delete meta.acquisitionRecords[id]});meta.seeded=true;
   saveDeals();saveBuyers();saveInterest();saveNegotiations();saveEvidence();saveMeta();
   editingDeal='';editingBuyer='';ctx={uw:'',match:'',approve:''};
   RENDER.dashboard();toast('Backup imported');
@@ -1825,6 +1880,8 @@ document.addEventListener('click',e=>{
   case 'save-acquisition':saveAcquisition();break;
   case 'save-profit-model':saveProfitModel();break;
   case 'save-deal-intel':saveDealIntel();break;
+  case 'save-offer-strategy':saveOfferStrategy();break;
+  case 'copy-seller-script':copySellerScript();break;
   case 'log-acquisition':logAcquisition();break;
   case 'rentcast-fetch':{const d=deals.find(x=>x.id===ctx.uw);fetchRentCast(d,true);break;}
   case 'rentcast-apply':applyRentCastARV();break;

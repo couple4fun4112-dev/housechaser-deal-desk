@@ -325,3 +325,13 @@ Validation performed: JavaScript syntax compilation passed after both code updat
 
 ### Next milestone
 - Deal-to-Contract Execution Pack: generate a deal-specific seller offer preparation sheet, buyer disposition summary, due-diligence evidence checklist, and closing handoff packet from saved records, with clear draft-only status and human approval before external use.
+
+
+## Version 16: Deal-to-Contract Execution Packet
+- Added a per-deal **Build deal packet** action to Transaction Command Center.
+- Opens a print-ready packet assembled from the saved deal, seller acquisition, latest buyer disposition, fee optimizer, review status, and linked evidence records.
+- Packet sections: seller offer preparation, buyer disposition summary, deal-specific fee optimizer snapshot, due-diligence snapshot, closing handoff, operator verification checklist, and evidence source/status list.
+- Explicitly labels output as a draft for operator review. Blank fields remain blank/not entered; app milestone flags are described as records in the app, not independent proof.
+- Does not generate legal contract language, send communications, sign documents, verify funds/title, or execute transactions. User must independently verify facts and obtain local legal review.
+- Validation: inline JavaScript syntax compilation passed after editing the committed file. Live browser interaction, popup behavior, print rendering, and GitHub Pages deployment have not been independently tested.
+- App commit: `3960d852f062e4c18c279fee47d53a4a65a4fec3`

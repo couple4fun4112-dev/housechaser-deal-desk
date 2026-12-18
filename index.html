@@ -1160,6 +1160,15 @@ function buyerEconomicsHtml(b,d){
  const within=e.basis<=b.max;
  return '<div class="small"><b>Buyer budget check:</b> '+esc(money(e.basis))+' estimated total basis vs '+esc(money(b.max))+' stated max '+(within?'<span class="badge verified">Within stated cap</span>':'<span class="badge declined">Over stated cap</span>')+'. Confirm whether buyer max includes assignment and closing costs.</div>';
 }
+function offerDeskHtml(d){
+ const contract=num(d.contractPrice),u=d.uw||{},arv=num(u.arv),repairs=num(u.repairs),costs=num(u.costs),fee=num(u.fee);
+ if(contract==null||arv==null||repairs==null||costs==null||fee==null)return '<div class="card"><h3>Offer Desk · Assignment fee optimizer</h3><p class="small">Save a target contract price and underwriting with ARV, repairs, closing costs, and a target assignment fee to calculate deal-specific fee capacity.</p></div>';
+ const rows=[65,70,75].map(p=>{const mao=arv*p/100-repairs-costs;const headroom=mao-contract;const sellerCeiling=mao-fee;return {p,mao,headroom,sellerCeiling}});
+ const best=rows[2].headroom;
+ const fmt=x=>money(Math.max(0,x));
+ const feeLabel=best>0?'Potential fee ceiling under the 75% screen':'No positive assignment-fee room under the 75% screen';
+ return '<div class="card"><h3>Offer Desk · Assignment fee optimizer</h3><p class="small">HouseChaser tests fee capacity against three investor-MAO screens. The maximum fee is the remaining room between the investor MAO and your target seller contract price, not a promise of buyer acceptance.</p><div class="facts"><div><b>'+esc(money(contract))+'</b><span>Target seller contract</span></div><div><b>'+esc(money(fee))+'</b><span>Current fee target</span></div><div><b>'+esc(fmt(best))+'</b><span>75% screen fee ceiling</span></div></div><div class="math">'+rows.map(x=>'<div><span>'+x.p+'% investor screen · MAO</span><b>'+esc(money(x.mao))+'</b></div><div><span>Fee capacity after contract</span><b style="color:'+(x.headroom>=0?'var(--green)':'var(--red)')+'">'+(x.headroom<0?'-':'')+esc(money(Math.abs(x.headroom)))+'</b></div><div><span>Max seller contract at current fee</span><b>'+esc(money(x.sellerCeiling))+'</b></div>').join('')+'</div><div class="notice"><b>'+feeLabel+': '+esc(fmt(best))+'</b><br>75% is the loosest of these screening assumptions, not a buyer commitment. A buyer may require a lower MAO, additional reserves, or a different exit model. Do not raise the fee above the verified buyer&#39;s actual economics.</div><p class="small">Fee-maximizing workflow: verify comps and repairs, confirm the buyer&#39;s true maximum all-in purchase price and costs, then set the highest fee that leaves the buyer enough room. Recheck the seller contract price and buyer basis before making either offer.</p><div class="actions"><button class="sm" data-page="calculator">Adjust fee / underwriting</button><button class="sm" data-action="edit-deal" data-id="'+esc(d.id)+'">Adjust contract target</button></div></div>';
+}
 function economicsHtml(d){
  const e=dealEconomics(d);
  if(!e.ready)return '<div class="card"><h3>Buyer acquisition economics</h3><p class="small">Enter a target contract price in the lead and save underwriting with ARV, repairs, closing costs, and assignment fee. Asking price is not automatically treated as your contract price.</p><div class="small">'+(e.contract==null?'Target contract price: missing. ':'Target contract price: '+esc(money(e.contract))+' · ')+(e.fee==null?'Assignment fee: missing. ':'Assignment fee: '+esc(money(e.fee))+' · ')+(e.arv==null?'ARV / underwriting: missing.':'Underwriting saved.')+'</div></div>';
@@ -1179,6 +1188,7 @@ function renderMatchOut(){
  }
  const m=computeMatches(d);
  h+=economicsHtml(d);
+ h+=offerDeskHtml(d);
  h+='<div class="card possible-box"><h3><span class="badge possible">POSSIBLE MATCHES</span> '+m.fit.length+' buyer profile'+(m.fit.length===1?'':'s')+' fit on paper</h3>'
   +'<div class="warn">Criteria comparison only. These buyers have <b>not</b> been contacted and have <b>not</b> confirmed interest in this property. Price is compared against the seller\'s asking price, not your assignment price.</div>';
  h+=m.fit.length?m.fit.map(ev=>'<div class="card"><div>'+buyerMini(ev.buyer)+'</div>'+buyerEconomicsHtml(ev.buyer,d)+'<div><span class="badge possible">'+(ev.status==='fit'?'FITS ALL ENTERED CRITERIA':'POSSIBLE - '+ev.unknown+' CRITERIA UNCONFIRMED')+'</span></div>'+chipsHtml(ev)+'<button class="sm" data-action="open-interest" data-buyer="'+esc(ev.buyer.id)+'">Record buyer response</button></div>').join(''):'<p class="muted">No buyer profiles fit this property\'s details.</p>';

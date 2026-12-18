@@ -227,6 +227,7 @@ details summary{cursor:pointer;color:var(--green);padding:6px 0}
 <div><label for="costs">Closing &amp; other costs ($)</label><input id="costs" type="number" min="0" step="any" inputmode="decimal" value="10000"></div>
 <div><label for="fee">Assignment fee target ($)</label><input id="fee" type="number" min="0" step="any" inputmode="decimal" value="15000"></div>
 </div>
+<div class="card" id="repairEstimator" style="margin-top:10px"><h3>Quick repair allowance</h3><p class="small muted">A rough screening allowance only, not a contractor quote or inspection. Uses living area and a per-square-foot allowance. Change the rate to match the property's actual condition and local labor/material costs.</p><div class="row"><div><label for="repairLevel">Condition assumption</label><select id="repairLevel"><option value="15">Light / cosmetic</option><option value="30" selected>Moderate rehab</option><option value="55">Heavy rehab</option></select></div><div><label for="repairRate">Allowance per sq ft ($)</label><input id="repairRate" type="number" min="1" max="1000" step="1" value="30"></div></div><div class="actions"><button class="sm" type="button" data-action="estimate-repairs">Estimate repairs from square footage</button></div><div id="repairEstimateStatus" class="small muted">Choose a property with known square footage. The estimate will remain editable.</div></div>
 <label for="arvSource">ARV source / comps notes (your own verified comps - link or note)</label><input id="arvSource" maxlength="500" autocomplete="off">
 <div id="compsSection" class="card" style="margin-top:12px">
 <h3>Comparable sales (comps)</h3>
@@ -1344,6 +1345,17 @@ function useCompsForArv(){
  $('arv').value=Math.round(avg);
  calcAndRender();
  toast('ARV set from comps average');
+}
+function estimateRepairs(){
+ const d=deals.find(x=>x.id===ctx.uw);
+ const sqft=num(d&&d.squareFootage)||num(rentcastCurrent&&rentcastCurrent.subjectProperty&&rentcastCurrent.subjectProperty.squareFootage);
+ const rate=num($('repairRate').value);
+ if(!sqft||sqft<=0){$('repairEstimateStatus').textContent='No living-area square footage is available. Enter a verified square-footage figure before estimating repairs.';toast('Square footage is missing',true);return}
+ if(!rate||rate<=0||rate>1000){$('repairEstimateStatus').textContent='Enter a valid repair allowance per square foot.';toast('Check repair rate',true);return}
+ const total=Math.round(sqft*rate);
+ $('repairs').value=total;
+ $('repairEstimateStatus').textContent=fmtNum(sqft)+' sq ft × '+money(rate)+'/sq ft = '+money(total)+'. '+$('repairLevel').selectedOptions[0].text+' assumption. Verify with a walkthrough and contractor bids.';
+ calcAndRender();toast('Repair allowance estimated. Review and adjust it.');
 }
 function readUW(){
  const errs=[];const out={};
@@ -2910,6 +2922,7 @@ document.addEventListener('click',e=>{
   case 'rentcast-fetch':{const d=deals.find(x=>x.id===ctx.uw);fetchRentCast(d,true);break;}
   case 'rentcast-apply':applyRentCastARV();break;
   case 'calc-now':calcAndRender();break;
+  case 'estimate-repairs':estimateRepairs();break;
   case 'uw-save':saveUW();break;
   case 'uw-reset':loadUWFor(ctx.uw);toast('Inputs reset');break;
   case 'add-comp':openCompForm();break;

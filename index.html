@@ -953,6 +953,7 @@ function draft(){
  const text='ATTORNEY REVIEW OUTLINE ONLY - NOT A CONTRACT / NOT FOR SIGNATURE\\nProperty: '+(d.address||'')+' '+(d.location||'')+'\\nState: '+r.state+'\\nSeller: [LEGAL NAME]\\nBuyer: [LEGAL NAME / ENTITY]\\nPurchase price: [NEGOTIATED AMOUNT]\\nEarnest money: [AMOUNT, HOLDER, DEPOSIT DEADLINE, REFUND / FORFEITURE TERMS]\\nClosing: [DATE]\\n\\nASSIGNMENT: [COUNSEL TO INSERT STATE-APPROPRIATE LANGUAGE]. Confirm assignment permission, any consent, continuing liability, notice and fee terms.\\n\\nTENNESSEE DISCLOSURE REVIEW: If applicable, insert the required bold, large-font written disclosure of intent to market equitable interest before execution, and equitable-interest disclosure to potential assignee. If assignment is allowed, calendar seller written notice of effective assignment date at least three business days before it takes effect. Counsel must approve wording and placement under Tenn. Code §§ 66-4-401 to 66-4-403.\\n\\nINSPECTION / DUE DILIGENCE: [PERIOD, ACCESS, TESTING, TERMINATION DEADLINE, NOTICE METHOD, EARNEST-MONEY RETURN TERMS].\\nTITLE: [REVIEW PERIOD, OBJECTION / CURE PROCESS, TERMINATION AND DEPOSIT TERMS].\\nFINANCING: [ONLY IF NEGOTIATED; DEFINE STANDARD AND DEADLINE].\\nBUYER AVAILABILITY / FEASIBILITY: [OPTIONAL; ONLY IF EXPRESSLY NEGOTIATED, LAWFUL AND CLEARLY DEFINING CONDITION, DEADLINE, NOTICE AND DEPOSIT CONSEQUENCES].\\nSELLER PERFORMANCE / ACCESS: [DEFINE OBLIGATIONS AND REMEDIES].\\nTERMINATION: [EXACT GROUNDS, DEADLINES, DELIVERY METHOD AND EARNEST-MONEY DISPOSITION].\\n\\nUNRESOLVED CHECKS: '+checks.filter(([k])=>!['done','na'].includes(r.checks[k])).map(x=>x[1]).join('; ')+'\\nAttorney-reviewed template version: '+(r.template||'NOT ENTERED')+'\\nDo not sign, send or rely on this outline. Have local real-estate counsel and the closing professional complete and approve the actual form.';
  $('hcCmpOutput').textContent=text;if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(text).then(()=>alert('Attorney-review outline copied to clipboard.')).catch(()=>alert('Outline is displayed below for manual copying.'));
 }
+window.HCComplianceRender=render;
 document.addEventListener('change',e=>{if(e.target.id==='hcCmpDeal')file(e.target.value);if(e.target.id==='hcCmpState'){const x=current();if(x){x.r.state=e.target.value;x.m.complianceRecords[x.id]=x.r;save(x.m)}}});
 document.addEventListener('click',e=>{if(e.target.id==='hcCmpSave')saveFile();if(e.target.id==='hcCmpDraft')draft();if(e.target.closest('[data-page="compliance"]'))setTimeout(render,0)});
 window.addEventListener('hashchange',()=>{if(location.hash==='#compliance')render()});
@@ -1127,7 +1128,8 @@ function show(page){
  currentPage=page;
  PAGES.forEach(p=>$(p).classList.toggle('hidden',p!==page));
  document.querySelectorAll('.tab').forEach(t=>{const on=t.dataset.page===page;t.classList.toggle('active',on);if(on)t.setAttribute('aria-current','page');else t.removeAttribute('aria-current')});
- try{RENDER[page]()}catch(e){toast('Something went wrong showing this screen. Please reload.',true)}
+ try{RENDER[page]()}catch(e){if(page!=='compliance')toast('Something went wrong showing this screen. Please reload.',true)}
+ if(page==='compliance'&&window.HCComplianceRender)window.HCComplianceRender();
  window.scrollTo(0,0);
 }
 function pageFromHash(){return (location.hash||'').replace('#','')||'dashboard'}

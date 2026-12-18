@@ -2115,9 +2115,11 @@ async function loadScoutConfig(){
 function setScoutBuyerFilters(b){
  const county=$('scoutCounty'),multi=$('scoutCounties'),ptype=$('scoutPropertyType');
  if(!b)return [];
- const tokens=geoTokens(b.market).filter(t=>t.kind==='county'||t.kind==='text');
+ const allTokens=geoTokens(b.market);
+ const tokens=allTokens.filter(t=>t.kind==='county'||t.kind==='text');
  const opts=multi?[...multi.options]:[];
- const matched=opts.filter(o=>tokens.some(t=>{const n=o.textContent.toLowerCase().replace(/ county$/,'');return n===t.v||n.includes(t.v)||t.v.includes(n)}));
+ const statewide=allTokens.some(t=>t.kind==='any'||(t.kind==='state'&&t.v==='tn'));
+ const matched=opts.filter(o=>statewide||tokens.some(t=>{const n=o.textContent.toLowerCase().replace(/ county$/,'');return n===t.v||n.includes(t.v)||t.v.includes(n)}));
  if(multi){[...multi.options].forEach(o=>o.selected=matched.some(m=>m.value===o.value))}
  if(matched.length&&county)county.value=matched[0].value;
  else if(county&&county.options.length>1){const first=[...county.options].find(o=>o.value&&tokens.some(t=>o.textContent.toLowerCase().replace(/ county$/,'').includes(t.v)));if(first)county.value=first.value}
@@ -2140,14 +2142,14 @@ async function runBuyerScout(id){
  const multi=$('scoutCounties');
  let counties=multi?[...multi.selectedOptions].map(o=>o.value).filter(Boolean):[];
  if(!counties.length&&$('scoutCounty').value)counties=[$('scoutCounty').value];
- counties=[...new Set(counties)].slice(0,8);
+ counties=[...new Set(counties)].slice(0,12);
  if(!counties.length){say('No exact county match found for this buyer market. Select the counties manually in Multi-county buyer search, then run again.',true);return}
  if(btn)btn.disabled=true;
  if(results)results.textContent='Preparing buyer-specific search for '+b.name+'…';
  const leads=[],warnings=[],seen=new Set(),errors=[];
  const runId='buyer-scout-'+Date.now();
  const paramsFor=county=>{
-  const p=new URLSearchParams({county,limit:'25'});
+  const p=new URLSearchParams({county,limit:'100'});
   const add=(key,id)=>{const v=$(id)?.value?.trim();if(v)p.set(key,v)};
   add('propertyType','scoutPropertyType');add('minPrice','scoutMinPrice');add('maxPrice','scoutMaxPrice');add('bedrooms','scoutBedrooms');add('minAcres','scoutMinAcres');add('maxAcres','scoutMaxAcres');
   return p;

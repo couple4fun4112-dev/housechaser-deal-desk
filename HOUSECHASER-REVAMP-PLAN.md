@@ -220,3 +220,14 @@ Validation performed: JavaScript syntax compilation passed after both code updat
 - Provides direct navigation from tasks to Buyer Match, Due Diligence, and lead editing.
 - Tasks are stored in browser metadata and included in version 5 JSON backups/imports; older backups remain compatible.
 - Tasks are prompts for operator work, not proof that work occurred. No seller/buyer contact, offer sending, contract execution, or legal approval is automated.
+
+
+## Seller Acquisition Desk
+- Added a per-property private seller record with name, phone, email, preferred contact method, relationship status, follow-up date, and motivation notes.
+- Added structured offer terms: seller contract price, structure, earnest money, inspection deadline, closing date, response status, counteroffer, buyer disposition target, assignment-rights review flag, and notes.
+- Displays a gross seller-to-buyer price spread when both prices are entered; it is not net profit or proof of buyer commitment.
+- Tracks manually confirmed milestones from offer preparation and delivery through signed contract, title/escrow, deposit, buyer terms, scheduled closing, and closeout.
+- Adds a dated seller contact log. Seller contact details and logs remain private in browser metadata and are excluded from buyer deal packets.
+- Backup export is version 6 and includes acquisition records; older backups remain compatible.
+- No seller outreach, offer delivery, contract execution, legal review, or closing is automated.
+- JavaScript syntax compilation passed. Browser/device end-to-end testing remains outstanding.

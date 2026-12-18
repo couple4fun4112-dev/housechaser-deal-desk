@@ -188,3 +188,17 @@ Validation performed: JavaScript syntax compilation passed after both code updat
 - Add evidence/freshness tracking for ARV, repair estimates, contract price, buyer budget confirmation, and proof-of-funds review.
 - Add a buyer-facing deal packet preview with only verified facts and clearly labeled estimates, plus a clean print/share workflow.
 - Test lead create/edit, underwriting, buyer matching, negotiation save, backup/restore, and mobile/desktop browser behavior.
+
+
+### Evidence & Deal Packet Engine
+- Added a persistent evidence log for property and buyer records, including category, value/fact, source, date checked, confidence status (verified by operator, estimate, or unknown), and limitations/notes.
+- Verified evidence records require a source and check date. The UI explicitly says this is operator-recorded verification, not independent appraisal, title, inspection, lender, or bank verification.
+- Evidence categories include ARV, repair estimate, seller contract price, buyer budget, proof-of-funds review, property fact, and other.
+- Added a buyer-specific print preview for a preliminary property opportunity brief. It includes property facts, buyer profile, underwriting snapshot, verified evidence, estimates/unknowns, buyer response status, and latest negotiation note.
+- Packet labels underwriting as estimates and buyer budget as stated profile information. It includes a prominent due-diligence and privacy disclaimer and does not call itself an offer or contract.
+- Evidence is stored locally under `hcEvidence`. Backup export now uses version 4 and includes evidence; older backups remain importable with an empty evidence log.
+- JavaScript syntax compilation passed after implementation. No browser/device end-to-end test has yet been run. Verify evidence save/delete/reload, backup restore, popup behavior, and print layout on desktop and Android before using a packet externally.
+
+### Next milestone
+- Add a single deal-readiness view that highlights missing/old evidence, missing buyer verification, unresolved due diligence, and negotiation status before a deal is marked ready for disposition.
+- Run a complete desktop and Android browser test of the end-to-end workflow and fix any issues found.

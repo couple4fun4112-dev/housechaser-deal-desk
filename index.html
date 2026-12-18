@@ -2204,6 +2204,43 @@ function dispositionPriority(d,ev){
  const score=(ev.status==='fit'?25:ev.status==='possible'?15:0)+(interestRec?.status==='verified'?25:interestRec?12:0)+(pof?15:0)+(affordable?15:max===null?4:0)+Math.round(ready*.10)+(['accepted','contracted','deposit','title','scheduled','closed'].includes(rec.stage)?10:0);
  return {score,rec,interestRec,pof,ready,affordable,max,allIn};
 }
+function buyerCommitmentSnapshot(d,b,r){
+ const ir=interest.filter(x=>x.dealId===d.id&&x.buyerId===b.id).sort((x,y)=>(Number(y.createdAt)||0)-(Number(x.createdAt)||0))[0]||null;
+ const pof=evidence.some(x=>x.subjectType==='buyer'&&x.subjectId===b.id&&x.category==='Proof of funds review'&&x.status==='verified');
+ const acts=(b.activities||[]).slice().sort((x,y)=>(y.date||'').localeCompare(x.date||''));
+ const last=acts[0]||null,allIn=num(r.buyerTotal),max=num(b.max),priceOK=max!==null&&allIn!==null&&allIn<=max;
+ const stagePoints={prepared:2,sent:4,countered:5,accepted:7,contracted:8,deposit:9,title:9,scheduled:10,closed:10};
+ const signals=[
+  {label:'Property-specific buyer interest',ok:!!ir&&ir.status==='verified',points:25,detail:ir?(ir.status==='verified'?'Operator-recorded as verified':'Response exists but is not verified'):'No response recorded for this property'},
+  {label:'Proof of funds review',ok:pof,points:25,detail:pof?'Verified evidence record exists':'No verified proof-of-funds review evidence'},
+  {label:'Price fits stated buyer maximum',ok:priceOK,points:15,detail:allIn===null?'Buyer all-in price not entered':max===null?'Buyer maximum not entered':priceOK?'Within stated maximum':'Above stated maximum'},
+  {label:'Decision-maker identified',ok:!!b.decisionMaker,points:10,detail:b.decisionMaker?'Decision-maker field populated':'Decision-maker not recorded'},
+  {label:'Closing timeline confirmed',ok:!!b.closeTimeline,points:10,detail:b.closeTimeline?'Timeline: '+b.closeTimeline:'Closing timeline not recorded'},
+  {label:'Buyer identity / criteria reviewed',ok:!!b.verified,points:5,detail:b.verified?'Profile marked verified':'Profile not marked verified'},
+  {label:'Buyer disposition has advanced',ok:(stagePoints[r.stage]||0)>=7,points:10,detail:'Current stage: '+(DISPOSITION_STAGES.find(x=>x[0]===r.stage)?.[1]||r.stage||'Not started')}
+ ];
+ const score=signals.reduce((n,x)=>n+(x.ok?x.points:0),0);
+ const gaps=signals.filter(x=>!x.ok).map(x=>x.label);
+ return {score,signals,gaps,interest:ir,pof,lastActivity:last,priceOK,allIn,max};
+}
+function buyerCommitmentHtml(d,b,r){
+ const x=buyerCommitmentSnapshot(d,b,r),level=x.score>=80?'Strong documented commitment':x.score>=55?'Developing commitment':x.score>=30?'Early-stage buyer':'Unqualified / unconfirmed';
+ return '<div class="notice"><h4>🎯 Buyer Commitment Tracker · '+x.score+'/100</h4><b>'+esc(level)+'</b><p class="small">This score measures recorded evidence and progress, not whether the buyer truly has cash or will close. Proof of funds must be independently reviewed by the appropriate professional.</p><div class="facts"><div><b>'+x.score+'%</b><span>Documented commitment</span></div><div><b>'+(x.interest?'Recorded':'None')+'</b><span>Property response</span></div><div><b>'+(x.pof?'Reviewed':'Missing')+'</b><span>POF evidence</span></div></div><h4>Commitment signals</h4><ul>'+x.signals.map(s=>'<li>'+(s.ok?'☑ ':'☐ ')+esc(s.label)+' <span class="small">('+s.points+' pts) · '+esc(s.detail)+'</span></li>').join('')+'</ul>'+(x.gaps.length?'<p class="small"><b>Still needed:</b> '+esc(x.gaps.join(' · '))+'</p>':'<p class="small">All recorded commitment signals are present. Verify original documents and buyer authority before relying on them.</p>')+'<div class="actions"><button class="sm" data-action="tx-buyer-commit-task" data-id="'+esc(d.id)+'" data-buyer="'+esc(b.id)+'">Add buyer qualification task</button><button class="sm" data-action="tx-buyer-commit-draft" data-id="'+esc(d.id)+'" data-buyer="'+esc(b.id)+'">Copy buyer commitment request</button></div>'+(x.lastActivity?'<p class="small">Latest buyer activity: '+esc(x.lastActivity.date||'Date not recorded')+' · '+esc(x.lastActivity.type||'Interaction')+'</p>':'<p class="small">No buyer activity logged in Buyer Vault.</p>')+'</div>';
+}
+function addBuyerCommitmentTask(dealId,buyerId){
+ const d=deals.find(x=>x.id===dealId),b=buyers.find(x=>x.id===buyerId);if(!d||!b)return;
+ const x=buyerCommitmentSnapshot(d,b,getDisposition(dealId,buyerId)),rows=executionTasks(),key=dealId+'::buyer-commitment::'+buyerId;
+ if(rows.some(t=>t.key===key&&t.status!=='done')){toast('An open qualification task already exists for this buyer.');return}
+ const due=new Date();due.setDate(due.getDate()+1);const date=due.getFullYear()+'-'+String(due.getMonth()+1).padStart(2,'0')+'-'+String(due.getDate()).padStart(2,'0');
+ rows.push({id:uid(),key,dealId,code:'buyer-commitment:'+buyerId,title:'Qualify buyer commitment: '+b.name,why:'Resolve these recorded gaps: '+(x.gaps.join(', ')||'Confirm buyer documents and written commitment')+'. Confirm property-specific interest, decision-maker, price, funding review and realistic close timeline.',priority:x.score<55?'high':'normal',status:'open',due:date,note:'Buyer commitment score is a workflow aid only. Independently verify all claims and documents.',createdAt:Date.now(),completedAt:null,buyerId});
+ saveExecutionTasks(rows);if(currentPage==='transactions')renderTransactions();else renderExecution();toast('Buyer qualification task added.');
+}
+async function copyBuyerCommitmentRequest(dealId,buyerId){
+ const d=deals.find(x=>x.id===dealId),b=buyers.find(x=>x.id===buyerId);if(!d||!b)return;
+ const x=buyerCommitmentSnapshot(d,b,getDisposition(dealId,buyerId));
+ const msg='Hi '+(b.contact||b.name||'there')+',\n\nI am confirming whether you would be prepared to move forward if this property fits your criteria: '+dealLabel(d)+'. Could you confirm your current interest and all-in price range, who the final decision-maker is, your expected closing timeline, and whether you can provide current proof of funds or lender confirmation for independent review?\n\nIf you are interested, please also confirm the best contact for the next step and any conditions that would need to be satisfied before you could sign. I will share only information that has been checked and clearly identify anything still being verified.\n\nThank you.';
+ try{await navigator.clipboard.writeText(msg);toast('Buyer commitment request copied. Review before sending.')}catch(e){window.prompt('Copy and review before sending:',msg)}
+}
 function dispositionCloseoutReview(d,b,r){
  const m=r.milestones||{},gaps=[],actual=num(r.actualFee),received=num(r.amountReceived)||0,stage=r.stage||'not-started';
  if(!m.agreementExecuted)gaps.push('Buyer agreement execution is not recorded');
@@ -2242,7 +2279,7 @@ function dispositionHtml(d,matches){
  const r=getDisposition(d.id,b.id),fee=num(r.assignmentFee)??15000,seller=num(r.sellerContract)??num(d.contractPrice),buyerTotal=num(r.buyerTotal)??(seller!==null?seller+fee:null),max=num(b.max),feeCap=profitMaxForBuyer(Object.assign({},d,{contractPrice:0}),b,profitModel(d));
  const pof=evidence.some(x=>x.subjectType==='buyer'&&x.subjectId===b.id&&x.category==='Proof of funds review'&&x.status==='verified');
  const field=(label,key,val,type='text',attrs='')=>'<div><label>'+label+'<input id="disp_'+key+'" data-disp="'+key+'" type="'+type+'" value="'+esc(val??'')+'" '+attrs+'></label></div>';
- h+='<h4>Buyer-specific offer worksheet</h4><div class="small">Buyer: <b>'+esc(b.name)+'</b> · POF review evidence: '+(pof?'marked verified by operator':'not marked verified')+'</div><div class="grid">'+field('Seller contract price ($)','sellerContract',r.sellerContract??d.contractPrice,'number','min="0" step="any"')+field('Target assignment fee ($)','assignmentFee',fee,'number','min="0" step="any"')+field('Buyer all-in price ($)','buyerTotal',buyerTotal,'number','min="0" step="any"')+field('Buyer offer date','offerDate',r.offerDate,'date')+field('Response / counter date','responseDate',r.responseDate,'date')+field('Buyer counter total ($)','counterTotal',r.counterTotal,'number','min="0" step="any"')+'</div>';
+ h+=buyerCommitmentHtml(d,b,r);h+='<h4>Buyer-specific offer worksheet</h4><div class="small">Buyer: <b>'+esc(b.name)+'</b> · POF review evidence: '+(pof?'marked verified by operator':'not marked verified')+'</div><div class="grid">'+field('Seller contract price ($)','sellerContract',r.sellerContract??d.contractPrice,'number','min="0" step="any"')+field('Target assignment fee ($)','assignmentFee',fee,'number','min="0" step="any"')+field('Buyer all-in price ($)','buyerTotal',buyerTotal,'number','min="0" step="any"')+field('Buyer offer date','offerDate',r.offerDate,'date')+field('Response / counter date','responseDate',r.responseDate,'date')+field('Buyer counter total ($)','counterTotal',r.counterTotal,'number','min="0" step="any"')+'</div>';
  h+='<div class="math"><div><span>Stated buyer max</span><b>'+(max===null?'Not entered':esc(money(max)))+'</b></div><div><span>Buyer all-in price</span><b>'+(buyerTotal===null?'Not calculated':esc(money(buyerTotal)))+'</b></div><div><span>Fee ceiling from current underwriting screen</span><b>'+(feeCap.ready?esc(money(feeCap.feeCeiling)):'Not calculable')+'</b></div><div><span>Price check</span><b>'+(max===null?'Unknown, confirm capacity':buyerTotal===null?'Enter buyer price':buyerTotal<=max?'Within stated max':'Exceeds stated max')+'</b></div></div>';
  h+='<div class="grid"><div><label>Buyer disposition stage<select id="disp_stage" data-disp="stage">'+DISPOSITION_STAGES.map(x=>'<option value="'+x[0]+'" '+(r.stage===x[0]?'selected':'')+'>'+x[1]+'</option>').join('')+'</select></label></div><div><label>Deposit status<select id="disp_depositStatus" data-disp="depositStatus">'+[['not-received','Not received'],['expected','Expected'],['received','Received, operator confirmed'],['waived','Waived / not required']].map(x=>'<option value="'+x[0]+'" '+(r.depositStatus===x[0]?'selected':'')+'>'+x[1]+'</option>').join('')+'</select></label></div><div><label>Title / escrow status<select id="disp_titleStatus" data-disp="titleStatus">'+[['not-open','Not opened'],['requested','Requested'],['open','Open, title/escrow confirmed'],['issue','Issue / hold'],['cleared','Clear to schedule, confirm with closing agent']].map(x=>'<option value="'+x[0]+'" '+(r.titleStatus===x[0]?'selected':'')+'>'+x[1]+'</option>').join('')+'</select></label></div>'+field('Deposit amount ($)','depositAmount',r.depositAmount,'number','min="0" step="any"')+field('Deposit received date','depositDate',r.depositDate,'date')+field('Target closing date','closingDate',r.closingDate,'date')+field('Next follow-up date','followUp',r.followUp,'date')+'</div>';
  h+=dispositionCloseoutHtml(d,b,r);
@@ -2815,6 +2852,8 @@ document.addEventListener('click',e=>{
   case 'tx-playbook-add':acceptDealPlaybook(id);break;
   case 'tx-agent-seller-draft':copyExecutionAgentDraft(id,'seller');break;
   case 'tx-agent-buyer-draft':copyExecutionAgentDraft(id,'buyer');break;
+  case 'tx-buyer-commit-task':addBuyerCommitmentTask(id,t.dataset.buyer);break;
+  case 'tx-buyer-commit-draft':copyBuyerCommitmentRequest(id,t.dataset.buyer);break;
   case 'tx-packet':printExecutionPacket(id);break;
   case 'tx-command-open':{const page=t.dataset.target||'acquisition';if(page==='acquisition'){go('acquisition');$('acqDeal').value=id;renderAcquisition()}else if(page==='calculator'){go('calculator',id)}else if(page==='match'){go('match',id)}else if(page==='approve'){go('approve',id)}else go(page);break;}
   case 'tx-acquisition':{const id=t.dataset.id;go('acquisition');$('acqDeal').value=id;renderAcquisition();break}

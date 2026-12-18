@@ -2611,7 +2611,7 @@ document.addEventListener('click',e=>{
   case 'uw-deal':go('calculator',id);break;
   case 'match-deal':go('match',id);break;
   case 'approve-deal':go('approve',id);break;
-  case 'execution-toggle':{const rows=executionTasks(),task=rows.find(x=>x.id===id);if(!task)break;task.status=task.status==='done'?'open':'done';task.completedAt=task.status==='done'?Date.now():null;saveExecutionTasks(rows);renderExecution();toast(task.status==='done'?'Task completed':'Task reopened');break}
+  case 'execution-toggle':{const rows=executionTasks(),task=rows.find(x=>x.id===id);if(!task)break;task.status=task.status==='done'?'open':'done';task.completedAt=task.status==='done'?Date.now():null;saveExecutionTasks(rows);if(currentPage==='transactions')renderTransactions();else renderExecution();toast(task.status==='done'?'Task completed':'Task reopened');break}
   case 'daily-schedule':scheduleDailyTask(id,t.dataset.when);break;
   case 'daily-schedule-top':{const t=dailyActionRows().find(x=>x.kind==='task'&&!x.due);if(t)scheduleDailyTask(t.task.id,'today');else toast('No unscheduled task is available.');break}
   case 'daily-copy':copyDailyActionBrief();break;

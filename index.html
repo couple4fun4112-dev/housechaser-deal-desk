@@ -697,8 +697,11 @@ function acquisitionCommandSnapshot(d){
  const ranked=matches.fit.map(ev=>({buyer:ev.buyer,match:ev,calc:profitMaxForBuyer(d,ev.buyer,profitModel(d))})).filter(x=>x.calc.ready&&x.calc.feeCeiling>0).sort((a,b)=>b.calc.feeCeiling-a.calc.feeCeiling);
  const verified=ranked.filter(x=>interest.some(i=>i.dealId===d.id&&i.buyerId===x.buyer.id&&i.status==='verified'));
  const ready=dealReadinessSnapshot(d,ranked[0]?.buyer||null);
+ const sourceCheck=CHK_FLAT.find(it=>it.id==='src_active');
+ const scoutReviewNeeded=!!d.scoutImported&&!!sourceCheck&&!itemOK(getReview(d),sourceCheck);
  let action,reason,page='acquisition',label='Open seller file';
- if(!seller.name||!seller.phone){action='Identify seller';reason='Seller identity and a reliable contact method are missing.';page='acquisition';label='Complete seller record'}
+ if(scoutReviewNeeded){action='Verify source and listing availability';reason='This lead came from Scout. Confirm the source link, current listing status, price and contact path in the due-diligence checklist before treating it as actionable.';page='approve';label='Review source evidence'}
+ else if(!seller.name||!seller.phone){action='Identify seller';reason='Seller identity and a reliable contact method are missing.';page='acquisition';label='Complete seller record'}
  else if(!d.uw||num(d.uw.arv)==null||num(d.uw.repairs)==null||num(d.uw.costs)==null){action='Finish underwriting';reason='ARV, repairs and costs need a saved, supportable review.';page='calculator';label='Underwrite deal'}
  else if(!ranked.length){action='Find a qualified buyer';reason='No matched buyer currently has a positive fee ceiling under the saved assumptions.';page='match';label='Review buyer matches'}
  else if(!verified.length){action='Confirm buyer-specific interest';reason='Possible buyer fit exists, but no buyer has recorded verified interest in this property.';page='match';label='Confirm buyer interest'}
@@ -711,7 +714,7 @@ function acquisitionCommandSnapshot(d){
  const fee=best?feeNegotiationPlan(best.calc,profitModel(d)):null;
  const feeValue=fee?.viable?fee.ceiling:null;
  const freshness=acq.updatedAt||d.updatedAt||d.createdAt||0;
- return {d,intel,matches,ranked,best,verified,ready,action,reason,page,label,due,overdue,feeValue,freshness,sample:!!d.sample};
+ return {d,intel,matches,ranked,best,verified,ready,action,reason,page,label,due,overdue,feeValue,freshness,sample:!!d.sample,scoutReviewNeeded};
 }
 function renderAcquisitionCommand(){
  const all=deals.filter(d=>d.status!=='Passed'&&d.status!=='Closed').map(acquisitionCommandSnapshot);
@@ -721,7 +724,7 @@ function renderAcquisitionCommand(){
  const realCount=real.length;
  const header='<div class="card"><h3>🎯 Acquisition Command Queue</h3><p class="small">Ranks active opportunities by recorded seller signals, buyer fit, fee capacity, evidence and execution progress. This is a triage aid, not a prediction. Sample/demo leads are excluded whenever real leads exist.</p><div class="facts"><div><b>'+realCount+'</b><span>Real active leads</span></div><div><b>'+real.filter(x=>x.best).length+'</b><span>With positive buyer fee capacity</span></div><div><b>'+real.filter(x=>x.verified.length).length+'</b><span>With recorded verified interest</span></div></div>';
  if(!top.length)return header+'<div class="notice">No active opportunities in the queue. Add or import a real lead to start the acquisition workflow.</div></div>';
- const html=top.map((x,i)=>'<div class="math"><div><span><b>#'+(i+1)+' '+esc(dealLabel(x.d))+'</b> '+(x.sample?'<span class="badge sample">SAMPLE</span>':'')+(x.overdue?'<span class="badge declined">OVERDUE</span>':'')+'</span><b>'+x.intel.score+'/100</b></div><div class="small">Priority score · '+x.matches.fit.length+' possible buyers · '+x.verified.length+' verified interest records'+(x.feeValue!==null?' · best calculated fee ceiling '+esc(money(x.feeValue)):' · fee capacity not established')+'</div><div class="small"><b>Next best action: '+esc(x.action)+'.</b> '+esc(x.reason)+'</div>'+(x.intel.gaps.length?'<div class="small">Key gaps: '+esc(x.intel.gaps.slice(0,3).join(' · '))+'</div>':'')+'<div class="actions"><button class="sm primary" data-action="tx-command-open" data-id="'+esc(x.d.id)+'" data-target="'+esc(x.page)+'">'+esc(x.label)+'</button><button class="sm" data-action="tx-packet" data-id="'+esc(x.d.id)+'">Build deal packet</button></div></div>').join('');
+ const html=top.map((x,i)=>'<div class="math"><div><span><b>#'+(i+1)+' '+esc(dealLabel(x.d))+'</b> '+(x.sample?'<span class="badge sample">SAMPLE</span>':'')+(x.overdue?'<span class="badge declined">OVERDUE</span>':'')+'</span><b>'+x.intel.score+'/100</b></div><div class="small">Priority score · '+x.matches.fit.length+' possible buyers · '+x.verified.length+' verified interest records'+(x.feeValue!==null?' · best calculated fee ceiling '+esc(money(x.feeValue)):' · fee capacity not established')+'</div><div class="small"><b>Next best action: '+esc(x.action)+'.</b> '+esc(x.reason)+'</div>'+(x.d.scoutImported?'<div class="small">Scout provenance: '+(x.d.scoutBuyerName?'buyer '+esc(x.d.scoutBuyerName)+' · ':'')+'observed '+esc(x.d.scoutObservedAt?fmtDate(x.d.scoutObservedAt):'date not recorded')+' · source/listing date '+esc(x.d.scoutSourceDate||'not supplied')+' · '+(x.scoutReviewNeeded?'<span class="badge possible">SOURCE REVIEW REQUIRED</span>':'<span class="badge">source checklist recorded</span>')+(safeUrl(x.d.source)?' · <a href="'+esc(safeUrl(x.d.source))+'" target="_blank" rel="noopener noreferrer">open source</a>':' · source link missing')+'</div>':'')+(x.intel.gaps.length?'<div class="small">Key gaps: '+esc(x.intel.gaps.slice(0,3).join(' · '))+'</div>':'')+'<div class="actions"><button class="sm primary" data-action="tx-command-open" data-id="'+esc(x.d.id)+'" data-target="'+esc(x.page)+'">'+esc(x.label)+'</button><button class="sm" data-action="tx-packet" data-id="'+esc(x.d.id)+'">Build deal packet</button></div></div>').join('');
  return header+html+'<p class="small muted">Priority score uses known inputs only. Missing information is shown as a gap, not silently treated as a bad deal. Fee ceiling is only a calculation from saved assumptions and buyer-entered limits.</p></div>';
 }
 
@@ -854,7 +857,7 @@ function dealCard(d){
  +'<div><b>'+(d.acres!=null?esc(fmtNum(d.acres)):'Not entered')+'</b><span>Acres</span></div>'
  +(ppa!=null?'<div><b>'+esc(money(ppa))+'</b><span>Ask per acre (calculated)</span></div>':'')+'</div>'
  +(src?'<div><a href="'+esc(src)+'" target="_blank" rel="noopener noreferrer">Open source</a></div>':(d.source?'<div class="small">Source saved but not a valid web link: '+esc(d.source)+'</div>':'<div class="small">No source URL recorded</div>'))
- +(d.notes?'<p class="small" style="white-space:pre-wrap">'+esc(d.notes)+'</p>':'')+uwLine
+ +(d.scoutImported?'<div class="small">Scout import'+(d.scoutBuyerName?' for '+esc(d.scoutBuyerName):'')+' · observed '+esc(d.scoutObservedAt?fmtDate(d.scoutObservedAt):'date not recorded')+' · listing/source date '+esc(d.scoutSourceDate||'not supplied')+' · '+esc(d.scoutListingStatus||'status not supplied')+'</div>':'')+(d.notes?'<p class="small" style="white-space:pre-wrap">'+esc(d.notes)+'</p>':'')+uwLine
  +'<div class="actions" style="margin-top:10px"><select data-change="deal-status" data-id="'+esc(d.id)+'" aria-label="Status" style="width:auto;margin:0">'+statusOptions(d.status)+'</select>'
  +'<button class="sm" data-action="edit-deal" data-id="'+esc(d.id)+'">Edit</button>'
  +'<button class="sm" data-action="uw-deal" data-id="'+esc(d.id)+'">Underwrite</button>'
@@ -2243,7 +2246,7 @@ function importScoutLeads(){
   const notes=str(x.notes||x.summary||x.description);
   const combined=[notes,details.join('\n')].filter(Boolean).join('\n\n');
   const now=Date.now();
-  const rec=normDeal({id:uid(),address,location,county:str(x.county),ask,askNote:str(x.priceNote||x.priceStatus||''),acres,type,source,notes:combined,status:'New',priority:!!x.priority||Number(x.score)>=70,createdAt:now,updatedAt:now,scoutImported:true,scoutSourceDate:str(x.sourceDate),scoutRunId:str(x.houseChaserRunId||scoutImportContext?.runId),scoutRunAt:str(x.houseChaserRunAt||scoutImportContext?.runAt),scoutBuyerId:str(x.houseChaserBuyerId||scoutImportContext?.buyerId),scoutBuyerName:str(x.houseChaserBuyerName||scoutImportContext?.buyerName),scoutFitStatus:str(x.houseChaserFit),scoutUnknownCriteria:num(x.houseChaserUnknownCriteria)});if(rec)deals.unshift(rec);
+  const rec=normDeal({id:uid(),address,location,county:str(x.county),ask,askNote:str(x.priceNote||x.priceStatus||''),acres,type,source,notes:combined,status:'New',priority:!!x.priority||Number(x.score)>=70,createdAt:now,updatedAt:now,scoutImported:true,scoutSourceDate:str(x.sourceDate||x.lastSeenDate||x.listedDate),scoutObservedAt:str(x.houseChaserRunAt||scoutImportContext?.runAt),scoutListingStatus:str(x.status||x.listingStatus),scoutRunId:str(x.houseChaserRunId||scoutImportContext?.runId),scoutRunAt:str(x.houseChaserRunAt||scoutImportContext?.runAt),scoutBuyerId:str(x.houseChaserBuyerId||scoutImportContext?.buyerId),scoutBuyerName:str(x.houseChaserBuyerName||scoutImportContext?.buyerName),scoutFitStatus:str(x.houseChaserFit),scoutUnknownCriteria:num(x.houseChaserUnknownCriteria)});if(rec)deals.unshift(rec);
   added++;
  });
  if(added){saveDeals();RENDER.deals();renderOverview();status.textContent='Imported '+added+' lead(s). Skipped '+dupes+' duplicate(s); '+invalid+' incomplete record(s).';box.value='';toast('Scout imported '+added+' leads');}

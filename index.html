@@ -152,7 +152,7 @@ details summary{cursor:pointer;color:var(--green);padding:6px 0}
 <a class="step" target="_blank" rel="noopener" href="https://www.google.com/search?q=Tennessee+distressed+property+auction+foreclosure+land+multifamily"><b>🌐 Wider public search</b><p>Search for distressed listings, land, multifamily and price reductions.</p><span class="go">Open web search ↗</span></a>
 </div>
 <div class="notice" id="scoutEnginePanel">
- <b>⚙️ Live RentCast Scout</b>
+ <b>⚙️ Live RentCast Scout</b><div class="warn" id="scoutBuyerGate">Buyer-first safeguard: Scout searches must be tied to an active, verified buyer buy box.</div>
  <div class="grid" style="margin-top:10px">
   <div><label for="scoutCounty">Single-county search</label><select id="scoutCounty"><option value="">Loading counties…</option></select></div>
   <div><label for="scoutCounties">Multi-county buyer search</label><select id="scoutCounties" multiple size="5" aria-describedby="scoutCountyHelp"><option value="">Loading counties…</option></select><div class="small" id="scoutCountyHelp">Select several counties for a buyer-specific search. Hold Ctrl or use your device's multi-select gesture.</div></div>
@@ -290,7 +290,21 @@ details summary{cursor:pointer;color:var(--green);padding:6px 0}
 <section id="execution" class="hidden"><div class="card"><h2>Deal Execution Command Center</h2><p class="muted">Turn each lead into documented next actions, from seller verification through contract, buyer disposition, and closing.</p><div class="notice">Tasks are generated from saved records and can be updated by you. HouseChaser does not contact sellers or buyers, send offers, sign contracts, or make legal determinations.</div><div class="grid"><div class="card"><div class="muted">Open tasks</div><div class="metric" id="execOpen">0</div></div><div class="card"><div class="muted">Overdue</div><div class="metric" id="execLate">0</div></div><div class="card"><div class="muted">Completed</div><div class="metric" id="execDone">0</div></div></div><label for="execFilter">Show tasks</label><select id="execFilter"><option value="open">Open and overdue</option><option value="all">All tasks</option><option value="late">Overdue only</option><option value="done">Completed</option></select><div id="executionOut"></div></div></section><section id="acquisition" class="hidden"><div class="card"><h2>Seller Acquisition Desk</h2><p class="muted">Private seller details, offer terms and contract milestones.</p><div class="notice">Seller contact details stay private and are not included in buyer packets. Nothing here sends or signs documents.</div><label for="acqDeal">Property lead</label><select id="acqDeal"></select><div id="acqEditor"></div></div></section>
 <!-- BUYER VAULT -->
 <section id="buyers" class="hidden">
-<div class="card"><h2>Buyer Vault</h2><p class="muted">Only enter real buyer information after verifying identity and criteria. No buyer is preloaded.</p>
+<div class="card"><h2>Buyer Prospecting Queue</h2><p class="muted">These are research targets, NOT confirmed buyers. No contact, interest, buy box, proof of funds, or assignment acceptance is implied. Qualify them before adding them as active buyers.</p>
+<div class="notice"><b>First priority:</b> build a real buyer list before scouting properties. HouseChaser will only run buyer-driven Scout searches when at least one buyer has an active, verified buy box with a market, property type and price ceiling.</div>
+<h3>Tennessee multifamily research targets</h3>
+<ul>
+<li><b>Fogelman Properties</b> · Memphis / Tennessee and broader multifamily footprint · prospect only.</li>
+<li><b>Lion Real Estate Group</b> · Tennessee / Sun Belt multifamily prospect · prospect only.</li>
+<li><b>Elmington</b> · Tennessee multifamily prospect · prospect only.</li>
+<li><b>Freeman Webb</b> · Nashville / Tennessee multifamily prospect · prospect only.</li>
+<li><b>Carter-Haston</b> · Nashville / Tennessee multifamily prospect · prospect only.</li>
+<li><b>Urban Equities</b> · Nashville multifamily prospect, historically identified for larger properties · prospect only.</li>
+</ul>
+<p class="small">These names are an initial research queue from prior planning, not verified current acquisition criteria. Do not treat any as a buyer until a decision-maker confirms its current buy box and willingness to review assignments.</p>
+<h3>Buyer types to source next</h3>
+<p>Local cash buyers · rehabbers · landlords · small multifamily operators · land buyers / developers · RV park operators · regional investment groups. Capture one profile per actual decision-maker or buying entity.</p>
+</div><div class="card"><h2>Buyer Vault</h2><p class="muted">Only enter real buyer information after verifying identity and criteria. No buyer is preloaded.</p>
 <form id="buyerForm" novalidate>
 <div id="buyerErr"></div>
 <div class="row">
@@ -2657,12 +2671,24 @@ function setScoutBuyerFilters(b){
  $('scoutMaxAcres').value=b.maxAcres??'';
  return matched.map(o=>o.value);
 }
+function activeBuyerBuyBoxes(){
+ return buyers.filter(b=>b.buyerStatus==='Active'&&b.verified===true&&String(b.market||'').trim()&&String(b.type||'').trim()&&((num(b.max)||0)>0||String(b.criteria||'').trim()));
+}
+function requireBuyerBuyBox(){
+ const qualified=activeBuyerBuyBoxes();
+ const gate=$('scoutBuyerGate');
+ if(gate)gate.innerHTML=qualified.length
+  ?'<b>Buyer-first safeguard:</b> '+qualified.length+' active, verified buy box(es) available. Choose a buyer and use its saved criteria.'
+  :'<b>Scout is paused:</b> no active, verified buyer buy boxes are saved. Add a real buyer, confirm market + property type + max price (or documented criteria), mark identity/criteria verified, and set status Active. <button type="button" class="sm primary" data-page="buyers">Open Buyer Vault</button>';
+ if(!qualified.length){toast('Scout paused: add and verify a buyer buy box first.',true);return false}
+ return true;
+}
 async function runBuyerScout(id){
  const b=buyers.find(x=>x.id===id);
  const status=$('scoutStatus'),results=$('buyerScoutRunResults'),btn=document.querySelector('[data-action="buyer-target-scout"][data-id="'+CSS.escape(id)+'"]');
  const say=(message,isError)=>{if(status){status.textContent=message;status.classList.toggle('err',!!isError)}};
  if(!b){say('Buyer profile not found.',true);return}
- if(b.buyerStatus!=='Active'){say('Only active buyers can launch an automated buy-box search. Update and verify the buyer profile first.',true);return}
+ if(b.buyerStatus!=='Active'||!b.verified||!b.market||!b.type||(!(num(b.max)>0)&&!String(b.criteria||'').trim())){say('This buyer needs a complete, verified buy box before Scout can run. Confirm market, property type, price ceiling or documented criteria, identity and buying criteria.',true);return}
  if(currentPage!=='deals')go('deals');
  setScoutBuyerFilters(b);
  $('scoutEnginePanel').scrollIntoView({behavior:'smooth',block:'start'});
@@ -2726,6 +2752,7 @@ async function runBuyerScout(id){
 let scoutImportContext=null;
 let scoutPreviewPayload=null;
 async function runScoutPreview(){
+ if(!requireBuyerBuyBox())return;
  const status=$('scoutStatus'),results=$('buyerScoutRunResults'),county=$('scoutCounty')?.value||'';
  const say=(message,isError)=>{if(status){status.textContent=message;status.classList.toggle('err',!!isError)}};
  if(!county){say('Select a county before previewing.',true);return}
@@ -2759,6 +2786,7 @@ function importScoutPreview(){
  const results=$('buyerScoutRunResults');if(results)results.innerHTML='<b>Preview import submitted.</b><div>Check the import result above and open Deal Inventory to review source, status, and provenance. Every listing still requires independent verification.</div>';
 }
 async function runScoutAndImport(){
+ if(!requireBuyerBuyBox())return;
  const btn=$('runScoutBtn'),status=$('scoutStatus'),jsonBox=$('scoutJson');
  const say=(message,isError)=>{if(!status)return;status.textContent=message;status.classList.toggle('err',!!isError)};
  const county=$('scoutCounty')?.value||'';
@@ -2780,6 +2808,7 @@ async function runScoutAndImport(){
  }catch(e){say('Scout failed: '+e.message,true)}finally{if(btn)btn.disabled=false}
 }
 function importScoutLeads(){
+ if(!requireBuyerBuyBox())return;
  const box=$('scoutJson'),status=$('scoutImportStatus');
  let payload;
  try{payload=JSON.parse(box.value)}catch(e){status.textContent='JSON format error: '+e.message;toast('Scout import: invalid JSON',true);return}
@@ -2931,7 +2960,7 @@ document.addEventListener('click',e=>{
   case 'scout-preview':runScoutPreview();break;
   case 'scout-preview-import':importScoutPreview();break;
   case 'scout-preview-clear':scoutPreviewPayload=null;$('buyerScoutRunResults').textContent='Preview discarded. No records were imported.';toast('Scout preview discarded');break;
-   case 'run-scout':{const p=scoutTaskPrompt();navigator.clipboard.writeText(p).then(()=>{$('scoutImportStatus').textContent='Scout task copied. Paste it into ChatGPT and request web research; return the JSON here to import.';toast('Scout task copied to clipboard');}).catch(()=>{$('scoutJson').value=p;$('scoutImportStatus').textContent='Scout task displayed in the import box. Copy it and run in ChatGPT.';toast('Scout task displayed in import box');});break;}
+   case 'run-scout':{if(!requireBuyerBuyBox())break;const p=scoutTaskPrompt();navigator.clipboard.writeText(p).then(()=>{$('scoutImportStatus').textContent='Scout task copied. Paste it into ChatGPT and request web research; return the JSON here to import.';toast('Scout task copied to clipboard');}).catch(()=>{$('scoutJson').value=p;$('scoutImportStatus').textContent='Scout task displayed in the import box. Copy it and run in ChatGPT.';toast('Scout task displayed in import box');});break;}
   case 'import-scout-batch':loadScoutBatch001();importScoutLeads();break;
   case 'new-lead':editingDeal='';resetDealForm();$('dealFormCard').scrollIntoView({behavior:'smooth',block:'start'});$('f_address').focus();break;
   case 'edit-deal':{const d=deals.find(x=>x.id===id);if(!d)break;if(pageFromHash()!=='deals'){editingDeal=id;go('deals');setTimeout(()=>$('dealFormCard').scrollIntoView({block:'start'}),50)}else{fillDealForm(d);$('dealFormCard').scrollIntoView({behavior:'smooth',block:'start'});$('f_address').focus()}break}

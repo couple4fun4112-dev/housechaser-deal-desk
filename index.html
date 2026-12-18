@@ -609,7 +609,7 @@ function sellerConversionSnapshot(d){
  const currentContract=num(d.contractPrice);
  const targetFee=num(cfg.targetFee)??(calc&&currentContract!=null?feeNegotiationPlan({ready:true,feeCeiling:calc.allInCap-currentContract},pm).target:null);
  const maxAtTargetRaw=calc&&targetFee!=null?calc.allInCap-targetFee:null;
- const maxAtTarget=maxAtTargetRaw!=null&&maxAtTargetRaw>=0?maxAtTargetRaw:null;
+ const maxAtTarget=maxAtTargetRaw!=null&&maxAtTargetRaw>0?maxAtTargetRaw:null;
  const expectation=num(s.priceExpectation),discount=Math.min(30,Math.max(0,num(cfg.openingDiscountPct)??5));
  const rawOpening=expectation!=null&&expectation>0?Math.round(expectation*(1-discount/100)/100)*100:null;
  const opening=rawOpening!=null&&maxAtTarget!=null?Math.min(rawOpening,maxAtTarget):null;
@@ -674,7 +674,7 @@ function sellerConversionHtml(d){
  const buyer=x.best?esc(x.best.buyer.name||'Selected buyer profile'):'No buyer-specific ceiling established';
  let h='<div class="card" id="sellerConversion"><h3>🧭 Seller Conversion Engine</h3><p class="small">Build a conversation plan and calculate a seller-price ceiling from saved underwriting and buyer economics. It does not contact sellers or generate legal offers.</p>';
  h+='<div class="grid">'+field('Target assignment fee ($)','targetFee',cfg.targetFee??x.targetFee,'')+field('Opening concession from seller expectation (%)','openingDiscountPct',cfg.openingDiscountPct??5,'max="30"')+field('Follow-up interval (days)','followUpDays',cfg.followUpDays??x.followDays,'max="30"')+'</div>';
- h+='<div class="facts"><div><b>'+(x.maxAtTarget!=null?esc(money(x.maxAtTarget)):'Not calculated')+'</b><span>Maximum seller contract price at target fee</span></div><div><b>'+(x.targetFee!=null?esc(money(x.targetFee)):'Not set')+'</b><span>Target assignment fee</span></div><div><b>'+esc(buyer)+'</b><span>Best matching buyer economics used</span></div></div>';
+ h+='<div class="facts"><div><b>'+(x.maxAtTarget!=null?esc(money(x.maxAtTarget)):'Not calculated')+'</b><span>Maximum seller contract price at target fee</span></div><div><b>'+(x.targetFee!=null?esc(money(x.targetFee)):'Not set')+'</b><span>Target assignment fee</span></div><div><b>'+esc(buyer)+'</b><span>Best matching buyer profile cap, not verified interest</span></div></div>';
  h+='<p class="small">Opening offer estimate: <b>'+(x.opening!=null?esc(money(x.opening)):'Not available')+'</b>'+(x.rawOpening!=null&&x.maxAtTarget!=null&&x.rawOpening>x.maxAtTarget?' · capped at the target-fee contract ceiling':'')+'. The concession percentage is your editable negotiation assumption, not market data.</p>';
  h+='<p class="small">'+esc(x.angle)+'</p>';
  if(x.gaps.length)h+='<div class="notice"><b>Before treating this as actionable</b><p class="small">'+esc(x.gaps.join(' · '))+'.</p></div>';

@@ -412,3 +412,13 @@ Validation performed: JavaScript syntax compilation passed after both code updat
 - This is a safer test path, not independent verification of listing accuracy, active status, distress, seller motivation, ownership, title, or buyer interest. Missing source links/dates are surfaced for review; they are not silently treated as verified.
 - JavaScript syntax compilation passed after the patch. Live Worker response, browser interaction, and GitHub Pages deployment have not yet been independently exercised.
 - App commit: `a9b7848a6ef406233c11f0b4ec559576c8829425`.
+
+
+## Version 24: Seller Qualification Workflow (December 17, 2026)
+- Added a structured Seller Qualification section to each Acquisition file: ownership/authority status, decision-maker status, occupancy, seller timeline, motivation status, seller price expectation, reason for selling, and property access/condition notes.
+- All new values save with the existing seller acquisition record in browser-local metadata. Existing records remain compatible; blank new fields are treated as unanswered.
+- Acquisition Command Queue now routes a lead to **Qualify seller situation** after seller identity/contact are recorded but before underwriting/buyer/offer preparation when key seller qualification fields are missing.
+- Smart Transaction Playbook adds a seller-qualification task when authority, decision-makers, occupancy, timeline, or motivation status are incomplete.
+- This is a structured operator interview record, not proof of ownership, authority, seller motivation, occupancy, liens, or property condition. Verify material facts independently and use local counsel for transaction-specific requirements.
+- JavaScript syntax compilation passed. Browser persistence, rendering, and live deployment still require end-to-end browser testing.
+- App commit: `e7def19ed2a4324d6b84c47f9b991918f5b5e689`.

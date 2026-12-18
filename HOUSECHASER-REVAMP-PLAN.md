@@ -258,3 +258,13 @@ Validation performed: JavaScript syntax compilation passed after both code updat
 - Strategy data persists in local browser metadata and is included in version 9 backup/import with cleanup for deleted deals.
 - Creative structures are discussion paths only and include legal/title review caveats. No automated contact, offer delivery, contract creation or execution.
 - JavaScript syntax check passed; live browser and Pages deployment testing remain outstanding.
+
+
+## Buyer Disposition & Closing Engine (version 10)
+- Added to Buyer Match view after the existing Offer Desk. Ranks possible buyer exits using entered criteria fit, deal-specific recorded buyer interest, buyer proof-of-funds review evidence, stated maximum price versus the saved buyer all-in price, buyer profile readiness, and the recorded disposition stage. Score is a workflow-priority aid, not a forecast or proof of funds; the components total no more than 100 points.
+- Buyer-specific worksheet records seller contract price, target assignment fee, buyer all-in price, offer/response dates, buyer counter, stage, deposit amount/status/date, title/escrow status, target closing, follow-up, notes, actual assignment fee, amount received, and paid date. Buyer all-in price initially calculates from seller contract plus assignment fee and recalculates while the user has not manually overridden it. Displays unpaid assignment-fee balance when actual fee and received amount are entered.
+- Buyer-side closing checklist tracks offer preparation/delivery, resolved terms, executed agreement, confirmed deposit, title/escrow opening, scheduled closing, transaction closed, and fee receipt/reconciliation.
+- Adds a buyer-specific printable offer brief. It excludes private seller contact details and internal negotiation notes.
+- Data stored locally in `meta.dispositionRecords` and `meta.dispositionSelected`. Version 10 JSON backup exports these records; import is backward-compatible and removes records for missing deals/buyers.
+- No automatic outreach, offer delivery, signing, bank verification, deposit confirmation, title opening, or money movement. Operator-entered POF review evidence means the operator recorded a source review, not that HouseChaser independently verified funds. Legal/contract/assignment rights and closing details require appropriate local professional review.
+- Validation: full inline JavaScript syntax check passed after implementation and refinement. GitHub commit: f40cae397861be5859e21489008aceab4bf5d78d. Live browser interaction and GitHub Pages deployment are not confirmed.

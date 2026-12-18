@@ -425,6 +425,7 @@ details summary{cursor:pointer;color:var(--green);padding:6px 0}
 <script>
 (function(){
 'use strict';
+const RENDER={};
 /* ---------- helpers ---------- */
 const $=id=>document.getElementById(id);
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -1064,7 +1065,6 @@ function logAcquisition(){
 
 /* ---------- navigation ---------- */
 let ctx={uw:'',match:'',approve:''};
-const RENDER={};
 let currentPage='';
 function show(page){
  if(!PAGES.includes(page))page='dashboard';

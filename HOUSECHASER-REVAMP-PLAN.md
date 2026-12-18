@@ -114,3 +114,23 @@ Readiness score is a profile-completeness indicator only. It is not a credit che
 - Expand deal matching to compare units/pads, occupancy, condition, accepted deal structures, and the buyer's assignment / purchase economics where the deal record has reliable fields.
 - Add buyer demand-to-deal alerts and a short list of best buyer exits for each newly imported lead.
 - Add tests for browser-local data migration, backup/restore, activity logging, and Scout filter application.
+
+
+## Build log — 2026-12-17 — Buyer-to-deal fit engine
+
+Implemented in the root `index.html`:
+- Added structured deal-level fields for unit / pad count, occupancy, condition, and available deal structure / terms. Existing deal records remain valid; missing fields normalize to unknown / blank.
+- Added validation for unit / pad count as a non-negative whole number.
+- Expanded buyer matching to compare deal unit / pad count against the buyer's existing minimum / maximum unit range.
+- Added occupancy, condition, and deal-structure compatibility checks. Missing deal facts are reported as unknown rather than silently treated as a match.
+- Kept the existing geography, property type, asking-price, and acreage checks.
+- Improved match ordering: exact criteria fits first, then fewer unknown criteria, then higher buyer profile readiness, then larger stated purchase capacity.
+- Added a Deal-to-buyer exit alerts table across saved leads, showing up to three highest-ranked possible buyer profiles per property and existing verified-interest counts.
+- Match labels remain profile-fit signals only. They do not represent a buyer commitment, a confirmed assignment price, or a guaranteed exit. The price check still compares seller asking price to buyer-stated range, not the user's assignment price.
+
+Validation performed: JavaScript syntax compilation passed after each code update. No browser/device end-to-end test has yet been run. Before relying on matches, enter verified deal facts and confirm buyer criteria directly. Buyer structure preferences are compared as text against entered deal terms, so ambiguous language still needs human review.
+
+### Next milestone
+- Add deal-specific buyer economics: estimate buyer acquisition basis including assignment fee, distinguish seller ask from target contract price, and calculate a conservative assignment spread from saved underwriting.
+- Add source/evidence fields and freshness tracking for the newly structured property facts.
+- Test create/edit/import/export and matching in an actual browser, including mobile.

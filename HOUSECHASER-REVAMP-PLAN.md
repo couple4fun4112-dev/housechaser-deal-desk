@@ -335,3 +335,14 @@ Validation performed: JavaScript syntax compilation passed after both code updat
 - Does not generate legal contract language, send communications, sign documents, verify funds/title, or execute transactions. User must independently verify facts and obtain local legal review.
 - Validation: inline JavaScript syntax compilation passed after editing the committed file. Live browser interaction, popup behavior, print rendering, and GitHub Pages deployment have not been independently tested.
 - App commit: `3960d852f062e4c18c279fee47d53a4a65a4fec3`
+
+
+## Version 17: Acquisition Command Engine
+- Added an **Acquisition Command Queue** at the top of Transaction Command Center.
+- Ranks active leads using the existing explainable Deal Intelligence score, due/overdue signal, buyer matching, positive buyer-specific fee capacity, and recorded verified property-specific buyer interest.
+- Shows best currently calculated buyer fee ceiling when available, current gaps, and a deal-specific next-best action.
+- Next action routes the operator to seller record completion, underwriting, buyer matching/interest, approval and due-diligence review, or seller offer preparation/negotiation.
+- Sample/demo leads are excluded from the queue when any non-sample active leads exist; if only sample leads exist, they are visibly labeled.
+- Does not auto-contact sellers or buyers, make offers, approve deals, or predict a closing. Score is a transparent triage heuristic based on saved records; missing data is displayed as a gap.
+- Validation: inline JavaScript syntax compilation passed after editing the committed file. Live browser interaction, ranking behavior with real records, and GitHub Pages deployment have not been independently tested.
+- App commit: `914a7218670f58c332890dd8b8b015915465e927`

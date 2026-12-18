@@ -1366,7 +1366,7 @@ function dealIntelScore(d){
  const fee=calc.ready?calc.feeCeiling:null;
  const feeScore=fee==null?0:Math.max(0,Math.min(100,fee/50000*100));
  const ev=evidence.filter(x=>x.subjectType==='deal'&&x.subjectId===d.id);
- const now=Date.now(),fresh=ev.filter(x=>x.status==='verified'&&x.date&&((now-new Date(x.date+'T23:59:59').getTime())/86400000)<=90);
+ const now=Date.now(),fresh=ev.filter(x=>x.status==='verified'&&x.checkedDate&&((now-new Date(x.checkedDate+'T23:59:59').getTime())/86400000)<=90);
  const evidenceScore=ev.length?Math.min(100,fresh.length*22+ev.filter(x=>x.status==='estimate').length*7):0;
  const review=getReview(d),open=outstanding(review).length,required=CHK_FLAT.filter(x=>x.req).length;
  const executionScore=Math.max(0,100-(open/Math.max(1,required))*100);

@@ -445,3 +445,13 @@ Validation performed: JavaScript syntax compilation passed after both code updat
 - The closeout panel distinguishes operator-entered records from independently confirmed closing documents, deposits, title status, or bank receipts. It does not contact buyers, sign agreements, verify bank balances, or move money.
 - JavaScript syntax compilation passed after both feature and validation updates. Browser UI, persistence, and live deployment are not independently tested.
 - App commits: `fcd39a0d850c6b82fa565e67b2eba80aa61ffb5b`, `8b64387c9041a2669ff0df014cd90a54137911f9`.
+
+
+## Version 27: Daily Action Queue & Follow-up Scheduler (December 17, 2026)
+- Added a Daily Action Queue to Transaction Command Center. It combines open execution tasks with dated seller and buyer follow-ups and ranks overdue actions first, then due-today items, high-priority unscheduled work, and upcoming work.
+- Shows overdue, due-today, unscheduled and upcoming states; limits the visible queue to the top 12 while preserving the full task list in Execution Desk.
+- Added one-click task scheduling for today or the next business day, a shortcut to schedule the highest-ranked unscheduled task for today, and task completion from the queue. Queue refreshes after task scheduling/completion.
+- Added copyable daily action brief with property, task, buyer, due date and next-step context.
+- Seller and buyer follow-ups are surfaced from their saved dates. The queue does not send messages, create external calendar reminders, or imply permission to contact. Operator must confirm consent, preferred channel and actual next step.
+- JavaScript syntax compilation passed after implementation and cleanup. Browser behavior, clipboard permissions, local-storage persistence and live deployment have not been independently tested.
+- App commits: `4510a7ffad31304465debf1938ae8025fd5bab5d`, `0ae2706ab380f4a2d3b7d9010050bc177d4bf1f4`, `23781f95170ebb0f9fa9a62681a00cfa5886910a`.

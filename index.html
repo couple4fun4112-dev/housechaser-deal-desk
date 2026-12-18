@@ -593,6 +593,104 @@ function renderExecution(){
 RENDER.execution=renderExecution;
 function acquisitionRecords(){if(!meta.acquisitionRecords||typeof meta.acquisitionRecords!=='object')meta.acquisitionRecords={};return meta.acquisitionRecords}
 function getAcq(id){const all=acquisitionRecords();if(!all[id])all[id]={seller:{},offer:{},milestones:{},logs:[]};return all[id]}
+function sellerConversionSnapshot(d){
+ const a=getAcq(d.id),s=a.seller||{},cfg=a.sellerConversion||{},pm=profitModel(d);
+ const eligible=computeMatches(d).fit;
+ const ranked=eligible.map(ev=>({buyer:ev.buyer,match:ev,calc:profitMaxForBuyer(d,ev.buyer,pm)})).filter(x=>x.calc.ready&&x.calc.allInCap>0).sort((x,y)=>y.calc.allInCap-x.calc.allInCap);
+ const base=profitMaxForBuyer(d,{max:null},pm);
+ const best=ranked[0]||null,calc=best?.calc||(base.ready?base:null);
+ const targetFee=num(cfg.targetFee)??(calc&&num(d.contractPrice)!==null?feeNegotiationPlan(profitMaxForBuyer(d,{max:best?.buyer?.max??null},pm),pm).target:null);
+ const maxAtTarget=calc&&targetFee!=null?calc.allInCap-targetFee:null;
+ const expectation=num(s.priceExpectation),discount=Math.min(30,Math.max(0,num(cfg.openingDiscountPct)??5));
+ const rawOpening=expectation!=null?Math.round(expectation*(1-discount/100)/100)*100:null;
+ const opening=rawOpening!=null&&maxAtTarget!=null?Math.min(rawOpening,maxAtTarget):rawOpening;
+ const followDays=Math.max(1,Math.min(30,Math.round(num(cfg.followUpDays)||({ 'Immediately':1,'Within 30 days':2,'30–90 days':5,'3–6 months':10,'Flexible / no deadline':14}[s.timeline]||3))));
+ const nextDate=new Date();nextDate.setDate(nextDate.getDate()+followDays);
+ const followDate=nextDate.toISOString().slice(0,10);
+ const reasons=[s.reason,s.notes].filter(Boolean).join(' ').toLowerCase();
+ let angle='Lead with curiosity: ask what outcome would make a sale worthwhile and what is driving the timing.';
+ if(/inherit|estate|probate|passed away|family/i.test(reasons))angle='Use a respectful, low-pressure approach. Ask who is authorized to make decisions and whether other heirs or representatives must be included.';
+ else if(/repair|condition|roof|foundation|damage|vacant/i.test(reasons))angle='Explore the property condition and access. Ask which repairs or carrying costs are weighing on the seller, without assuming a discount.';
+ else if(/move|relocat|job|closing date/i.test(reasons))angle='Clarify the move date, preferred closing window, and whether certainty or flexibility matters most.';
+ else if(/tenant|renter|occup/i.test(reasons))angle='Clarify lease terms, tenant communication, access permissions, and whether vacant possession is expected.';
+ const gaps=[];
+ if(!s.authority||!['Owner of record confirmed','Authorized representative confirmed'].includes(s.authority))gaps.push('verify ownership and authority');
+ if(!s.decisionMaker||['Not confirmed','Needs review'].includes(s.decisionMaker))gaps.push('identify every decision-maker');
+ if(!s.occupancy||s.occupancy==='Unknown')gaps.push('confirm occupancy and access');
+ if(!s.timeline||s.timeline==='Not discussed')gaps.push('ask about the seller timeline');
+ if(!s.motivationStatus||s.motivationStatus==='Not discussed')gaps.push('document the reason for selling');
+ if(expectation==null)gaps.push('ask for the seller’s price expectation');
+ if(!calc)gaps.push('complete underwriting and buyer economics');
+ if(targetFee==null)gaps.push('set a target assignment fee before calculating a seller offer ceiling');
+ return {best,calc,targetFee,maxAtTarget,expectation,discount,rawOpening,opening,followDays,followDate,angle,gaps,rankedCount:ranked.length};
+}
+function sellerConversionScript(d,x){
+ const a=getAcq(d.id),s=a.seller||{},p=x;
+ const lines=[
+ 'HOUSECHASER · SELLER CONVERSATION PLAN',
+ 'Property: '+dealLabel(d),
+ '',
+ 'OPENING',
+ '“I’d like to understand what you’re hoping to accomplish with the property and see whether a straightforward sale makes sense. Is now a good time to ask a few questions?”',
+ '',
+ 'DISCOVERY QUESTIONS',
+ '1. “What has you considering a sale?”',
+ '2. “What timing would work best for you?”',
+ '3. “Who else would need to be involved in the decision?”',
+ '4. “How is the property being used today, and what access arrangements are possible?”',
+ '5. “What price or net outcome are you hoping to achieve?”',
+ '6. “Are there any deadlines, tenants, title matters, repairs, or other details we should understand?”',
+ '',
+ 'CONVERSATION ANGLE',
+ p.angle,
+ '',
+ 'OFFER DISCUSSION',
+ p.opening!=null?'Planning opening offer: '+money(p.opening)+' (calculated from the seller’s recorded expectation, editable concession assumption, and target-fee ceiling where available).':'Do not quote a calculated offer yet. Confirm the seller expectation and complete the underwriting / assignment-fee assumptions first.',
+ p.maxAtTarget!=null?'Maximum seller contract price under current saved assumptions while preserving the target assignment fee: '+money(p.maxAtTarget)+'. This is a mathematical ceiling, not a recommended price or proof of acceptance.':'A target-fee-based seller contract ceiling is not yet available.',
+ 'Explain the proposed terms plainly, including inspection, access, closing, earnest money, contingencies, and any assignment or marketing structure. Never imply certainty before title, contract rights, buyer commitment, and legal review are confirmed.',
+ '',
+ 'FOLLOW-UP',
+ 'Suggested next follow-up: '+p.followDate+' ('+p.followDays+' days). Confirm the seller’s preferred contact method and permission to follow up.',
+ 'If the seller declines: thank them, ask whether they would like a later check-in, and record their preference. Do not pressure or misrepresent.',
+ '',
+ 'RECORD BEFORE PROCEEDING',
+ (p.gaps.length?p.gaps.map(g=>'• '+g).join('\n'):'Core seller qualification fields are recorded. Independently verify all material facts.')
+ ];
+ return lines.join('\n');
+}
+function sellerConversionHtml(d){
+ const a=getAcq(d.id),cfg=a.sellerConversion||{},x=sellerConversionSnapshot(d);
+ const field=(label,key,value,extra)=>'<div><label>'+label+'<input data-seller-conversion="'+key+'" type="number" min="0" step="any" value="'+esc(value??'')+'" '+(extra||'')+'></label></div>';
+ const buyer=x.best?esc(x.best.buyer.name||'Selected buyer profile'):'No buyer-specific ceiling established';
+ let h='<div class="card" id="sellerConversion"><h3>🧭 Seller Conversion Engine</h3><p class="small">Build a conversation plan and calculate a seller-price ceiling from saved underwriting and buyer economics. It does not contact sellers or generate legal offers.</p>';
+ h+='<div class="grid">'+field('Target assignment fee ($)','targetFee',cfg.targetFee??x.targetFee,'')+field('Opening concession from seller expectation (%)','openingDiscountPct',cfg.openingDiscountPct??5,'max="30"')+field('Follow-up interval (days)','followUpDays',cfg.followUpDays??x.followDays,'max="30"')+'</div>';
+ h+='<div class="facts"><div><b>'+(x.maxAtTarget!=null?esc(money(x.maxAtTarget)):'Not calculated')+'</b><span>Maximum seller contract price at target fee</span></div><div><b>'+(x.targetFee!=null?esc(money(x.targetFee)):'Not set')+'</b><span>Target assignment fee</span></div><div><b>'+esc(buyer)+'</b><span>Best matching buyer economics used</span></div></div>';
+ h+='<p class="small">Opening offer estimate: <b>'+(x.opening!=null?esc(money(x.opening)):'Not available')+'</b>'+(x.rawOpening!=null&&x.maxAtTarget!=null&&x.rawOpening>x.maxAtTarget?' · capped at the target-fee contract ceiling':'')+'. The concession percentage is your editable negotiation assumption, not market data.</p>';
+ h+='<p class="small">'+esc(x.angle)+'</p>';
+ if(x.gaps.length)h+='<div class="notice"><b>Before treating this as actionable</b><p class="small">'+esc(x.gaps.join(' · '))+'.</p></div>';
+ h+='<div class="actions"><button class="primary" data-action="save-seller-conversion">Save plan assumptions</button><button data-action="copy-acq-seller-script">Copy seller conversation plan</button><button data-action="apply-seller-opening">Use calculated opening in offer terms</button></div>';
+ h+='<p class="small">Suggested next follow-up: <b>'+esc(x.followDate)+'</b>. Saving the plan does not automatically contact the seller or change the seller record.</p></div>';
+ return h;
+}
+function saveSellerConversion(){
+ const id=$('acqDeal')?.value;if(!id)return;
+ const a=getAcq(id);a.sellerConversion=a.sellerConversion||{};
+ document.querySelectorAll('[data-seller-conversion]').forEach(el=>a.sellerConversion[el.dataset.sellerConversion]=el.value===''?null:num(el.value));
+ const c=a.sellerConversion;
+ if(c.openingDiscountPct==null||c.openingDiscountPct<0||c.openingDiscountPct>30||c.followUpDays==null||c.followUpDays<1||c.followUpDays>30||(c.targetFee!=null&&c.targetFee<0)){toast('Check target fee, concession (0–30%), and follow-up interval (1–30 days).',true);return}
+ a.updatedAt=Date.now();saveMeta();renderAcquisition();toast('Seller conversion plan saved');
+}
+async function copyAcqSellerScript(){
+ const id=$('acqDeal')?.value,d=deals.find(z=>z.id===id);if(!d)return;
+ const x=sellerConversionSnapshot(d);
+ try{await navigator.clipboard.writeText(sellerConversionScript(d,x));toast('Seller conversation plan copied')}
+ catch(e){toast('Clipboard unavailable. The plan remains visible in HouseChaser.',true)}
+}
+function applySellerOpening(){
+ const id=$('acqDeal')?.value,d=deals.find(z=>z.id===id);if(!d)return;
+ const x=sellerConversionSnapshot(d);if(x.opening==null||x.maxAtTarget==null||x.opening<=0){toast('Complete seller price expectation, underwriting, buyer economics and target fee first.',true);return}
+ const a=getAcq(id);a.offer=a.offer||{};a.offer.price=String(x.opening);a.seller.followUp=x.followDate;a.updatedAt=Date.now();saveMeta();renderAcquisition();toast('Opening price copied into offer terms for your review');
+}
 function renderAcquisition(){
  const sel=$('acqDeal'),out=$('acqEditor');if(!sel||!out)return;
  const prior=sel.value;sel.innerHTML=deals.length?deals.map(d=>'<option value="'+esc(d.id)+'">'+esc(dealLabel(d))+'</option>').join(''):'<option value="">No leads yet. Add a lead first.</option>';
@@ -601,7 +699,7 @@ function renderAcquisition(){
  const r=getAcq(id),v=r.seller,o=r.offer,m=r.milestones;
  const field=(label,key,value,type,extra)=>'<div><label>'+label+'<input data-acq="'+key+'" type="'+(type||'text')+'" value="'+esc(value||'')+'" '+(extra||'')+'></label></div>';
  const milestones=[['offerPrepared','Offer terms prepared'],['offerDelivered','Offer delivered'],['counterResolved','Counter / terms resolved'],['contractSigned','Contract signed by all parties'],['titleOpened','Title / escrow opened'],['depositConfirmed','Earnest money confirmed'],['buyerSecured','Buyer terms documented'],['closingScheduled','Closing scheduled'],['closed','Transaction closed and funds reconciled']];
- out.innerHTML='<h3>Seller relationship</h3><div class="grid">'+field('Seller / representative','seller.name',v.name)+field('Phone','seller.phone',v.phone,'tel')+field('Email','seller.email',v.email,'email')+field('Preferred contact','seller.preferred',v.preferred)+field('Relationship status','seller.status',v.status)+field('Next follow-up','seller.followUp',v.followUp,'date')+'</div><label>Motivation / conversation notes<textarea data-acq="seller.notes" rows="3">'+esc(v.notes||'')+'</textarea></label><hr><h3>Seller qualification</h3><p class="small muted">Record the seller situation before setting an offer. Suggested values: authority = Owner of record confirmed / Authorized representative confirmed; decision maker = Seller decides / Multiple decision-makers; occupancy = Vacant / Owner occupied / Tenant occupied; timeline = Immediately / Within 30 days / 30–90 days / 3–6 months; motivation status = Specific reason documented.</p><div class="grid">'+field('Ownership / authority status','seller.authority',v.authority)+field('Decision-maker status','seller.decisionMaker',v.decisionMaker)+field('Occupancy','seller.occupancy',v.occupancy)+field('Seller timeline','seller.timeline',v.timeline)+field('Motivation status','seller.motivationStatus',v.motivationStatus)+field('Seller price expectation ($)','seller.priceExpectation',v.priceExpectation,'number','min="0" step="any"')+'</div><label>Reason for selling / desired outcome<textarea data-acq="seller.reason" rows="2" maxlength="1500">'+esc(v.reason||'')+'</textarea></label><label>Property access / condition information<textarea data-acq="seller.accessCondition" rows="2" maxlength="1500">'+esc(v.accessCondition||'')+'</textarea></label><hr><h3>Offer terms</h3><div class="grid">'+field('Seller contract price ($)','offer.price',o.price,'number','min="0" step="any"')+field('Offer structure','offer.structure',o.structure)+field('Earnest money ($)','offer.earnest',o.earnest,'number','min="0" step="any"')+field('Inspection deadline','offer.inspection',o.inspection,'date')+field('Closing date','offer.closing',o.closing,'date')+field('Offer / response status','offer.status',o.status)+field('Seller counteroffer ($)','offer.counter',o.counter,'number','min="0" step="any"')+field('Buyer disposition target ($)','offer.buyerPrice',o.buyerPrice,'number','min="0" step="any"')+'</div><label>Terms / contingencies / notes<textarea data-acq="offer.notes" rows="3">'+esc(o.notes||'')+'</textarea></label><label><input data-acq="offer.assignable" type="checkbox"'+(o.assignable?' checked':'')+'> Assignment / marketing rights reviewed in contract</label><p class="small">Gross spread: '+(num(o.price)!==null&&num(o.buyerPrice)!==null?money(num(o.buyerPrice)-num(o.price)):'Enter both prices')+'. Not net profit or proof of buyer commitment.</p><hr><h3>Contract-to-close milestones</h3><div class="grid">'+milestones.map(([k,label])=>'<label><input data-acq-milestone="'+k+'" type="checkbox"'+(m[k]?' checked':'')+'> '+label+'</label>').join('')+'</div><div class="actions"><button class="primary" data-action="save-acquisition">Save seller / offer / milestones</button></div><hr><h3>Seller contact history</h3><label>Contact note<textarea id="acqLogText" rows="3" maxlength="1500" placeholder="Date, method, response, agreed next step"></textarea></label><div class="actions"><button data-action="log-acquisition">Add contact log</button></div>'+(r.logs||[]).slice().reverse().map(x=>'<div class="card"><b>'+esc(x.date)+' · '+esc(x.method)+'</b><p>'+esc(x.text)+'</p></div>').join('')+'<p class="small muted">Private seller data is stored in this browser only.</p>';
+ out.innerHTML='<h3>Seller relationship</h3><div class="grid">'+field('Seller / representative','seller.name',v.name)+field('Phone','seller.phone',v.phone,'tel')+field('Email','seller.email',v.email,'email')+field('Preferred contact','seller.preferred',v.preferred)+field('Relationship status','seller.status',v.status)+field('Next follow-up','seller.followUp',v.followUp,'date')+'</div><label>Motivation / conversation notes<textarea data-acq="seller.notes" rows="3">'+esc(v.notes||'')+'</textarea></label><hr><h3>Seller qualification</h3><p class="small muted">Record the seller situation before setting an offer. Suggested values: authority = Owner of record confirmed / Authorized representative confirmed; decision maker = Seller decides / Multiple decision-makers; occupancy = Vacant / Owner occupied / Tenant occupied; timeline = Immediately / Within 30 days / 30–90 days / 3–6 months; motivation status = Specific reason documented.</p><div class="grid">'+field('Ownership / authority status','seller.authority',v.authority)+field('Decision-maker status','seller.decisionMaker',v.decisionMaker)+field('Occupancy','seller.occupancy',v.occupancy)+field('Seller timeline','seller.timeline',v.timeline)+field('Motivation status','seller.motivationStatus',v.motivationStatus)+field('Seller price expectation ($)','seller.priceExpectation',v.priceExpectation,'number','min="0" step="any"')+'</div><label>Reason for selling / desired outcome<textarea data-acq="seller.reason" rows="2" maxlength="1500">'+esc(v.reason||'')+'</textarea></label><label>Property access / condition information<textarea data-acq="seller.accessCondition" rows="2" maxlength="1500">'+esc(v.accessCondition||'')+'</textarea></label><hr><h3>Offer terms</h3><div class="grid">'+field('Seller contract price ($)','offer.price',o.price,'number','min="0" step="any"')+field('Offer structure','offer.structure',o.structure)+field('Earnest money ($)','offer.earnest',o.earnest,'number','min="0" step="any"')+field('Inspection deadline','offer.inspection',o.inspection,'date')+field('Closing date','offer.closing',o.closing,'date')+field('Offer / response status','offer.status',o.status)+field('Seller counteroffer ($)','offer.counter',o.counter,'number','min="0" step="any"')+field('Buyer disposition target ($)','offer.buyerPrice',o.buyerPrice,'number','min="0" step="any"')+'</div><label>Terms / contingencies / notes<textarea data-acq="offer.notes" rows="3">'+esc(o.notes||'')+'</textarea></label><label><input data-acq="offer.assignable" type="checkbox"'+(o.assignable?' checked':'')+'> Assignment / marketing rights reviewed in contract</label><p class="small">Gross spread: '+(num(o.price)!==null&&num(o.buyerPrice)!==null?money(num(o.buyerPrice)-num(o.price)):'Enter both prices')+'. Not net profit or proof of buyer commitment.</p><hr><h3>Contract-to-close milestones</h3><div class="grid">'+milestones.map(([k,label])=>'<label><input data-acq-milestone="'+k+'" type="checkbox"'+(m[k]?' checked':'')+'> '+label+'</label>').join('')+'</div><div class="actions"><button class="primary" data-action="save-acquisition">Save seller / offer / milestones</button></div><hr><h3>Seller contact history</h3><label>Contact note<textarea id="acqLogText" rows="3" maxlength="1500" placeholder="Date, method, response, agreed next step"></textarea></label><div class="actions"><button data-action="log-acquisition">Add contact log</button></div>'+(r.logs||[]).slice().reverse().map(x=>'<div class="card"><b>'+esc(x.date)+' · '+esc(x.method)+'</b><p>'+esc(x.text)+'</p></div>').join('')+'<p class="small muted">Private seller data is stored in this browser only.</p>'+sellerConversionHtml(deals.find(d=>d.id===id));
 }
 RENDER.acquisition=renderAcquisition;
 
@@ -2420,6 +2518,9 @@ document.addEventListener('click',e=>{
   case 'execution-approve':go('approve',id);break;
   case 'execution-edit':editingDeal=id;go('deals');break;
   case 'save-acquisition':saveAcquisition();break;
+  case 'save-seller-conversion':saveSellerConversion();break;
+  case 'copy-acq-seller-script':copyAcqSellerScript();break;
+  case 'apply-seller-opening':applySellerOpening();break;
   case 'tx-playbook-add':acceptDealPlaybook(id);break;
   case 'tx-packet':printExecutionPacket(id);break;
   case 'tx-command-open':{const page=t.dataset.target||'acquisition';if(page==='acquisition'){go('acquisition');$('acqDeal').value=id;renderAcquisition()}else if(page==='calculator'){go('calculator',id)}else if(page==='match'){go('match',id)}else if(page==='approve'){go('approve',id)}else go(page);break;}

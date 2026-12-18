@@ -1351,6 +1351,64 @@ function saveProfitModel(){
  m.updatedAt=Date.now();saveMeta();renderMatchOut();toast('Profit assumptions saved');
 }
 
+
+function dealIntelRecord(d){
+ if(!meta.dealIntelligence||typeof meta.dealIntelligence!=='object')meta.dealIntelligence={};
+ if(!meta.dealIntelligence[d.id])meta.dealIntelligence[d.id]={motivation:0,urgency:0,flexibility:0,distress:0,access:0,note:'',source:'',checkedAt:'',structure:'Undecided'};
+ return meta.dealIntelligence[d.id];
+}
+function dealIntelScore(d){
+ const rec=dealIntelRecord(d),matches=computeMatches(d),eligible=matches.fit;
+ const verified=eligible.filter(ev=>interest.some(i=>i.dealId===d.id&&i.buyerId===ev.buyer.id&&i.status==='verified'));
+ const readiness=eligible.length?eligible.reduce((n,ev)=>n+buyerReadiness(ev.buyer).score,0)/eligible.length:0;
+ const buyerScore=eligible.length?Math.min(100,eligible.length*18+readiness*.35+verified.length*24):0;
+ const pm=profitModel(d),calc=profitMaxForBuyer(d,{max:null},pm);
+ const fee=calc.ready?calc.feeCeiling:null;
+ const feeScore=fee==null?0:Math.max(0,Math.min(100,fee/50000*100));
+ const ev=evidence.filter(x=>x.subjectType==='deal'&&x.subjectId===d.id);
+ const now=Date.now(),fresh=ev.filter(x=>x.status==='verified'&&x.date&&((now-new Date(x.date+'T23:59:59').getTime())/86400000)<=90);
+ const evidenceScore=ev.length?Math.min(100,fresh.length*22+ev.filter(x=>x.status==='estimate').length*7):0;
+ const review=getReview(d),open=outstanding(review).length,required=CHK_FLAT.filter(x=>x.req).length;
+ const executionScore=Math.max(0,100-(open/Math.max(1,required))*100);
+ const sig=['motivation','urgency','flexibility','distress','access'].map(k=>Math.max(0,Math.min(4,num(rec[k])||0)));
+ const sellerScore=sig.reduce((a,b)=>a+b,0)/20*100;
+ const parts={fee:feeScore,buyer:buyerScore,seller:sellerScore,evidence:evidenceScore,execution:executionScore};
+ const weights={fee:30,buyer:25,seller:20,evidence:15,execution:10};
+ const known={fee:fee!=null,buyer:eligible.length>0,seller:sig.some(v=>v>0),evidence:ev.length>0,execution:true};
+ const totalWeight=Object.keys(weights).reduce((n,k)=>n+(known[k]?weights[k]:0),0);
+ const score=totalWeight?Math.round(Object.keys(weights).reduce((n,k)=>n+(known[k]?parts[k]*weights[k]:0),0)/totalWeight):0;
+ const gaps=[];
+ if(fee==null)gaps.push('Complete target contract price, ARV, repairs and costs');
+ if(!eligible.length)gaps.push('Add and qualify real buyers for this property');
+ if(!sig.some(v=>v>0))gaps.push('Record seller motivation signals from a real conversation or source');
+ if(!ev.length)gaps.push('Log property evidence and source dates');
+ if(open)gaps.push(open+' required due-diligence item(s) remain open');
+ if(eligible.length&&!verified.length)gaps.push('No verified buyer interest recorded for this property');
+ return {score,parts,weights,known,gaps,fee,eligible:eligible.length,verified:verified.length,open,rec};
+}
+function dealIntelHtml(d){
+ const x=dealIntelScore(d),r=x.rec;
+ const select=(label,key)=>'<div><label>'+label+'<select data-intel="'+key+'">'+[0,1,2,3,4].map(v=>'<option value="'+v+'"'+(Number(r[key])===v?' selected':'')+'>'+v+' / 4'+(v===0?' · Unknown':v===4?' · Strong':'')+'</option>').join('')+'</select></label></div>';
+ const labels={fee:'Fee potential',buyer:'Buyer exit strength',seller:'Seller opportunity signals',evidence:'Evidence quality',execution:'Due-diligence completion'};
+ let h='<div class="card" id="dealIntel"><h3>🧠 Deal Intelligence & Priority</h3><p class="small">An explainable lead-priority heuristic, not a prediction, probability of negotiation, appraisal, or guarantee of a fee. Seller signals must come from documented conversations or evidence. Unknown is not the same as weak.</p>';
+ h+='<div class="facts"><div><b>'+x.score+'/100</b><span>Priority score · known inputs only</span></div><div><b>'+x.eligible+'</b><span>Possible buyer matches</span></div><div><b>'+x.verified+'</b><span>Recorded verified interest</span></div></div>';
+ h+='<h4>What is driving the score?</h4>';
+ h+=Object.keys(labels).map(k=>'<div class="math"><div><span>'+labels[k]+'</span><b>'+(x.known[k]?Math.round(x.parts[k])+'/100':'Not scored')+'</b></div><div class="small">Weight '+x.weights[k]+'%'+(x.known[k]?' · included':' · excluded until data exists')+'</div></div>').join('');
+ h+='<h4>Seller conversation signals</h4><p class="small">Rate only what has actually been learned. 0 means unknown, not a negative judgment. 4 means strong documented signal.</p><div class="grid">'+select('Motivation / reason to sell','motivation')+select('Timeline urgency','urgency')+select('Price flexibility indicated','flexibility')+select('Property distress / deferred maintenance','distress')+select('Access and communication established','access')+'</div>';
+ h+='<div class="grid"><div><label>Seller signal source</label><input data-intel="source" maxlength="300" value="'+esc(r.source||'')+'" placeholder="Call notes, listing, public record, etc."></div><div><label>Date checked</label><input data-intel="checkedAt" type="date" value="'+esc(r.checkedAt||'')+'"></div><div><label>Potential deal structure</label><select data-intel="structure">'+['Undecided','Cash','Seller financing','Subject-to','Novation','Lease option','Other / needs review'].map(v=>'<option'+(r.structure===v?' selected':'')+'>'+v+'</option>').join('')+'</select></div></div><label>What was actually said or observed?</label><textarea data-intel="note" rows="2" maxlength="1200" placeholder="Record exact facts, dates, and limitations.">'+esc(r.note||'')+'</textarea><div class="actions"><button class="primary" data-action="save-deal-intel">Save intelligence record</button></div>';
+ h+=x.gaps.length?'<div class="warn"><b>Next actions to improve confidence</b><ul class="small">'+x.gaps.map(v=>'<li>'+esc(v)+'</li>').join('')+'</ul></div>':'<p class="small">No obvious data gaps detected by these checks. Human verification is still required.</p>';
+ h+='<p class="small muted">Structure labels are discussion paths only. Suitability, contract rights, disclosures, licensing and assignment rules require jurisdiction-specific professional review. A buyer match is not buyer commitment; profile readiness is not verified funds.</p></div>';
+ return h;
+}
+function saveDealIntel(){
+ const d=deals.find(x=>x.id===ctx.match);if(!d)return;
+ const r=dealIntelRecord(d);
+ document.querySelectorAll('[data-intel]').forEach(el=>r[el.dataset.intel]=el.value);
+ ['motivation','urgency','flexibility','distress','access'].forEach(k=>r[k]=Math.max(0,Math.min(4,Math.round(num(r[k])||0))));
+ if(r.checkedAt&&r.checkedAt>todayStr()){toast('Date checked cannot be in the future.',true);return}
+ r.updatedAt=Date.now();saveMeta();renderMatchOut();toast('Deal intelligence saved');
+}
+
 function renderMatchOut(){
  const out=$('matchOut');
  const d=deals.find(x=>x.id===ctx.match);
@@ -1366,6 +1424,7 @@ function renderMatchOut(){
  const m=computeMatches(d);
  h+=economicsHtml(d);
  h+=profitMaxHtml(d);
+ h+=dealIntelHtml(d);
  h+=offerDeskHtml(d);
  h+=evidenceDeskHtml(d);
  h+='<div class="card possible-box"><h3><span class="badge possible">POSSIBLE MATCHES</span> '+m.fit.length+' buyer profile'+(m.fit.length===1?'':'s')+' fit on paper</h3>'
@@ -1570,7 +1629,7 @@ function recordDecision(){
 /* ---------- backup ---------- */
 function exportData(){
  try{
-  const data={app:'HouseChaser Deal Desk',version:7,exportedAt:new Date().toISOString(),deals,buyers,interest,negotiations,evidence,executionTasks:executionTasks(),acquisitionRecords:acquisitionRecords(),profitModels:(meta.profitModels||{})};
+  const data={app:'HouseChaser Deal Desk',version:8,exportedAt:new Date().toISOString(),deals,buyers,interest,negotiations,evidence,executionTasks:executionTasks(),acquisitionRecords:acquisitionRecords(),profitModels:(meta.profitModels||{}),dealIntelligence:(meta.dealIntelligence||{})};
   const blob=new Blob([JSON.stringify(data,null,2)],{type:'application/json'});
   const url=URL.createObjectURL(blob);const a=document.createElement('a');
   a.href=url;a.download='housechaser-backup-'+todayStr()+'.json';document.body.appendChild(a);a.click();
@@ -1594,7 +1653,7 @@ function importData(file){
   const ne=(Array.isArray(data.evidence)?data.evidence:[]).map(normEvidence).filter(Boolean).filter(x=>x.subjectType==='buyer'?nb.some(b=>b.id===x.subjectId):nd.some(d=>d.id===x.subjectId));
   const nt=Array.isArray(data.executionTasks)?data.executionTasks.filter(t=>t&&typeof t==='object'&&nd.some(d=>d.id===t.dealId)).map(t=>({id:str(t.id)||uid(),key:str(t.key),dealId:str(t.dealId),code:str(t.code),title:str(t.title),why:str(t.why),priority:t.priority==='high'?'high':'normal',status:t.status==='done'?'done':'open',due:str(t.due),note:str(t.note),createdAt:num(t.createdAt)||Date.now(),completedAt:num(t.completedAt)})):[];
   if(!confirm('Replace ALL current data with this backup ('+nd.length+' leads, '+nb.length+' buyers, '+ni.length+' buyer responses, '+nn.length+' negotiation records, '+ne.length+' evidence records)? This cannot be undone.'))return;
-  deals=nd;buyers=nb;interest=ni;negotiations=nn;evidence=ne;meta.executionTasks=nt;meta.acquisitionRecords=(data.acquisitionRecords&&typeof data.acquisitionRecords==='object')?data.acquisitionRecords:{};meta.profitModels=(data.profitModels&&typeof data.profitModels==='object')?data.profitModels:{};Object.keys(meta.acquisitionRecords).forEach(id=>{if(!nd.some(d=>d.id===id))delete meta.acquisitionRecords[id]});meta.seeded=true;
+  deals=nd;buyers=nb;interest=ni;negotiations=nn;evidence=ne;meta.executionTasks=nt;meta.acquisitionRecords=(data.acquisitionRecords&&typeof data.acquisitionRecords==='object')?data.acquisitionRecords:{};meta.profitModels=(data.profitModels&&typeof data.profitModels==='object')?data.profitModels:{};meta.dealIntelligence=(data.dealIntelligence&&typeof data.dealIntelligence==='object')?data.dealIntelligence:{};Object.keys(meta.dealIntelligence).forEach(id=>{if(!nd.some(d=>d.id===id))delete meta.dealIntelligence[id]});Object.keys(meta.acquisitionRecords).forEach(id=>{if(!nd.some(d=>d.id===id))delete meta.acquisitionRecords[id]});meta.seeded=true;
   saveDeals();saveBuyers();saveInterest();saveNegotiations();saveEvidence();saveMeta();
   editingDeal='';editingBuyer='';ctx={uw:'',match:'',approve:''};
   RENDER.dashboard();toast('Backup imported');
@@ -1765,6 +1824,7 @@ document.addEventListener('click',e=>{
   case 'execution-edit':editingDeal=id;go('deals');break;
   case 'save-acquisition':saveAcquisition();break;
   case 'save-profit-model':saveProfitModel();break;
+  case 'save-deal-intel':saveDealIntel();break;
   case 'log-acquisition':logAcquisition();break;
   case 'rentcast-fetch':{const d=deals.find(x=>x.id===ctx.uw);fetchRentCast(d,true);break;}
   case 'rentcast-apply':applyRentCastARV();break;

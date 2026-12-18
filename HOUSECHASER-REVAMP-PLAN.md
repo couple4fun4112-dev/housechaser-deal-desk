@@ -436,3 +436,12 @@ Validation performed: JavaScript syntax compilation passed after both code updat
 
 - Follow-up refinement: the seller contract ceiling is now calculated directly from saved exit value, repairs, costs, reserve, MAO screen, and any matching buyer profile cap, so it can be calculated before a seller contract price is entered. If the target fee leaves no positive contract-price room, the opening estimate is suppressed. Buyer profile caps are explicitly labeled as unverified interest.
 - Follow-up app commits: `abace8c365c6d7b2bd8ef3186c232953c2eb5d4f`, `fd5c8c24c79426ed83f5fd3b15316da66d22b247`.
+
+
+## Version 26: Buyer Closeout & Fee Reconciliation Gate (December 17, 2026)
+- Expanded the existing Buyer Disposition & Closing Engine with a visible closeout review panel showing buyer agreement, deposit status, title/escrow status, closing date, transaction-closed milestone, actual assignment fee, money received, and remaining balance.
+- Added save-time progression checks: buyer stages for agreement executed, deposit, title, scheduled, and closed require the corresponding recorded milestone; closed stage also requires a closing date.
+- Added fee reconciliation safeguards: receipts cannot exceed actual assignment fee; receipts require an actual fee and payment date; future payment/deposit dates are rejected; fee-received milestone requires the full actual fee and receipt date.
+- The closeout panel distinguishes operator-entered records from independently confirmed closing documents, deposits, title status, or bank receipts. It does not contact buyers, sign agreements, verify bank balances, or move money.
+- JavaScript syntax compilation passed after both feature and validation updates. Browser UI, persistence, and live deployment are not independently tested.
+- App commits: `fcd39a0d850c6b82fa565e67b2eba80aa61ffb5b`, `8b64387c9041a2669ff0df014cd90a54137911f9`.

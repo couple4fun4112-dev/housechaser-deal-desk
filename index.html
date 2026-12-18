@@ -336,7 +336,7 @@ details summary{cursor:pointer;color:var(--green);padding:6px 0}
 <div class="card" id="buyerTargetBoard">
 <h2>Buyer-First Target Board</h2>
 <p class="muted">Start with an active buyer's actual buy box, then surface saved leads that fit it. Use the Scout button to load that buyer's filters into the live Scout Engine. A match is a criteria comparison, not buyer interest or proof of funds.</p>
-<div class="grid" id="buyerTargetStats"></div>
+<div id="buyerDemandIntelligence"></div><div class="grid" id="buyerTargetStats"></div>
 <div id="buyerTargetList"></div>
 </div>
 </section>
@@ -1471,7 +1471,51 @@ function renderBuyerDemand(){
  const due=buyers.filter(b=>b.buyerStatus==='Active'&&b.nextFollowUp&&b.nextFollowUp<=todayStr()).length;
  $('demandStats').innerHTML='<div class="card"><div class="muted">Active buyers</div><div class="metric">'+active+'</div></div><div class="card"><div class="muted">Funds marked verified</div><div class="metric">'+pof+'</div></div><div class="card"><div class="muted">Follow-ups due</div><div class="metric">'+due+'</div></div>';
  $('demandList').innerHTML=rows.length?rows.map((x,i)=>'<div class="card"><div class="row" style="align-items:center;justify-content:space-between"><div><b>#'+(i+1)+' · '+esc(x.b.name)+'</b><div class="small">'+esc(x.b.market||'Market not entered')+' · '+esc(x.b.type||'Type not entered')+'</div></div><div><span class="badge">'+x.readiness.score+'/100 readiness</span></div></div><div class="small">Budget: '+esc(x.b.max!=null?money(x.b.max):x.b.closeCapacity!=null?money(x.b.closeCapacity):'Not entered')+' · Funding: '+esc(x.b.capitalSource||'Not entered')+' · POF: '+esc(x.b.pof||'Not requested')+' · Close: '+esc(x.b.closeTimeline||'Not confirmed')+'</div><div class="chips">'+x.readiness.checks.map(c=>'<span class="chip '+(c.ok?'pass':'unk')+'">'+(c.ok?'✓ ':'○ ')+esc(c.label)+'</span>').join('')+'</div><div class="small">'+(x.b.nextFollowUp?'Next follow-up: '+esc(fmtDay(x.b.nextFollowUp)):'No follow-up scheduled')+'</div><div class="actions"><button class="sm" data-action="edit-buyer" data-id="'+esc(x.b.id)+'">Open buyer profile</button><button class="sm" data-action="load-buyer-scout" data-id="'+esc(x.b.id)+'">Load filters into Scout</button><button class="sm" data-action="copy-buyer-brief" data-id="'+esc(x.b.id)+'">Copy scout brief</button></div></div>').join(''):'<div class="card muted">No buyer profiles match this filter. Add real buyer buy boxes in the Buyer Vault first.</div>';
+ renderBuyerDemandIntelligence();
  renderBuyerTargetBoard();
+}
+function buyerOutcomeStats(){
+ const latest=learningLatestEvents().latest,byBuyer=new Map();
+ latest.forEach(e=>{if(!e.buyerId)return;if(!byBuyer.has(e.buyerId))byBuyer.set(e.buyerId,{deals:0,contracts:0,closed:0,fees:0});const x=byBuyer.get(e.buyerId);x.deals++;if(['contract','closed'].includes(e.stage))x.contracts++;if(e.stage==='closed'){x.closed++;x.fees+=e.actualFee||0}});
+ return byBuyer;
+}
+function buyerDemandScore(b,outcomes){
+ const ready=buyerReadiness(b).score,history=outcomes.get(b.id)||{deals:0,contracts:0,closed:0,fees:0};
+ const verifiedInterest=interest.filter(x=>x.buyerId===b.id&&x.status==='verified').length;
+ const score=Math.round(ready*.55+(b.buyerStatus==='Active'?10:0)+(b.pof==='Verified'?10:0)+(history.closed?10:0)+(verifiedInterest?5:0));
+ return {score:Math.min(100,score),ready,history,verifiedInterest};
+}
+function buyerMarketSegments(active){
+ const groups=new Map();
+ active.forEach(b=>{
+  const tokens=geoTokens(b.market).filter(t=>t.kind==='county'||t.kind==='text'||t.kind==='any');
+  const markets=tokens.length?tokens.map(t=>t.kind==='any'?'Nationwide':t.raw):['Market not recorded'];
+  const types=b.type?[b.type]:['Property type not recorded'];
+  markets.forEach(m=>types.forEach(type=>{
+   const key=m.toLowerCase()+'|'+type.toLowerCase();
+   if(!groups.has(key))groups.set(key,{market:m,type,buyers:[],budgets:[]});
+   const g=groups.get(key);if(!g.buyers.some(x=>x.id===b.id))g.buyers.push(b);
+   const cap=num(b.max??b.closeCapacity);if(cap!==null)g.budgets.push(cap);
+  }));
+ });
+ return [...groups.values()].map(g=>{
+  const ready=g.buyers.filter(b=>buyerReadiness(b).score>=70).length;
+  const funded=g.buyers.filter(b=>b.pof==='Verified').length;
+  const verified=g.buyers.filter(b=>b.verified).length;
+  const maxBudget=g.budgets.length?Math.max(...g.budgets):null;
+  const avgReady=Math.round(g.buyers.reduce((s,b)=>s+buyerReadiness(b).score,0)/g.buyers.length);
+  const score=Math.round(g.buyers.length*12+funded*8+ready*5+avgReady*.15);
+  return Object.assign(g,{ready,funded,verified,maxBudget,avgReady,score,lead:g.buyers.slice().sort((a,b)=>buyerReadiness(b).score-buyerReadiness(a).score)[0]});
+ }).sort((a,b)=>b.score-a.score||b.buyers.length-a.buyers.length||a.market.localeCompare(b.market));
+}
+function renderBuyerDemandIntelligence(){
+ const el=$('buyerDemandIntelligence');if(!el)return;
+ const active=buyers.filter(b=>b.buyerStatus==='Active'),outcomes=buyerOutcomeStats();
+ const scored=active.map(b=>({b,...buyerDemandScore(b,outcomes)})).sort((a,b)=>b.score-a.score||b.history.fees-a.history.fees||b.ready-a.ready);
+ const segments=buyerMarketSegments(active),strong=segments.slice(0,8);
+ const funded=active.filter(b=>b.pof==='Verified').length,verified=active.filter(b=>b.verified).length;
+ const closers=scored.filter(x=>x.history.closed>0).length;
+ el.innerHTML='<div class="card"><h3>🎯 Buyer Demand Intelligence</h3><p class="small muted">Ranks documented buyer demand using profile readiness, active status, recorded funding verification, property-specific verified responses and logged closing history. These are prioritization signals, not a prediction or proof of current buying capacity.</p><div class="facts"><div><b>'+active.length+'</b><span>Active buyers</span></div><div><b>'+funded+'</b><span>POF marked verified</span></div><div><b>'+verified+'</b><span>Profiles reviewed</span></div><div><b>'+closers+'</b><span>Buyers with logged closes</span></div></div><h4>Markets and property types with the strongest recorded demand</h4>'+(strong.length?'<div class="table-wrap"><table><thead><tr><th>Market</th><th>Type</th><th>Buyers</th><th>Ready ≥70</th><th>POF verified</th><th>Highest stated budget</th><th>Scout</th></tr></thead><tbody>'+strong.map(g=>'<tr><td>'+esc(g.market)+'</td><td>'+esc(g.type)+'</td><td>'+g.buyers.length+'</td><td>'+g.ready+'</td><td>'+g.funded+'</td><td>'+(g.maxBudget!==null?money(g.maxBudget):'Not entered')+'</td><td><button class="sm" data-action="buyer-demand-scout" data-id="'+esc(g.lead.id)+'">Load buy box</button></td></tr>').join('')+'</tbody></table></div>':'<p class="small muted">Add active buyers with market and property-type criteria to build a demand map.</p>')+'<h4>Buyer priority ranking</h4>'+(scored.length?'<div class="table-wrap"><table><thead><tr><th>Buyer</th><th>Priority score</th><th>Profile readiness</th><th>Logged closes</th><th>Realized fees</th><th>Verified property responses</th><th></th></tr></thead><tbody>'+scored.slice(0,10).map(x=>'<tr><td>'+esc(x.b.name)+'</td><td><b>'+x.score+'/100</b></td><td>'+x.ready+'/100</td><td>'+x.history.closed+'</td><td>'+money(x.history.fees)+'</td><td>'+x.verifiedInterest+'</td><td><button class="sm" data-action="buyer-demand-scout" data-id="'+esc(x.b.id)+'">Target this buyer</button></td></tr>').join('')+'</tbody></table></div>':'<p class="small muted">No active buyer profiles yet.</p>')+'<p class="small muted">Scoring: 55% profile-readiness score, plus documented active status, POF marker, logged closing history and verified property responses. Market segment score favors more buyers, stronger readiness and verified funding markers. A “verified” field is only as current as the last independent review.</p></div>';
 }
 function renderBuyerTargetBoard(){
  const active=buyers.filter(b=>b.buyerStatus==='Active');
@@ -2688,6 +2732,7 @@ document.addEventListener('click',e=>{
   case 'copy-buyer-brief':copyBuyerBrief(id);break;
   case 'load-buyer-scout':loadBuyerIntoScout(id);break;
   case 'buyer-target-scout':runBuyerScout(id);break;
+  case 'buyer-demand-scout':runBuyerScout(id);break;
   case 'buyer-target-deal':go('match',id);break;
   case 'delete-buyer':deleteBuyer(id);break;
   case 'save-performance-event':savePerformanceEvent();break;

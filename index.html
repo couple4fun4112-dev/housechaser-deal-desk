@@ -2958,23 +2958,40 @@ async function runScoutAndImport(){
  if(!requireBuyerBuyBox())return;
  const btn=$('runScoutBtn'),status=$('scoutStatus'),jsonBox=$('scoutJson');
  const say=(message,isError)=>{if(!status)return;status.textContent=message;status.classList.toggle('err',!!isError)};
- const county=$('scoutCounty')?.value||'';
- if(!county){say('Select a county first.',true);return}
+ const multi=$('scoutCounties');
+ const selected=multi?[...multi.selectedOptions].map(o=>o.value).filter(Boolean):[];
+ const counties=[...new Set(selected.length?selected:[$('scoutCounty')?.value||''].filter(Boolean))];
+ if(!counties.length){say('Select at least one county first.',true);return}
  if(!jsonBox){say('Scout results box was not found.',true);return}
- const params=new URLSearchParams({county,limit:'25'});
- const add=(key,id)=>{const value=$(id)?.value?.trim();if(value)params.set(key,value)};
- add('propertyType','scoutPropertyType');add('minPrice','scoutMinPrice');add('maxPrice','scoutMaxPrice');add('bedrooms','scoutBedrooms');add('minAcres','scoutMinAcres');add('maxAcres','scoutMaxAcres');
- if(btn)btn.disabled=true;say('Searching '+county+' County…',false);
+ const add=(params,key,id)=>{const value=$(id)?.value?.trim();if(value)params.set(key,value)};
+ if(btn)btn.disabled=true;
+ say('Searching '+counties.length+' county/c counties: '+counties.join(', ')+'…',false);
  try{
-  const res=await fetch(SCOUT_BASE+'/scout?'+params.toString(),{headers:{'Accept':'application/json'}});
-  const body=await res.json().catch(()=>null);
-  if(!res.ok)throw new Error((body?.error||('Request failed: HTTP '+res.status))+(body?.upstreamStatus?' (RentCast '+body.upstreamStatus+')':''));
-  if(!body||!Array.isArray(body.leads))throw new Error('The Scout Worker returned an unexpected response.');
-  if(!body.leads.length){say('No listings matched those filters. Try another county or broaden the filters.',false);return}
-  jsonBox.value=JSON.stringify(body.leads,null,2);importScoutLeads();
-  const warnings=body.meta?.warnings||[];
-  say('Scout returned '+body.leads.length+' listing'+(body.leads.length===1?'':'s')+'. Import results are shown below.'+(warnings.length?' '+warnings.join(' '):''),false);
- }catch(e){say('Scout failed: '+e.message,true)}finally{if(btn)btn.disabled=false}
+  const results=await Promise.all(counties.map(async county=>{
+   const params=new URLSearchParams({county,limit:'25'});
+   add(params,'propertyType','scoutPropertyType');add(params,'minPrice','scoutMinPrice');add(params,'maxPrice','scoutMaxPrice');add(params,'bedrooms','scoutBedrooms');add(params,'minAcres','scoutMinAcres');add(params,'maxAcres','scoutMaxAcres');
+   const res=await fetch(SCOUT_BASE+'/scout?'+params.toString(),{headers:{'Accept':'application/json'}});
+   const body=await res.json().catch(()=>null);
+   if(!res.ok)throw new Error(county+' County: '+(body?.error||('HTTP '+res.status))+(body?.upstreamStatus?' (RentCast '+body.upstreamStatus+')':''));
+   if(!body||!Array.isArray(body.leads))throw new Error(county+' County returned an unexpected response.');
+   return {county,leads:body.leads,warnings:body.meta?.warnings||[]};
+  }));
+  const failed=results.filter(x=>x.error);
+  const all=results.flatMap(x=>x.leads.map(lead=>({...lead,scoutCounty:lead.scoutCounty||x.county})));
+  const seen=new Set(),leads=[];
+  all.forEach(lead=>{
+   const key=String(lead.address||lead.propertyAddress||'').toLowerCase().replace(/[^a-z0-9]/g,'')+'|'+String(lead.location||'').toLowerCase().replace(/[^a-z0-9]/g,'');
+   if(!key.replace('|',''))return;
+   if(seen.has(key))return;
+   seen.add(key);leads.push(lead);
+  });
+  const warnings=results.flatMap(x=>x.warnings);
+  if(!leads.length){say('No listings matched across '+counties.length+' selected counties.'+(warnings.length?' '+warnings.join(' '):''),false);return}
+  jsonBox.value=JSON.stringify({leads},null,2);
+  importScoutLeads();
+  say('Scout searched '+results.length+' counties and returned '+leads.length+' unique listings.'+(warnings.length?' '+warnings.join(' '):''),false);
+ }catch(e){say('Scout failed: '+e.message,true)}
+ finally{if(btn)btn.disabled=false}
 }
 function importScoutLeads(){
  if(!requireBuyerBuyBox())return;

@@ -102,7 +102,8 @@ details summary{cursor:pointer;color:var(--green);padding:6px 0}
 <button type="button" class="tab" data-page="deals">Deal Inventory</button>
 <button type="button" class="tab" data-page="calculator">Wholesale Calculator</button>
 <button type="button" class="tab" data-page="match">Buyer Match</button>
-<button type="button" class="tab" data-page="approve">Approval</button><button type="button" class="tab" data-page="execution">Execution Desk</button><button type="button" class="tab" data-page="acquisition">Seller Acquisition</button>
+<button type="button" class="tab" data-page="approve">Approval</button>
+<button type="button" class="tab" data-page="offer">Offer Builder</button><button type="button" class="tab" data-page="execution">Execution Desk</button><button type="button" class="tab" data-page="acquisition">Seller Acquisition</button>
 <button type="button" class="tab" data-page="buyers">Buyer Vault</button>
 <button type="button" class="tab" data-page="demand">Buyer Demand</button>
 <button type="button" class="tab" data-page="performance">Performance &amp; Learning</button>
@@ -287,6 +288,12 @@ details summary{cursor:pointer;color:var(--green);padding:6px 0}
 <div id="approveOut"></div>
 </section>
 
+<section id="offer" class="hidden">
+<div class="card"><h2>Seller Offer Builder</h2>
+<p class="muted">Creates a saved, reviewable offer worksheet. It does not send an offer, create a legally approved contract, or sign anything.</p>
+<div class="notice"><b>Hard stop:</b> offer drafting is enabled only after saved underwriting and the existing human approval checklist are complete and approved. Have Tennessee counsel approve the contract form and transaction structure before use.</div>
+<label for="offerDeal">Property</label><select id="offerDeal"></select>
+<div id="offerBuilderOut"></div></div></section>
 <section id="execution" class="hidden"><div class="card"><h2>Deal Execution Command Center</h2><p class="muted">Turn each lead into documented next actions, from seller verification through contract, buyer disposition, and closing.</p><div class="notice">Tasks are generated from saved records and can be updated by you. HouseChaser does not contact sellers or buyers, send offers, sign contracts, or make legal determinations.</div><div class="grid"><div class="card"><div class="muted">Open tasks</div><div class="metric" id="execOpen">0</div></div><div class="card"><div class="muted">Overdue</div><div class="metric" id="execLate">0</div></div><div class="card"><div class="muted">Completed</div><div class="metric" id="execDone">0</div></div></div><label for="execFilter">Show tasks</label><select id="execFilter"><option value="open">Open and overdue</option><option value="all">All tasks</option><option value="late">Overdue only</option><option value="done">Completed</option></select><div id="executionOut"></div></div></section><section id="acquisition" class="hidden"><div class="card"><h2>Seller Acquisition Desk</h2><p class="muted">Private seller details, offer terms and contract milestones.</p><div class="notice">Seller contact details stay private and are not included in buyer packets. Nothing here sends or signs documents.</div><label for="acqDeal">Property lead</label><select id="acqDeal"></select><div id="acqEditor"></div></div></section>
 <!-- BUYER VAULT -->
 <section id="buyers" class="hidden">
@@ -471,7 +478,7 @@ const STATUSES=['New','Researching','Needs recheck','Underwriting','Matching','P
 const TYPES=['Single-family','Land / acreage','Multifamily','Manufactured home','RV park','Other'];
 const METHODS=['Phone call','Text message','Email','In person','Written offer / LOI','Proof of funds received','Other'];
 const INTEREST_STATUS={contacted:'Contacted - awaiting reply',verified:'Verified interest',declined:'Declined'};
-const PAGES=['dashboard','deals','calculator','match','approve','execution','acquisition','buyers','demand','performance','transactions','compliance','systemcheck'];
+const PAGES=['dashboard','deals','calculator','match','approve','offer','execution','acquisition','buyers','demand','performance','transactions','compliance','systemcheck'];
 const K={deals:'hcDeals',buyers:'hcBuyers',interest:'hcInterest',negotiations:'hcNegotiations',evidence:'hcEvidence',meta:'hcMeta'};
 const SEEDS=[
 {id:'seed-hurricane-creek',address:'203 Hurricane Creek Dr',location:'Tennessee Ridge, TN',ask:110000,acres:5.12,notes:'5.12 acres; foundation, well, septic and power need verification.',priority:true,sample:true},
@@ -1147,7 +1154,7 @@ function logAcquisition(){
 }
 
 /* ---------- navigation ---------- */
-let ctx={uw:'',match:'',approve:''};
+let ctx={uw:'',match:'',approve:'',offer:''};
 let currentPage='';
 function show(page){
  if(!PAGES.includes(page))page='dashboard';
@@ -1175,6 +1182,7 @@ function approved(d){return d.status==='Approved'&&d.review&&d.review.decision==
 function statusOptions(cur,blank){return (blank?'<option value="">All statuses</option>':'')+STATUSES.filter(s=>s!=='Approved'||cur==='Approved'||blank).map(s=>'<option value="'+esc(s)+'"'+(s===cur?' selected':'')+'>'+esc(s)+'</option>').join('')}
 
 /* ---------- DASHBOARD ---------- */
+RENDER.offer=renderOffer;
 RENDER.dashboard=function(){
  $('dealCount').textContent=deals.length;$('buyerCount').textContent=buyers.length;
  const pr=deals.filter(d=>d.priority&&d.status!=='Passed');
@@ -2520,6 +2528,60 @@ function saveInterest_(){
  saveInterest();interestForm=null;renderMatchOut();renderOverview();toast('Buyer response saved');
 }
 
+/* ---------- OFFER BUILDER ---------- */
+function offerReadiness(d){
+ const u=d&&d.uw, r=d&&getReview(d);
+ const errors=[];
+ if(!u)errors.push('Save underwriting for this property.');
+ if(u){
+  if(!(num(u.arv)>0))errors.push('ARV must be greater than zero.');
+  if(!(num(u.repairs)>=0))errors.push('Repair allowance is missing.');
+  if(!(num(u.costs)>=0))errors.push('Closing / other costs are missing.');
+  if(!(num(u.fee)>=0))errors.push('Assignment fee target is missing.');
+  if(!String(u.arvSource||'').trim())errors.push('Record the ARV source.');
+  if(!Array.isArray(u.comps)||u.comps.length===0)errors.push('Add and save at least one comparable sale. Verify closed-sale status independently.');
+ }
+ if(!approved(d))errors.push('Complete the due-diligence checklist and record human approval first.');
+ return errors;
+}
+function renderOffer(){
+ const sel=$('offerDeal'); if(!sel)return;
+ sel.innerHTML='<option value="">Select a property</option>'+deals.map(d=>'<option value="'+esc(d.id)+'">'+esc(dealLabel(d))+'</option>').join('');
+ if(!deals.some(d=>d.id===ctx.offer))ctx.offer='';
+ sel.value=ctx.offer;
+ renderOfferOut();
+}
+function renderOfferOut(){
+ const out=$('offerBuilderOut');if(!out)return;
+ const d=deals.find(x=>x.id===ctx.offer);
+ if(!d){out.innerHTML='<p class="muted">Choose a saved property to check offer readiness.</p>';return}
+ const errors=offerReadiness(d),u=d.uw||{},mao=u.arv>0&&u.repairs!=null&&u.costs!=null&&u.fee!=null?calcMao(u,70).contract:null;
+ const drafts=meta.offerDrafts&&meta.offerDrafts[d.id]||{};
+ const price=drafts.price!=null?drafts.price:(d.contractPrice!=null?d.contractPrice:mao);
+ let h='<div class="card"><h3>'+esc(d.address)+'</h3><p>'+esc(d.location||'')+'</p>';
+ h+='<div class="grid"><div><span class="muted small">ARV</span><div class="metric">'+money(num(u.arv))+'</div></div><div><span class="muted small">Repair allowance</span><div class="metric">'+money(num(u.repairs))+'</div></div><div><span class="muted small">70% screening MAO</span><div class="metric">'+money(mao)+'</div></div></div>';
+ h+='<p class="small">ARV source: '+esc(u.arvSource||'Not recorded')+' · Saved comps: '+(u.comps||[]).length+'</p></div>';
+ if(errors.length)h+='<div class="warn"><b>Not ready to draft.</b><ul>'+errors.map(x=>'<li>'+esc(x)+'</li>').join('')+'</ul><div class="actions"><button class="sm" data-action="uw-deal" data-id="'+esc(d.id)+'">Open underwriting</button><button class="sm" data-action="approve-deal" data-id="'+esc(d.id)+'">Open approval checklist</button></div></div>';
+ else h+='<div class="notice"><b>Readiness checks passed.</b> This is still an internal worksheet, not legal or transaction approval.</div>';
+ h+='<div class="card"><h3>Offer details</h3><div class="row"><div><label for="obSeller">Seller / authorized contact name</label><input id="obSeller" maxlength="160" value="'+esc(drafts.seller||'')+'" placeholder="Enter verified seller name"></div><div><label for="obPrice">Proposed purchase price ($)</label><input id="obPrice" type="number" min="0" step="any" value="'+(price==null?'':esc(price))+'"></div></div><div class="row"><div><label for="obEarnest">Earnest money ($)</label><input id="obEarnest" type="number" min="0" step="any" value="'+esc(drafts.earnest||'')+'"></div><div><label for="obDue">Due diligence period (days)</label><input id="obDue" type="number" min="0" step="1" value="'+esc(drafts.due||'')+'"></div></div><div class="row"><div><label for="obClose">Proposed closing date</label><input id="obClose" type="date" value="'+esc(drafts.close||'')+'"></div><div><label for="obTitle">Closing / title company</label><input id="obTitle" maxlength="160" value="'+esc(drafts.title||'')+'"></div></div><label for="obTerms">Additional terms / contingencies for attorney review</label><textarea id="obTerms" rows="3" maxlength="3000">'+esc(drafts.terms||'')+'</textarea><p class="small muted">Do not add assignment language or waive contingencies unless the attorney-approved Tennessee form and transaction-specific legal review support it.</p><button data-action="offer-save" data-id="'+esc(d.id)+'" '+(errors.length?'disabled':'')+'>Save offer worksheet</button> <button class="sm" data-action="offer-print" data-id="'+esc(d.id)+'" '+(errors.length?'disabled':'')+'>Print review copy</button></div>';
+ out.innerHTML=h;
+}
+function saveOfferDraft(id){
+ const d=deals.find(x=>x.id===id);if(!d)return;
+ const errors=offerReadiness(d);if(errors.length){toast('Offer blocked: '+errors[0],true);renderOfferOut();return}
+ const seller=$('obSeller').value.trim(),price=num($('obPrice').value),earnest=num($('obEarnest').value),due=num($('obDue').value),close=$('obClose').value,title=$('obTitle').value.trim(),terms=$('obTerms').value.trim();
+ if(!seller||price===null||price<=0||earnest===null||earnest<0||due===null||due<0||!close||!title){toast('Enter seller, positive offer price, earnest money, due diligence days, closing date and title company.',true);return}
+ if(earnest>price){toast('Earnest money cannot exceed the offer price.',true);return}
+ meta.offerDrafts=meta.offerDrafts||{};
+ meta.offerDrafts[id]={seller,price,earnest,due,close,title,terms,savedAt:Date.now(),status:'Draft for attorney / user review',approvalSnapshot:d.review&&d.review.decidedAt||null};
+ saveMeta();toast('Offer worksheet saved. Nothing was sent.');renderOfferOut();
+}
+function printOfferDraft(id){
+ const d=deals.find(x=>x.id===id),o=meta.offerDrafts&&meta.offerDrafts[id];if(!d||!o)return;
+ const w=window.open('','_blank');if(!w){toast('Allow pop-ups to print the offer worksheet.',true);return}
+ w.document.write('<!doctype html><html><head><title>Offer worksheet</title><style>body{font:15px Arial;max-width:760px;margin:35px auto;color:#222}h1{font-size:22px}p{line-height:1.5}.note{border:1px solid #999;padding:12px;margin:18px 0}</style></head><body><h1>HouseChaser · Offer Worksheet</h1><div class="note"><b>NOT A PURCHASE AGREEMENT.</b> Internal draft for user and Tennessee attorney review. No offer has been transmitted and no party is bound.</div><h2>'+esc(d.address)+'</h2><p>'+esc(d.location||'')+'</p><p><b>Seller:</b> '+esc(o.seller)+'</p><p><b>Proposed purchase price:</b> '+money(o.price)+'</p><p><b>Earnest money:</b> '+money(o.earnest)+'</p><p><b>Due diligence:</b> '+esc(o.due)+' days</p><p><b>Proposed closing:</b> '+esc(o.close)+'</p><p><b>Title / closing company:</b> '+esc(o.title)+'</p><p><b>Additional terms for review:</b><br>'+esc(o.terms||'None entered').replace(/\n/g,'<br>')+'</p><p><b>Underwriting:</b> ARV '+money(d.uw&&d.uw.arv)+'; repairs '+money(d.uw&&d.uw.repairs)+'; costs '+money(d.uw&&d.uw.costs)+'; assignment target '+money(d.uw&&d.uw.fee)+'</p><p>Prepared '+new Date(o.savedAt).toLocaleString()+'</p><script>window.onload=()=>window.print()<\/script></body></html>');w.document.close();
+}
+
 /* ---------- APPROVE ---------- */
 function getReview(d){return d.review||{items:{},decision:'',reviewer:'',notes:'',ack:false,decidedAt:null}}
 function ensureReview(d){if(!d.review)d.review=getReview(d);return d.review}
@@ -2967,6 +3029,8 @@ document.addEventListener('click',e=>{
  if(t.dataset.page&&!t.dataset.action){go(t.dataset.page);return}
  const id=t.dataset.id,a=t.dataset.action;
  switch(a){
+  case 'offer-save':saveOfferDraft(id);break;
+  case 'offer-print':printOfferDraft(id);break;
   case 'system-remove-samples':removeSampleRecords();break;
   case 'system-check-run':runSystemCheck();break;
   case 'scout-live-run':runScoutAndImport();break;
@@ -3063,6 +3127,7 @@ document.addEventListener('click',e=>{
 document.addEventListener('change',e=>{
  const t=e.target;
  try{
+ if(t.id==='offerDeal'){ctx.offer=t.value;renderOfferOut();return}
  if(t.id==='importFile'){importData(t.files[0]);t.value='';return}
  if(t.id==='perfFilter'){renderPerformance();return}
  if(t.id==='txFilter'){renderTransactions();return}

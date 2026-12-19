@@ -1142,11 +1142,18 @@ function renderDispositionHandoffs(){
   const ok=x.signed&&!!x.r.milestones?.agreementExecuted;
   const fee=num(x.r.assignmentFee)??(num(x.r.buyerTotal)!=null&&num(getAcq(x.d.id).offer?.price)!=null?num(x.r.buyerTotal)-num(getAcq(x.d.id).offer.price):null);
   return '<div class="card"><h3>'+esc(dealLabel(x.d))+'</h3><p><b>Buyer:</b> '+esc(x.b.name||x.b.company||'Buyer record')+'</p><div class="chips"><span class="chip '+(x.signed?'pass':'fail')+'">Seller contract '+(x.signed?'recorded':'not recorded')+'</span><span class="chip '+(x.r.milestones?.agreementExecuted?'pass':'fail')+'">Buyer agreement '+(x.r.milestones?.agreementExecuted?'recorded':'not recorded')+'</span></div><p class="small">Buyer exit value: '+money(num(x.r.buyerTotal))+' · Projected assignment fee: '+money(fee)+'</p>'+
- (x.hand?'<div class="notice">Handoff packet staged '+fmtDate(x.hand.createdAt)+'. Status: '+esc(x.hand.status)+'.</div>':'')+
+ (x.hand?'<div class="notice">Handoff packet staged '+fmtDate(x.hand.createdAt)+'. Status: '+esc(x.hand.status)+'.</div>':'')+(x.hand?'<button class="sm" data-action="print-disposition-handoff" data-id="'+esc(x.d.id)+'" data-buyer="'+esc(x.b.id)+'">Print handoff summary</button>':'')+
  '<button class="sm primary" data-action="create-disposition-handoff" data-id="'+esc(x.d.id)+'" data-buyer="'+esc(x.b.id)+'" '+(!ok?'disabled':'')+'> '+(x.hand?'Refresh handoff packet':'Create disposition handoff')+'</button>'+
  (!ok?'<p class="small muted">Blocked until both seller contract signed and buyer agreement executed are recorded in the transaction file.</p>':'')+'</div>';
  }).join(''):'<p class="muted">No buyer disposition records yet. Match a buyer and record their response in Buyer Match / Buyer Disposition first.</p>')+
  '<p class="small muted">'+ready.length+' deal/buyer pair(s) currently meet the handoff gate. All underlying facts still require document verification.</p></div>';
+}
+function printDispositionHandoff(dealId,buyerId){
+ const d=deals.find(x=>x.id===dealId),a=d&&getAcq(d.id),r=dispositionRecords()[dealId]?.[buyerId],b=buyers.find(x=>x.id===buyerId),h=dispositionHandoffs()[dealId+'::'+buyerId];
+ if(!d||!a||!r||!b||!h){toast('Create the handoff packet first.',true);return}
+ const w=window.open('','_blank');if(!w){toast('Allow pop-ups to print the handoff summary.',true);return}
+ const safe=v=>esc(v==null?'Not recorded':v);
+ w.document.write('<!doctype html><html><head><title>HouseChaser Disposition Handoff</title><style>body{font:14px Arial;max-width:780px;margin:32px auto;color:#222}h1{font-size:22px}h2{font-size:17px;margin-top:24px}table{width:100%;border-collapse:collapse}td{padding:8px;border-bottom:1px solid #ddd;vertical-align:top}.notice{border:1px solid #999;padding:12px;background:#f5f5f5}small{color:#555}</style></head><body><h1>HouseChaser · Disposition Handoff Summary</h1><div class="notice"><b>INTERNAL REVIEW COPY ONLY.</b> Not a contract, assignment, title instruction, or proof of execution. Verify original signed documents and obtain title/attorney confirmation before relying on this summary.</div><h2>Property</h2><table><tr><td>Address</td><td>'+safe(d.address)+'</td></tr><tr><td>Location</td><td>'+safe(d.location)+'</td></tr><tr><td>Seller contract milestone</td><td>Recorded in HouseChaser</td></tr><tr><td>Seller contract price</td><td>'+safe(a.offer?.price)+'</td></tr><tr><td>Seller closing target</td><td>'+safe(a.offer?.closing)+'</td></tr></table><h2>Buyer</h2><table><tr><td>Name / entity</td><td>'+safe(b.name||b.company)+'</td></tr><tr><td>Email</td><td>'+safe(b.email)+'</td></tr><tr><td>Phone</td><td>'+safe(b.phone)+'</td></tr><tr><td>Buyer agreement milestone</td><td>Recorded in HouseChaser</td></tr><tr><td>Buyer total</td><td>'+safe(r.buyerTotal)+'</td></tr><tr><td>Projected assignment fee</td><td>'+safe(r.assignmentFee)+'</td></tr></table><h2>Required human verification before closing</h2><ul><li>Confirm the original seller agreement is fully executed and effective.</li><li>Confirm assignment rights or other approved transaction structure in the signed documents.</li><li>Confirm buyer agreement, deposits, deadlines and proof of funds.</li><li>Confirm title/escrow has the correct documents and parties.</li><li>Confirm all required disclosures and state-specific legal requirements.</li></ul><p><small>Packet staged '+safe(new Date(h.createdAt).toLocaleString())+'. Generated from locally saved HouseChaser records. No external transmission occurred.</small></p><script>window.onload=()=>window.print()<\\/script></body></html>');w.document.close();
 }
 function createDispositionHandoff(dealId,buyerId){
  const d=deals.find(x=>x.id===dealId),a=d&&getAcq(d.id),r=dispositionRecords()[dealId]?.[buyerId],b=buyers.find(x=>x.id===buyerId);
@@ -3064,6 +3071,7 @@ document.addEventListener('click',e=>{
  const id=t.dataset.id,a=t.dataset.action;
  switch(a){
   case 'create-disposition-handoff':createDispositionHandoff(id,t.dataset.buyer);break;
+  case 'print-disposition-handoff':printDispositionHandoff(id,t.dataset.buyer);break;
   case 'offer-save':saveOfferDraft(id);break;
   case 'offer-print':printOfferDraft(id);break;
   case 'system-remove-samples':removeSampleRecords();break;

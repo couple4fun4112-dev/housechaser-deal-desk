@@ -2965,16 +2965,18 @@ async function runScoutAndImport(){
  if(!jsonBox){say('Scout results box was not found.',true);return}
  const add=(params,key,id)=>{const value=$(id)?.value?.trim();if(value)params.set(key,value)};
  if(btn)btn.disabled=true;
- say('Searching '+counties.length+' county/c counties: '+counties.join(', ')+'…',false);
+ say('Searching '+counties.length+' selected counties: '+counties.join(', ')+'…',false);
  try{
   const results=await Promise.all(counties.map(async county=>{
-   const params=new URLSearchParams({county,limit:'25'});
-   add(params,'propertyType','scoutPropertyType');add(params,'minPrice','scoutMinPrice');add(params,'maxPrice','scoutMaxPrice');add(params,'bedrooms','scoutBedrooms');add(params,'minAcres','scoutMinAcres');add(params,'maxAcres','scoutMaxAcres');
-   const res=await fetch(SCOUT_BASE+'/scout?'+params.toString(),{headers:{'Accept':'application/json'}});
-   const body=await res.json().catch(()=>null);
-   if(!res.ok)throw new Error(county+' County: '+(body?.error||('HTTP '+res.status))+(body?.upstreamStatus?' (RentCast '+body.upstreamStatus+')':''));
-   if(!body||!Array.isArray(body.leads))throw new Error(county+' County returned an unexpected response.');
-   return {county,leads:body.leads,warnings:body.meta?.warnings||[]};
+   try{
+    const params=new URLSearchParams({county,limit:'25'});
+    add(params,'propertyType','scoutPropertyType');add(params,'minPrice','scoutMinPrice');add(params,'maxPrice','scoutMaxPrice');add(params,'bedrooms','scoutBedrooms');add(params,'minAcres','scoutMinAcres');add(params,'maxAcres','scoutMaxAcres');
+    const res=await fetch(SCOUT_BASE+'/scout?'+params.toString(),{headers:{'Accept':'application/json'}});
+    const body=await res.json().catch(()=>null);
+    if(!res.ok)throw new Error((body?.error||('HTTP '+res.status))+(body?.upstreamStatus?' (RentCast '+body.upstreamStatus+')':''));
+    if(!body||!Array.isArray(body.leads))throw new Error('Unexpected response format.');
+    return {county,leads:body.leads,warnings:body.meta?.warnings||[]};
+   }catch(e){return {county,leads:[],warnings:[],error:e.message}}
   }));
   const failed=results.filter(x=>x.error);
   const all=results.flatMap(x=>x.leads.map(lead=>({...lead,scoutCounty:lead.scoutCounty||x.county})));
@@ -2986,10 +2988,10 @@ async function runScoutAndImport(){
    seen.add(key);leads.push(lead);
   });
   const warnings=results.flatMap(x=>x.warnings);
-  if(!leads.length){say('No listings matched across '+counties.length+' selected counties.'+(warnings.length?' '+warnings.join(' '):''),false);return}
+  if(!leads.length){say('No listings matched across '+counties.length+' selected counties.'+(failed.length?' Failed: '+failed.map(x=>x.county+' ('+x.error+')').join('; '):'')+(warnings.length?' '+warnings.join(' '):''),false);return}
   jsonBox.value=JSON.stringify({leads},null,2);
   importScoutLeads();
-  say('Scout searched '+results.length+' counties and returned '+leads.length+' unique listings.'+(warnings.length?' '+warnings.join(' '):''),false);
+  say('Scout searched '+(results.length-failed.length)+' of '+counties.length+' counties and returned '+leads.length+' unique listings.'+(failed.length?' County errors: '+failed.map(x=>x.county+' ('+x.error+')').join('; '):'')+(warnings.length?' '+warnings.join(' '):''),false);
  }catch(e){say('Scout failed: '+e.message,true)}
  finally{if(btn)btn.disabled=false}
 }

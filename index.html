@@ -1456,7 +1456,7 @@ function readUW(){
 function calcAndRender(){
  const {errs,v}=readUW();
  const warns=[];
- const valid=v.arv!==null&&v.repairs!==null&&v.costs!==null&&v.fee!==null;
+ const valid=errs.length===0&&v.arv!==null&&v.repairs!==null&&v.costs!==null&&v.fee!==null;
  if(valid&&v.repairs+v.costs>=v.arv)warns.push('Repairs plus closing costs are as large as the ARV. Double-check these inputs.');
  const sel=deals.find(d=>d.id===ctx.uw);
  $('uwErr').innerHTML=(errs.length?'<div class="err" role="alert"><ul>'+errs.map(e=>'<li>'+esc(e)+'</li>').join('')+'</ul></div>':'')+warns.map(w=>'<div class="warn">'+esc(w)+'</div>').join('');

@@ -376,7 +376,7 @@ details summary{cursor:pointer;color:var(--green);padding:6px 0}
 <div class="card"><div class="muted">Fees recorded / collected</div><div class="metric" id="txCollected">$0</div></div>
 </div>
 <div class="row"><div><label for="txFilter">Transaction view</label><select id="txFilter"><option value="action">Needs action first</option><option value="active">Active files</option><option value="contract">Under contract / closing</option><option value="closed">Closed files</option><option value="all">All deals</option></select></div><div><label for="txSearch">Find property</label><input id="txSearch" type="search" placeholder="Address, city, seller or buyer"></div></div>
-<div id="txCommand"></div><div id="txDaily"></div><div id="txAlerts"></div><div id="txList"></div>
+<div id="txCommand"></div><div id="txDaily"></div><div id="txAlerts"></div><div id="txList"></div><div id="txHandoff"></div>
 </div></section>
 <section id="performance" class="hidden">
 <div class="card"><h2>Performance &amp; Learning Engine</h2><p class="muted">A transaction scorecard built from outcomes you actually record. It does not invent results from sample leads or treat projected fees as earned money.</p>
@@ -1123,6 +1123,40 @@ function renderTransactions(){
   const agent=executionAgentHtml(x.d);const readiness=readinessPanelHtml(x.d,x.primary?.buyer||null);const playbook=buildDealPlaybook(x.d);const playbookHtml=playbook.length?'<details><summary>Smart Playbook · '+playbook.length+' suggested next steps</summary><p class="small muted">Suggested dates are planning prompts, not legal deadlines. Review and adjust them against the actual agreement and local requirements.</p><ul>'+playbook.map(z=>'<li><b>'+esc(z.title)+'</b> · suggested in '+z.days+' day(s)<p class="small">'+esc(z.why)+'</p></li>').join('')+'</ul><button class="sm primary" data-action="tx-playbook-add" data-id="'+esc(x.d.id)+'">Add suggested tasks</button></details>':'<p class="small muted">No new stage-based playbook tasks. Review the open task list for this deal.</p>';return '<div class="card"><div class="row"><div><h3>'+esc(dealLabel(x.d))+'</h3><span class="badge">'+esc(stage)+'</span> '+(x.d.priority?'<span class="badge prio">PRIORITY</span>':'')+'<p class="small">Seller: '+esc(x.seller.name||'Not entered')+' · Buyer: '+esc(buyer)+'</p></div><div><b>'+money(x.collected)+'</b><div class="small">Cash received</div></div></div>'+dueLine+agent+'<div class="grid"><div><b>Seller side</b><p class="small">'+x.completedAcq+'/9 milestones complete'+(x.signed?' · contract signed':'')+'</p></div><div><b>Buyer side</b><p class="small">'+x.completedDisp+'/9 milestones complete'+(x.buyerSigned?' · agreement executed':'')+'</p></div><div><b>Projected assignment fee</b><p class="small">'+(x.projected!==null?money(x.projected):'Not entered')+'</p></div></div><details><summary>Timeline and open actions</summary><ol>'+hist.map(z=>'<li><b>'+esc(z.side)+'</b>: '+esc(z.label)+'</li>').join('')+'</ol><b>Open tasks</b><ul>'+taskLine+'</ul><p class="small">Inspection: '+esc(x.o.inspection||'Not scheduled')+' · Seller closing: '+esc(x.o.closing||'Not scheduled')+' · Buyer closing: '+esc(x.dr.closingDate||'Not scheduled')+'</p></details>'+readiness+financeHtml+playbookHtml+'<div class="actions"><button class="sm" data-action="tx-acquisition" data-id="'+esc(x.d.id)+'">Seller / contract</button><button class="sm" data-action="tx-disposition" data-id="'+esc(x.d.id)+'">Buyer / disposition</button><button class="sm" data-action="tx-execution" data-id="'+esc(x.d.id)+'">Execution tasks</button><button class="sm primary" data-action="tx-packet" data-id="'+esc(x.d.id)+'">Build deal packet</button><button class="sm" data-action="tx-performance" data-id="'+esc(x.d.id)+'">Log outcome</button></div></div>';
  }).join(''):'<div class="card"><p class="muted">No transactions match this view. Add or import a real lead, then use the Seller Acquisition Desk and Buyer Disposition Engine to build its file.</p></div>';
 }
+
+function dispositionHandoffs(){if(!meta.dispositionHandoffs||typeof meta.dispositionHandoffs!=='object')meta.dispositionHandoffs={};return meta.dispositionHandoffs}
+function renderDispositionHandoffs(){
+ const out=$('txHandoff');if(!out)return;
+ const rows=[];
+ deals.forEach(d=>{
+  const a=getAcq(d.id),signed=!!a.milestones?.contractSigned,disp=dispositionRecords()[d.id]||{};
+  Object.entries(disp).forEach(([buyerId,r])=>{
+   const b=buyers.find(x=>x.id===buyerId);if(!b)return;
+   const hand=dispositionHandoffs()[d.id+'::'+buyerId];
+   rows.push({d,b,r,signed,hand});
+  });
+ });
+ const ready=rows.filter(x=>x.signed&&x.r.milestones?.agreementExecuted);
+ out.innerHTML='<div class="card"><h2>📦 Disposition Handoff Queue</h2><p class="small muted">A controlled handoff checklist for a property with a seller contract and a documented buyer agreement. Creating a packet does not transfer a contract, disclose confidential information, or send anything externally.</p>'+
+ (rows.length?rows.map(x=>{
+  const ok=x.signed&&!!x.r.milestones?.agreementExecuted;
+  const fee=num(x.r.assignmentFee)??(num(x.r.buyerTotal)!=null&&num(getAcq(x.d.id).offer?.price)!=null?num(x.r.buyerTotal)-num(getAcq(x.d.id).offer.price):null);
+  return '<div class="card"><h3>'+esc(dealLabel(x.d))+'</h3><p><b>Buyer:</b> '+esc(x.b.name||x.b.company||'Buyer record')+'</p><div class="chips"><span class="chip '+(x.signed?'pass':'fail')+'">Seller contract '+(x.signed?'recorded':'not recorded')+'</span><span class="chip '+(x.r.milestones?.agreementExecuted?'pass':'fail')+'">Buyer agreement '+(x.r.milestones?.agreementExecuted?'recorded':'not recorded')+'</span></div><p class="small">Buyer exit value: '+money(num(x.r.buyerTotal))+' · Projected assignment fee: '+money(fee)+'</p>'+
+ (x.hand?'<div class="notice">Handoff packet staged '+fmtDate(x.hand.createdAt)+'. Status: '+esc(x.hand.status)+'.</div>':'')+
+ '<button class="sm primary" data-action="create-disposition-handoff" data-id="'+esc(x.d.id)+'" data-buyer="'+esc(x.b.id)+'" '+(!ok?'disabled':'')+'> '+(x.hand?'Refresh handoff packet':'Create disposition handoff')+'</button>'+
+ (!ok?'<p class="small muted">Blocked until both seller contract signed and buyer agreement executed are recorded in the transaction file.</p>':'')+'</div>';
+ }).join(''):'<p class="muted">No buyer disposition records yet. Match a buyer and record their response in Buyer Match / Buyer Disposition first.</p>')+
+ '<p class="small muted">'+ready.length+' deal/buyer pair(s) currently meet the handoff gate. All underlying facts still require document verification.</p></div>';
+}
+function createDispositionHandoff(dealId,buyerId){
+ const d=deals.find(x=>x.id===dealId),a=d&&getAcq(d.id),r=dispositionRecords()[dealId]?.[buyerId],b=buyers.find(x=>x.id===buyerId);
+ if(!d||!a?.milestones?.contractSigned||!r?.milestones?.agreementExecuted||!b){toast('Handoff blocked: seller contract and buyer agreement must both be recorded.',true);return}
+ const hand={dealId,buyerId,createdAt:Date.now(),status:'Staged for human/title review',snapshot:{property:dealLabel(d),sellerContractPrice:num(a.offer?.price),buyerTotal:num(r.buyerTotal),assignmentFee:num(r.assignmentFee),buyerName:b.name||b.company||'',sellerContractRecorded:true,buyerAgreementRecorded:true}};
+ dispositionHandoffs()[dealId+'::'+buyerId]=hand;saveMeta();renderDispositionHandoffs();toast('Disposition handoff packet staged. Nothing was sent.');
+}
+
+const _renderTransactionsBase=renderTransactions;
+renderTransactions=function(){_renderTransactionsBase();renderDispositionHandoffs()};
 RENDER.transactions=renderTransactions;
 
 function saveAcquisition(){
@@ -3029,6 +3063,7 @@ document.addEventListener('click',e=>{
  if(t.dataset.page&&!t.dataset.action){go(t.dataset.page);return}
  const id=t.dataset.id,a=t.dataset.action;
  switch(a){
+  case 'create-disposition-handoff':createDispositionHandoff(id,t.dataset.buyer);break;
   case 'offer-save':saveOfferDraft(id);break;
   case 'offer-print':printOfferDraft(id);break;
   case 'system-remove-samples':removeSampleRecords();break;

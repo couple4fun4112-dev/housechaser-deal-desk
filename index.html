@@ -1444,12 +1444,13 @@ function readUW(){
  const errs=[];const out={};
  [['arv','Estimated ARV',true],['repairs','Estimated repairs',false],['costs','Closing & other costs',false],['fee','Assignment fee',false]].forEach(([id,label,req])=>{
   const raw=$(id).value.trim();
-  if(raw===''){if(req){errs.push(label+' is required.');out[id]=null}else out[id]=0;markInvalid(id,req);return}
+  if(raw===''){errs.push(label+' is required. Enter a researched value or an explicit 0 only when you have confirmed there is no cost.');out[id]=null;markInvalid(id,true);return}
   const n=num(raw);
   if(n===null||n<0||n>1e10){errs.push(label+' must be a number from 0 to 10,000,000,000.');out[id]=null;markInvalid(id,true)}
   else{out[id]=n;markInvalid(id,false)}
  });
  if(out.arv!==null&&out.arv<=0){errs.push('Estimated ARV must be greater than 0.');out.arv=null;markInvalid('arv',true)}
+ if(out.arv!==null&&!String($('arvSource').value||'').trim()){errs.push('ARV source is required. Record a source or comp basis before calculating.');markInvalid('arvSource',true)}else markInvalid('arvSource',false);
  return {errs,v:out};
 }
 function calcAndRender(){

@@ -230,6 +230,7 @@ details summary{cursor:pointer;color:var(--green);padding:6px 0}
 <div><label for="costs">Closing &amp; other costs ($)</label><input id="costs" type="number" min="0" step="any" inputmode="decimal" value="10000"></div>
 <div><label for="fee">Assignment fee target ($)</label><input id="fee" type="number" min="0" step="any" inputmode="decimal" value="15000"></div>
 </div>
+<details class="card" style="margin-top:10px"><summary>Itemize closing and transaction costs</summary><p class="small muted">Enter known estimates. Applying this breakdown replaces the total above with the sum below.</p><div class="row"><div><label for="uwBuyerClosing">Buyer purchase closing costs ($)</label><input id="uwBuyerClosing" type="number" min="0" step="any" value="0"></div><div><label for="uwTitleEscrow">Title / escrow fees ($)</label><input id="uwTitleEscrow" type="number" min="0" step="any" value="0"></div><div><label for="uwRecording">Recording / transfer fees ($)</label><input id="uwRecording" type="number" min="0" step="any" value="0"></div><div><label for="uwProrations">Taxes / HOA / utility prorations ($)</label><input id="uwProrations" type="number" min="0" step="any" value="0"></div><div><label for="uwOtherCosts">Other transaction costs ($)</label><input id="uwOtherCosts" type="number" min="0" step="any" value="0"></div></div><button class="sm" type="button" data-action="apply-cost-breakdown">Add breakdown to underwriting total</button><p class="small muted">Confirm who pays each item with title/escrow. Do not count seller-paid costs as your buyer expense unless deal terms make them your responsibility.</p></details>
 <div class="card" id="repairEstimator" style="margin-top:10px"><h3>Quick repair allowance</h3><p class="small muted">A rough screening allowance only, not a contractor quote or inspection. Uses living area and a per-square-foot allowance. Change the rate to match the property's actual condition and local labor/material costs.</p><div class="row"><div><label for="repairLevel">Condition assumption</label><select id="repairLevel"><option value="15">Light / cosmetic</option><option value="30" selected>Moderate rehab</option><option value="55">Heavy rehab</option></select></div><div><label for="repairRate">Allowance per sq ft ($)</label><input id="repairRate" type="number" min="1" max="1000" step="1" value="30"></div></div><div class="actions"><button class="sm" type="button" data-action="estimate-repairs">Estimate repairs from square footage</button></div><div id="repairEstimateStatus" class="small muted">Choose a property with known square footage. The estimate will remain editable.</div></div>
 <label for="arvSource">ARV source / comps notes (your own verified comps - link or note)</label><input id="arvSource" maxlength="500" autocomplete="off">
 <div id="compsSection" class="card" style="margin-top:12px">
@@ -1514,6 +1515,8 @@ function useCompsForArv(){
  calcAndRender();
  toast('ARV set from comps average');
 }
+function readCostBreakdown(){const ids=['uwBuyerClosing','uwTitleEscrow','uwRecording','uwProrations','uwOtherCosts'];const vals={};let total=0;for(const id of ids){const raw=$(id).value.trim();const n=raw===''?0:num(raw);if(n===null||n<0){toast('Enter valid non-negative closing cost amounts.',true);$(id).focus();return null}vals[id]=n;total+=n}return {vals,total}}
+function applyCostBreakdown(){const x=readCostBreakdown();if(!x)return;$('costs').value=Math.round(x.total*100)/100;calcAndRender();toast('Itemized transaction costs added to underwriting total.');}
 function estimateRepairs(){
  const d=deals.find(x=>x.id===ctx.uw);
  const sqft=num(d&&d.squareFootage)||num(rentcastCurrent&&rentcastCurrent.subjectProperty&&rentcastCurrent.subjectProperty.squareFootage);
@@ -1632,7 +1635,7 @@ function saveUW(){
  if(!d){toast('Choose a lead first to save its underwriting.',true);return}
  const v=calcAndRender();
  if(!v){toast('Fix the highlighted inputs before saving.',true);return}
- d.uw={arv:v.arv,repairs:v.repairs,costs:v.costs,fee:v.fee,arvSource:$('arvSource').value.trim(),savedAt:Date.now(),comps:currentComps.slice()};
+ const costBreakdown=readCostBreakdown();d.uw={arv:v.arv,repairs:v.repairs,costs:v.costs,fee:v.fee,costBreakdown:costBreakdown?costBreakdown.vals:null,arvSource:$('arvSource').value.trim(),savedAt:Date.now(),comps:currentComps.slice()};
  d.updatedAt=Date.now();
  saveDeals();toast('Underwriting saved to lead');loadUWFor(d.id);
 }
@@ -3179,6 +3182,7 @@ document.addEventListener('click',e=>{
   case 'rentcast-apply':applyRentCastARV();break;
   case 'calc-now':calcAndRender();break;
   case 'estimate-repairs':estimateRepairs();break;
+   case 'apply-cost-breakdown':applyCostBreakdown();break;
   case 'uw-save':saveUW();break;
   case 'uw-reset':loadUWFor(ctx.uw);toast('Inputs reset');break;
   case 'add-comp':openCompForm();break;

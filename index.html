@@ -132,6 +132,7 @@ details summary{cursor:pointer;color:var(--green);padding:6px 0}
 <button class="step" data-page="match" id="stepMatch"><span class="tag">03 MATCH</span><p>Compare deals with verified buyer criteria.</p><span class="meta" id="metaMatch"></span><span class="go">Open buyer match &rarr;</span></button>
 <button class="step" data-page="approve" id="stepApprove"><span class="tag">04 APPROVE</span><p>Human review before any offer or outreach.</p><span class="meta" id="metaApprove"></span><span class="go">Open checklist &rarr;</span></button>
 </div></div>
+<div class="card" id="pipelineBoard"><h2>Live deal pipeline</h2><p class="small muted">Each property shows its next operational step. A stage advances only when its required record exists.</p><div id="pipelineRows"></div></div>
 <div class="notice"><b>Demo data only.</b> Listing status, values, repairs and buyer details must be independently verified. Sample properties are not confirmed opportunities. Buyer profiles entered here are stored only in this browser.</div>
 <div class="card"><h2>Backup &amp; data</h2>
 <p class="muted">Everything is stored only in this browser on this device and does not sync. Export a backup file regularly, and use it to move data between desktop and Android.</p>
@@ -1239,7 +1240,28 @@ RENDER.dashboard=function(){
  $('metaMatch').textContent=buyers.length+' buyer profile'+(buyers.length===1?'':'s')+' - '+vi+' lead'+(vi===1?'':'s')+' with verified interest';
  const pend=deals.filter(d=>d.status==='Pending approval').length;
  $('metaApprove').textContent=ap+' approved - '+pend+' pending review';
+ renderPipelineBoard();
 };
+
+
+function renderPipelineBoard(){
+ const out=$('pipelineRows');if(!out)return;
+ const rows=deals.filter(d=>d.status!=='Passed').map(d=>{
+  const acq=getAcq(d.id),disp=dispositionRecords()[d.id]||{},pairs=Object.entries(disp).map(([buyerId,r])=>({buyer:buyers.find(b=>b.id===buyerId),r})).filter(x=>x.buyer);
+  const hand=Object.keys(dispositionHandoffs()).some(k=>k.startsWith(d.id+'::'));
+  let stage,detail,page,action;
+  if(!d.uw){stage='Underwriting';detail='Add verified comps, ARV, repair allowance, costs and assignment target.';page='calculator';action='Underwrite'}
+  else if(!verifiedCount(d.id)){stage='Buyer confirmation';detail='Match the property to a buy box and record verified buyer interest.';page='match';action='Match buyers'}
+  else if(!approved(d)){stage='Human approval';detail='Complete the diligence checklist and record your approval decision.';page='approve';action='Review deal'}
+  else if(!meta.offerDrafts?.[d.id]){stage='Offer preparation';detail='Prepare the seller offer worksheet for review.';page='offer';action='Prepare offer'}
+  else if(!acq.milestones?.contractSigned){stage='Seller contract';detail='Record delivery, negotiation and signed-contract milestone in Seller Acquisition.';page='acquisition';action='Seller file'}
+  else if(!pairs.some(x=>x.r.milestones?.agreementExecuted)){stage='Buyer commitment';detail='Select a buyer, document terms and record executed buyer agreement.';page='match';action='Buyer disposition'}
+  else if(!hand){stage='Disposition handoff';detail='Create the controlled handoff packet for title and human review.';page='transactions';action='Open handoff queue'}
+  else {stage='Closing & fee collection';detail='Track title, deadlines, closing and actual fee received.';page='transactions';action='Track closing'}
+  return {d,stage,detail,page,action};
+ }).sort((a,b)=>a.stage.localeCompare(b.stage));
+ out.innerHTML=rows.length?rows.map(x=>'<div class="card" style="margin:8px 0"><div class="row" style="justify-content:space-between;align-items:center"><b>'+esc(x.d.address||'Property lead')+'</b><span class="badge possible">'+esc(x.stage)+'</span></div><div class="small muted">'+esc(x.d.location||'Location not entered')+'</div><p class="small">'+esc(x.detail)+'</p><button class="sm primary" data-action="pipeline-open" data-id="'+esc(x.d.id)+'" data-dest="'+esc(x.page)+'">'+esc(x.action)+'</button></div>').join(''):'<p class="muted">No active properties yet. Add or scout a lead to start the pipeline.</p>';
+}
 
 /* ---------- FIND: deal inventory ---------- */
 let leadView={q:'',status:'',sort:'priority'};
@@ -3070,6 +3092,7 @@ document.addEventListener('click',e=>{
  if(t.dataset.page&&!t.dataset.action){go(t.dataset.page);return}
  const id=t.dataset.id,a=t.dataset.action;
  switch(a){
+  case 'pipeline-open':if(t.dataset.dest==='calculator')ctx.uw=id;else if(t.dataset.dest==='match')ctx.match=id;else if(t.dataset.dest==='approve')ctx.approve=id;else if(t.dataset.dest==='offer')ctx.offer=id;go(t.dataset.dest);break;
   case 'create-disposition-handoff':createDispositionHandoff(id,t.dataset.buyer);break;
   case 'print-disposition-handoff':printDispositionHandoff(id,t.dataset.buyer);break;
   case 'offer-save':saveOfferDraft(id);break;

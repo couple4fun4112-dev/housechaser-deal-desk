@@ -1707,9 +1707,21 @@ function savePerformanceEvent(){
  $('perfErr').innerHTML=errors.length?'<div class="err"><b>Please fix:</b><ul>'+errors.map(esc).map(x=>'<li>'+x+'</li>').join('')+'</ul></div>':'';
  if(errors.length)return;
  const row=normalizePerformanceEvent({id:uid(),dealId,buyerId,stage,date,contractDate,closeDate,projectedFee,actualFee,received,reason,notes,createdAt:Date.now()});
- const rows=performanceEvents();rows.push(row);meta.performanceEvents=rows.slice(-1000);saveMeta();
+ const rows=performanceEvents();rows.push(row);meta.performanceEvents=rows.slice(-1000);
+ // Keep the transaction ledger in sync with the authoritative closed-outcome record.
+ const disp=dispositionRecords()[dealId]||{};
+ const candidates=Object.entries(disp).filter(([id])=>!buyerId||id===buyerId).sort((a,b)=>(Number(b[1].updatedAt)||0)-(Number(a[1].updatedAt)||0));
+ if(stage==='closed'){
+  const chosen=candidates[0];
+  if(chosen){
+   const r=chosen[1];r.actualFee=actualFee;r.stage='closed';r.closingDate=closeDate||r.closingDate||'';r.milestones=r.milestones||{};r.milestones.transactionClosed=true;r.updatedAt=Date.now();
+  }
+  const acq=getAcq(dealId);acq.milestones=acq.milestones||{};acq.milestones.closed=true;acq.updatedAt=Date.now();
+  const deal=deals.find(d=>d.id===dealId);if(deal)deal.status='Closed';
+ }
+ saveMeta();
  $('perfActual').value='';$('perfReceived').value='';$('perfNotes').value='';$('perfErr').innerHTML='';
- renderPerformance();toast('Outcome saved to the learning history');
+ renderPerformance();if(currentPage==='transactions')renderTransactions();toast(stage==='closed'?'Closing recorded. Actual fee synced to the transaction ledger.':'Outcome saved to the learning history');
 }
 function learningLatestEvents(){
  const valid=performanceEvents().map(normalizePerformanceEvent).filter(e=>e&&deals.some(d=>d.id===e.dealId&&!d.sample)&&(!e.buyerId||buyers.some(b=>b.id===e.buyerId)));

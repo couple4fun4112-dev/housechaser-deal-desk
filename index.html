@@ -2798,9 +2798,8 @@ function requireBuyerBuyBox(){
  const qualified=activeBuyerBuyBoxes();
  const gate=$('scoutBuyerGate');
  if(gate)gate.innerHTML=qualified.length
-  ?'<b>Buyer-first safeguard:</b> '+qualified.length+' active, verified buy box(es) available. Choose a buyer and use its saved criteria.'
-  :'<b>Scout is paused:</b> no active, verified buyer buy boxes are saved. Add a real buyer, confirm market + property type + max price (or documented criteria), mark identity/criteria verified, and set status Active. <button type="button" class="sm primary" data-page="buyers">Open Buyer Vault</button>';
- if(!qualified.length){toast('Scout paused: add and verify a buyer buy box first.',true);return false}
+  ?'<b>Buyer matching mode:</b> '+qualified.length+' active, verified buy box(es) available. Choose a buyer to run a targeted search.'
+  :'<b>Research mode:</b> No verified buyer buy boxes are saved yet. Scout can still search the counties and collect candidate properties. These leads will remain unassigned until a real buyer and buy box are added. Do not treat a research lead as a buyer match.';
  return true;
 }
 async function runBuyerScout(id){

@@ -231,7 +231,7 @@ details summary{cursor:pointer;color:var(--green);padding:6px 0}
 <div><label for="fee">Assignment fee target ($)</label><input id="fee" type="number" min="0" step="any" inputmode="decimal" value="15000"></div>
 </div>
 <details class="card" style="margin-top:10px"><summary>Itemize closing and transaction costs</summary><p class="small muted">A new lead starts with a provisional 3% of asking price in Buyer purchase closing costs when an asking price is available. Replace this placeholder with a title/escrow estimate. Applying this breakdown replaces the total above with the sum below.</p><div class="row"><div><label for="uwBuyerClosing">Buyer purchase closing costs ($)</label><input id="uwBuyerClosing" type="number" min="0" step="any" value="0"></div><div><label for="uwTitleEscrow">Title / escrow fees ($)</label><input id="uwTitleEscrow" type="number" min="0" step="any" value="0"></div><div><label for="uwRecording">Recording / transfer fees ($)</label><input id="uwRecording" type="number" min="0" step="any" value="0"></div><div><label for="uwProrations">Taxes / HOA / utility prorations ($)</label><input id="uwProrations" type="number" min="0" step="any" value="0"></div><div><label for="uwOtherCosts">Other transaction costs ($)</label><input id="uwOtherCosts" type="number" min="0" step="any" value="0"></div></div><button class="sm" type="button" data-action="apply-cost-breakdown">Add breakdown to underwriting total</button><p class="small muted">Confirm who pays each item with title/escrow. Do not count seller-paid costs as your buyer expense unless deal terms make them your responsibility.</p></details>
-<div class="card" id="repairEstimator" style="margin-top:10px"><h3>Quick repair allowance</h3><p class="small muted">A rough screening allowance only, not a contractor quote or inspection. Uses living area and a per-square-foot allowance. Change the rate to match the property's actual condition and local labor/material costs.</p><div class="row"><div><label for="repairLevel">Condition assumption</label><select id="repairLevel"><option value="15">Light / cosmetic</option><option value="30" selected>Moderate rehab</option><option value="55">Heavy rehab</option></select></div><div><label for="repairRate">Allowance per sq ft ($)</label><input id="repairRate" type="number" min="1" max="1000" step="1" value="30"></div></div><div class="actions"><button class="sm" type="button" data-action="estimate-repairs">Estimate repairs from square footage</button></div><div id="repairEstimateStatus" class="small muted">Choose a property with known square footage. The estimate will remain editable.</div></div>
+<div class="card" id="repairEstimator" style="margin-top:10px"><h3>Detailed rehab estimator</h3><p class="small muted">Build the estimate from measured quantities, material unit costs and labor unit costs. Enter local quotes or researched rates. Blank rows count as zero; do not treat missing scope as free work. This is an estimate, not an inspection or contractor bid.</p><div class="row"><div><label for="rehabContingency">Contingency (%)</label><input id="rehabContingency" type="number" min="0" max="100" step="0.5" value="12"></div><div><label for="rehabGeneral">General conditions / permits ($)</label><input id="rehabGeneral" type="number" min="0" step="0.01" value="0"></div></div><div class="small muted">Enter quantity and unit material/labor cost. Use consistent units: flooring in sq ft, windows in each, and so on.</div><div id="rehabLines"></div><div class="actions"><button class="sm primary" type="button" data-action="apply-rehab-total">Calculate detailed rehab total</button><button class="sm" type="button" data-action="clear-rehab">Clear line items</button></div><div id="rehabSummary" class="small muted">No detailed estimate calculated yet.</div><hr><details><summary>Quick $/sq-ft screening allowance</summary><p class="small muted">Use only when detailed scope is not yet available.</p><div class="row"><div><label for="repairLevel">Condition assumption</label><select id="repairLevel"><option value="15">Light / cosmetic</option><option value="30" selected>Moderate rehab</option><option value="55">Heavy rehab</option></select></div><div><label for="repairRate">Allowance per sq ft ($)</label><input id="repairRate" type="number" min="1" max="1000" step="1" value="30"></div></div><div class="actions"><button class="sm" type="button" data-action="estimate-repairs">Estimate repairs from square footage</button></div><div id="repairEstimateStatus" class="small muted">Choose a property with known square footage. The estimate will remain editable.</div></details></div>
 <label for="arvSource">ARV source / comps notes (your own verified comps - link or note)</label><input id="arvSource" maxlength="500" autocomplete="off">
 <div id="compsSection" class="card" style="margin-top:12px">
 <h3>Comparable sales (comps)</h3>
@@ -552,7 +552,7 @@ function normUW(u){
  if(!u||typeof u!=='object')return null;
  const a=num(u.arv);if(a===null||a<=0)return null;
  const comps=Array.isArray(u.comps)?u.comps.map(normComp).filter(Boolean):[];
- return Object.assign({},u,{arv:a,repairs:num(u.repairs)||0,costs:num(u.costs)||0,fee:num(u.fee)||0,arvSource:str(u.arvSource),savedAt:num(u.savedAt),comps:comps});
+ return Object.assign({},u,{arv:a,repairs:num(u.repairs)||0,costs:num(u.costs)||0,fee:num(u.fee)||0,arvSource:str(u.arvSource),savedAt:num(u.savedAt),comps:comps,rehabItems:u.rehabItems&&typeof u.rehabItems==='object'?u.rehabItems:{},rehabContingency:num(u.rehabContingency)??12,rehabGeneral:num(u.rehabGeneral)??0});
 }
 function normReview(r){
  const o={items:{},decision:'',reviewer:'',notes:'',ack:false,decidedAt:null};
@@ -1362,7 +1362,7 @@ const UW_DEFAULT={arv:'',repairs:'',costs:'',fee:String(DEFAULT_ASSIGNMENT_FEE),
 const RENTCAST_WORKER='https://housechaserapi.couple4fun4112.workers.dev';
 let rentcastCache={};let rentcastCurrent=null;let currentComps=[];
 let editingCompId='';
-function setUWFields(o){$('arv').value=o.arv??'';$('repairs').value=o.repairs??'';$('costs').value=o.costs??'';$('fee').value=o.fee??'';$('arvSource').value=o.arvSource||'';const b=o.costBreakdown||{};[['uwBuyerClosing','uwBuyerClosing'],['uwTitleEscrow','uwTitleEscrow'],['uwRecording','uwRecording'],['uwProrations','uwProrations'],['uwOtherCosts','uwOtherCosts']].forEach(([id,key])=>{if($(id))$(id).value=b[key]??0})}
+function setUWFields(o){$('arv').value=o.arv??'';$('repairs').value=o.repairs??'';$('costs').value=o.costs??'';$('fee').value=o.fee??'';$('arvSource').value=o.arvSource||'';const b=o.costBreakdown||{};[['uwBuyerClosing','uwBuyerClosing'],['uwTitleEscrow','uwTitleEscrow'],['uwRecording','uwRecording'],['uwProrations','uwProrations'],['uwOtherCosts','uwOtherCosts']].forEach(([id,key])=>{if($(id))$(id).value=b[key]??0})};setRehabFields(o.rehabItems||{},o.rehabContingency??12,o.rehabGeneral??0)
 function resetCompForm(){
  editingCompId='';
  $('c_address').value='';$('c_price').value='';$('c_distance').value='';$('c_sqft').value='';
@@ -1468,6 +1468,34 @@ function useCompsForArv(){
 }
 function readCostBreakdown(){const ids=['uwBuyerClosing','uwTitleEscrow','uwRecording','uwProrations','uwOtherCosts'];const vals={};let total=0;for(const id of ids){const raw=$(id).value.trim();const n=raw===''?0:num(raw);if(n===null||n<0){toast('Enter valid non-negative closing cost amounts.',true);$(id).focus();return null}vals[id]=n;total+=n}return {vals,total}}
 function applyCostBreakdown(){const x=readCostBreakdown();if(!x)return;$('costs').value=Math.round(x.total*100)/100;calcAndRender();toast('Itemized transaction costs added to underwriting total.');}
+const REHAB_CATEGORIES=[['flooring','Flooring','sq ft'],['drywall','Drywall / texture','sq ft'],['paint','Interior paint','sq ft'],['kitchen','Kitchen cabinets / counters','allowance'],['bathrooms','Bathrooms / tile / fixtures','allowance'],['roofing','Roofing','sq ft'],['electrical','Electrical','allowance'],['plumbing','Plumbing','allowance'],['hvac','HVAC','system'],['windows','Windows / exterior doors','each'],['siding','Siding / exterior trim','sq ft'],['foundation','Foundation / structural','allowance'],['other','Other repairs','allowance']];
+function renderRehabLines(items){
+ const host=$('rehabLines');if(!host)return;
+ host.innerHTML='<div style="overflow-x:auto"><table class="data-table"><thead><tr><th>Work category</th><th>Qty</th><th>Material $/unit</th><th>Labor $/unit</th><th>Line total</th></tr></thead><tbody>'+REHAB_CATEGORIES.map(([key,label,unit])=>{const x=items[key]||{};const q=num(x.qty),m=num(x.material),l=num(x.labor),total=(q||0)*((m||0)+(l||0));return '<tr><td><b>'+esc(label)+'</b><div class="small muted">'+esc(unit)+'</div></td><td><input aria-label="'+esc(label)+' quantity" data-rehab="'+key+'" data-field="qty" type="number" min="0" step="any" value="'+(q??'')+'" style="min-width:72px"></td><td><input aria-label="'+esc(label)+' material cost per unit" data-rehab="'+key+'" data-field="material" type="number" min="0" step="any" value="'+(m??'')+'" style="min-width:92px"></td><td><input aria-label="'+esc(label)+' labor cost per unit" data-rehab="'+key+'" data-field="labor" type="number" min="0" step="any" value="'+(l??'')+'" style="min-width:92px"></td><td data-total-for="'+key+'">'+money(total)+'</td></tr>'}).join('')+'</tbody></table></div>';
+}
+function readRehabItems(){
+ const items={};let subtotal=0;let invalid=false;
+ REHAB_CATEGORIES.forEach(([key])=>{const get=field=>{const el=document.querySelector('[data-rehab="'+key+'"][data-field="'+field+'"]');const raw=el?el.value.trim():'';if(raw==='')return 0;const n=num(raw);if(n===null||n<0){invalid=true;return 0}return n};const qty=get('qty'),material=get('material'),labor=get('labor');const total=qty*(material+labor);items[key]={qty,material,labor,total};subtotal+=total;});
+ const contingency=num($('rehabContingency').value),general=num($('rehabGeneral').value);
+ if(contingency===null||contingency<0||contingency>100||general===null||general<0)invalid=true;
+ const contingencyAmount=subtotal*(contingency||0)/100;
+ return {items,subtotal,contingency:contingency||0,contingencyAmount,general:general||0,total:subtotal+contingencyAmount+(general||0),invalid};
+}
+function setRehabFields(items,contingency,general){
+ renderRehabLines(items||{});$('rehabContingency').value=contingency??12;$('rehabGeneral').value=general??0;
+ const saved=items&&Object.values(items).some(x=>x&&((num(x.qty)||0)>0||(num(x.material)||0)>0||(num(x.labor)||0)>0));
+ $('rehabSummary').textContent=saved?'Saved detailed rehab inputs loaded. Recalculate to refresh the total.':'Enter quantities and unit costs, then calculate the detailed total.';
+}
+function applyRehabTotal(){
+ const r=readRehabItems();if(r.invalid){toast('Check rehab quantities, unit costs, contingency and general conditions. Use non-negative numbers.',true);return}
+ $('repairs').value=Math.round(r.total*100)/100;
+ $('rehabSummary').innerHTML='Work subtotal: <b>'+esc(money(r.subtotal))+'</b> · Contingency ('+esc(r.contingency)+'%): <b>'+esc(money(r.contingencyAmount))+'</b> · General conditions / permits: <b>'+esc(money(r.general))+'</b> · Detailed rehab total: <b>'+esc(money(r.total))+'</b>. Review scope for missing items.';
+ calcAndRender();toast('Detailed rehab total applied to underwriting.');
+}
+function clearRehab(){
+ if(!confirm('Clear all detailed rehab quantities and unit costs for this estimate?'))return;
+ setRehabFields({},12,0);$('repairs').value='';$('rehabSummary').textContent='Detailed estimate cleared. Enter actual scope and costs.';calcAndRender();
+}
 function estimateRepairs(){
  const d=deals.find(x=>x.id===ctx.uw);
  const sqft=num(d&&d.squareFootage)||num(rentcastCurrent&&rentcastCurrent.subjectProperty&&rentcastCurrent.subjectProperty.squareFootage);
@@ -1588,7 +1616,7 @@ function saveUW(){
  if(!d){toast('Choose a lead first to save its underwriting.',true);return}
  const v=calcAndRender();
  if(!v){toast('Fix the highlighted inputs before saving.',true);return}
- const costBreakdown=readCostBreakdown();d.uw={arv:v.arv,repairs:v.repairs,costs:v.costs,fee:v.fee,costBreakdown:costBreakdown?costBreakdown.vals:null,arvSource:$('arvSource').value.trim(),savedAt:Date.now(),comps:currentComps.slice()};
+ const costBreakdown=readCostBreakdown();const rehab=readRehabItems();if(rehab.invalid){toast('Fix detailed rehab inputs before saving.',true);return}d.uw={arv:v.arv,repairs:v.repairs,costs:v.costs,fee:v.fee,costBreakdown:costBreakdown?costBreakdown.vals:null,arvSource:$('arvSource').value.trim(),savedAt:Date.now(),comps:currentComps.slice(),rehabItems:rehab.items,rehabContingency:rehab.contingency,rehabGeneral:rehab.general,rehabSubtotal:rehab.subtotal,rehabContingencyAmount:rehab.contingencyAmount};
  d.updatedAt=Date.now();
  saveDeals();toast('Underwriting saved to lead');loadUWFor(d.id);
 }
@@ -3152,7 +3180,7 @@ document.addEventListener('click',e=>{
   case 'rentcast-fetch':{const d=deals.find(x=>x.id===ctx.uw);fetchRentCast(d,true);break;}
   case 'rentcast-apply':applyRentCastARV();break;
   case 'calc-now':calcAndRender();break;
-  case 'estimate-repairs':estimateRepairs();break;
+  case 'estimate-repairs':estimateRepairs();break;case 'apply-rehab-total':applyRehabTotal();break;case 'clear-rehab':clearRehab();break;
    case 'apply-cost-breakdown':applyCostBreakdown();break;
   case 'uw-save':saveUW();break;
   case 'uw-reset':loadUWFor(ctx.uw);toast('Inputs reset');break;

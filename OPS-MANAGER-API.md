@@ -1,45 +1,55 @@
-# HouseChaser Operations Manager API
+# HouseChaser Operations Manager & AI Autopilot
 
-The Operations Center uses the existing `housechaser-scout` Cloudflare Worker and its `SCOUT_KV` binding. It does not require a second database.
+The Operations Center uses the existing `housechaser-scout` Cloudflare Worker and `SCOUT_KV` namespace. No second database is required.
 
-## Deploy
+## One-time Cloudflare setup
 
-1. Open the Cloudflare Worker named `housechaser-scout`.
-2. Replace its code with the current `scout-worker.js` from this repository.
-3. Confirm the Worker has the `SCOUT_KV` KV binding and the `SCOUT_API_TOKEN` secret.
-4. Deploy the Worker.
-5. Open the Operations Center and enter the Worker base URL and the same `SCOUT_API_TOKEN`.
-6. Click **Connect & sync**. A successful connection displays **CLOUD CONNECTED**.
+1. Open Cloudflare Dashboard → Workers & Pages → `housechaser-scout`.
+2. Replace the Worker code with `scout-worker.js` from this branch and deploy.
+3. Confirm the existing `SCOUT_KV` binding and `SCOUT_API_TOKEN` secret are present.
+4. Add a Worker secret named `OPENAI_API_KEY` containing an OpenAI API key. ChatGPT subscriptions and API billing are separate; API usage may incur charges.
+5. Optional: set a Worker variable named `OPENAI_MODEL`. The default is `gpt-6-luna`.
+6. Confirm the Worker has the two cron triggers from `wrangler.toml`: every six hours for Scout feed intake and every minute for one AI queue task.
+7. Open `ops-center.html`, enter the Worker URL and `SCOUT_API_TOKEN`, then click **Connect & sync**.
+8. Click **START AUTOPILOT**. The browser sends the non-sample leads saved in its `hcDeals` list and a limited buyer-buybox summary to the Worker.
 
-The existing `wrangler.toml` already declares the `SCOUT_KV` binding and scheduled Scout trigger. Do not create a new KV namespace if the existing binding is already working.
+Do not create a new KV namespace if the existing binding is already working.
+
+## Autopilot stages
+
+For each lead, the scheduled runner works one queued task per minute:
+
+1. Qualification: research and distinguish supported facts from unknowns.
+2. Underwriting: research comps where available and estimate ARV, repairs, MAO and offer range. Unknown values must remain unknown.
+3. Buyer matching: compare saved buyboxes without treating unverified prospects as committed buyers.
+4. Pre-offer compliance checklist: identify jurisdiction-specific legal questions and source material. This is not legal advice or a legal approval.
+5. Curtis approval: the deal packet waits for a GO / NO-GO decision.
+6. After GO, the offer strategy agent prepares a draft and negotiation limits. It does not contact a seller or send an offer.
+7. After Curtis records the seller-signed contract reference, assignment-compliance review is queued.
+8. Curtis authorizes disposition preparation. The disposition agent drafts a buyer packet but does not distribute it.
+9. Curtis separately authorizes buyer-packet release.
 
 ## API routes
 
-All routes below require the `X-Scout-Token` header.
+All `/api/ops/*` routes require `X-Scout-Token`.
 
-- `GET /api/ops/state`: read shared operations state.
-- `PUT /api/ops/state`: replace shared state. Body must contain `tasks`, `stages`, and `audit` arrays.
-- `POST /api/ops/report`: submit an agent report for an existing task.
+- `GET /api/ops/state`: read shared state.
+- `PUT /api/ops/state`: sync tasks, stages, audit, deal records and title files.
+- `GET /api/ops/automation`: engine readiness and queue counts.
+- `POST /api/ops/launch`: create unique queued jobs from supplied browser leads (or Worker Scout leads).
+- `POST /api/ops/decision`: record Curtis GO / NO-GO decisions at approval gates.
+- `POST /api/ops/contract-signed`: record Curtis confirmation and queue assignment compliance.
+- `POST /api/ops/pause`: pause or resume the scheduled agent runner.
+- `POST /api/ops/report`: submit an external agent report for an existing task.
 
-Example agent report:
+## Guardrails and limitations
 
-```json
-{
-  "taskId": "op_task_id",
-  "status": "Blocked",
-  "agent": "Underwriting Agent",
-  "blocker": "Two recent comparable sales could not be verified.",
-  "evidence": "Checked the county assessor and the available public listing source.",
-  "nextAction": "Request a comp review from the Operations Manager."
-}
-```
-
-Allowed statuses are `Queued`, `In progress`, `Blocked`, `Awaiting Curtis`, and `Completed`. A completion report must include evidence. Blocked reports are added to the shared escalation log. Reports marked `Awaiting Curtis` are promoted to critical priority.
-
-## Current boundaries
-
-- Shared task data is stored in Cloudflare KV and the dashboard polls for updates every 20 seconds.
-- The Worker provides the agent-report endpoint, but autonomous AI agents are not yet connected to it.
-- KV is eventually consistent and this first version uses last-write-wins updates. Avoid simultaneous edits to the same task from multiple devices until stronger concurrency controls are added.
-- The API token is stored in the browser's local storage after connection. Use a dedicated token and rotate it if the browser profile is shared or compromised.
-- This is an operations workflow tool, not a substitute for human approval of offers, contracts, signatures, legal decisions, or financial commitments.
+- One AI task is processed per minute. The 190-lead batch can take many hours; the queue continues on its schedule even after the browser is closed.
+- The dashboard's lead list is browser-local. Launch must be performed from the browser/device that contains the saved `hcDeals` records.
+- Buyer records sent to the Worker are reduced to buybox and qualification fields; bank account details and proof-of-funds documents are not sent.
+- AI research is preliminary. Comps, title, ownership, seller authority, property condition, repairs, buyer funds and legal requirements require independent verification.
+- Compliance agents prepare checklists only. They cannot determine legality or replace Tennessee/local counsel or title-company review.
+- No agent sends texts/emails, makes calls, submits offers, signs contracts, advertises a property, or distributes buyer packets. Those external actions require an approved communication/transaction integration and explicit authorization.
+- The seller contract must be signed by the parties; the Worker only records Curtis's confirmation and queues the next review.
+- The current KV state uses last-write-wins updates and is eventually consistent. Avoid editing the same deal from multiple devices at the same time.
+- Rotate the dedicated `SCOUT_API_TOKEN` if a browser profile is shared or compromised.

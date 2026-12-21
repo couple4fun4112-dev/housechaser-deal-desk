@@ -17,7 +17,7 @@
 <div class="card"><div class="muted">Awaiting Curtis</div><div class="metric" id="autoApproval">0</div></div>
 </div>
 <div class="actions">
-<button class="primary" id="startAutopilotBtn">🚀 START AUTOPILOT · PROCESS SAVED LEADS</button>
+<button class="primary" id="startAutopilotBtn">🚀 START AUTOPILOT</button>
 <button id="pauseAutopilotBtn">Pause automation</button>
 <button id="refreshAutopilotBtn">Refresh status</button>
 <span class="pill attention" id="autopilotState">NOT CONNECTED</span>
@@ -173,10 +173,12 @@ document.getElementById("startAutopilotBtn").onclick=async()=>{
  const raw=JSON.parse(localStorage.getItem("hcDeals")||"[]");
  const leads=raw.filter(d=>d&&!d.sample).map(d=>({id:String(d.id||""),address:d.address||"",location:d.location||"",county:d.county||"",price:d.ask??d.price??null,type:d.type||"",acres:d.acres??null,notes:d.notes||"",source:d.source||"",sourceUrl:d.sourceUrl||d.url||"",status:d.status||"Unverified candidate",underwriting:d.uw||d.underwriting||null})).filter(d=>d.id&&d.address);
  if(!leads.length){alert("No real saved leads were found in this browser. Open Deal Desk and confirm the 190 leads are saved as non-sample records.");return}
- if(!confirm("Launch AI processing for up to "+leads.length+" saved real leads? The engine will qualify, underwrite and match buyers, then stop for your approval. It will not contact sellers, send offers or sign contracts."))return;
+ const requested=Number(prompt("How many of the "+leads.length+" saved leads should Autopilot process? Start with 5 to test quality and API cost. You can enter up to 190.","5"));
+ if(!Number.isInteger(requested)||requested<1||requested>Math.min(190,leads.length)){alert("Enter a whole number from 1 to "+Math.min(190,leads.length)+".");return}
+ if(!confirm("Launch AI processing for "+requested+" saved real leads? The engine will qualify, underwrite, run a compliance checklist and match buyers, then stop for your approval. It will not contact sellers, send offers or sign contracts."))return;
  const rawBuyers=JSON.parse(localStorage.getItem("hcBuyers")||"[]");
  const buyers=rawBuyers.map(b=>({id:b.id||"",name:b.name||b.buyerName||"",market:b.market||"",type:b.type||"",min:b.min??null,max:b.max??null,areas:b.areas||"",strategy:b.strategy||"",buyerStatus:b.buyerStatus||"",verified:b.verified===true,pofVerified:b.pof==="Verified",decisionMaker:b.decisionMaker||""}));
- try{const r=await opsRequest("/api/ops/launch","POST",{limit:190,leads,buyers});await pullState();render();await refreshAutopilot();alert("Autopilot queue created. "+r.added+" new leads added; "+r.queued+" AI tasks queued. The scheduled runner starts within five minutes.");}
+ try{const r=await opsRequest("/api/ops/launch","POST",{limit:requested,leads,buyers});await pullState();render();await refreshAutopilot();alert("Autopilot queue created. "+r.added+" new leads added; "+r.queued+" AI tasks queued. The scheduled runner starts within five minutes.");}
  catch(e){alert("Autopilot could not launch: "+e.message)}
 };
 document.addEventListener("click",async e=>{

@@ -224,6 +224,31 @@ async function handle(request,env) {
     state.audit.unshift({at:offer.completedAt,message:"Curtis recorded seller contract as signed for "+deal.id+"; assignment compliance review queued."});
     state.updatedAt=new Date().toISOString(); await env.SCOUT_KV.put("ops:state",JSON.stringify(state)); return json({ok:true,phase:deal.phase});
   }
+  if(path==="/api/ops/buyer-signed" && request.method==="POST") {
+    let body={}; try{body=await request.json()}catch{return json({error:"Invalid JSON body"},400)}
+    if(body.confirmed!==true||!String(body.buyerName||"").trim()||!String(body.contractReference||"").trim()) return json({error:"Confirm the buyer signature and enter the buyer name and executed assignment reference."},400);
+    const state=await env.SCOUT_KV.get("ops:state","json"); if(!state||!Array.isArray(state.tasks)) return json({error:"Operations state not initialized"},404);
+    const deal=(state.deals||[]).find(d=>d.id===body.dealId); if(!deal) return json({error:"Deal not found"},404);
+    if(deal.phase!=="buyer_packet_authorized") return json({error:"Buyer packet has not been authorized for this deal"},409);
+    deal.buyerContract={buyerName:String(body.buyerName).slice(0,160),reference:String(body.contractReference).slice(0,200),confirmedByCurtis:true,confirmedAt:new Date().toISOString()};
+    deal.phase="closing"; deal.closing={targetDate:"",titleStatus:"Not started",assignmentFeeExpected:deal.analysis?.underwriting?.assignment_fee_estimate??null,assignmentFeeActual:null,assignmentFeeReceived:false,closingConfirmed:false,notes:""};
+    const task={id:"op_closing_"+deal.id,dealId:deal.id,title:"Closing & assignment-fee tracker · "+deal.lead.address,agent:"Closing Coordinator",stage:"10",priority:"Critical",status:"In progress",kind:"closing_tracker",createdAt:new Date().toISOString(),deal:deal.lead.address||deal.id,notes:"Track title, buyer/seller closing, closing date and assignment-fee receipt. Do not mark closed until closing and fee receipt are independently confirmed."};
+    state.tasks.push(task); state.audit.unshift({at:task.createdAt,message:"Curtis recorded buyer-signed assignment for "+deal.id+"; closing and fee tracker opened."});
+    state.updatedAt=new Date().toISOString(); await env.SCOUT_KV.put("ops:state",JSON.stringify(state)); return json({ok:true,phase:deal.phase,expectedFee:deal.closing.assignmentFeeExpected});
+  }
+  if(path==="/api/ops/closing-update" && request.method==="POST") {
+    let body={}; try{body=await request.json()}catch{return json({error:"Invalid JSON body"},400)}
+    const state=await env.SCOUT_KV.get("ops:state","json"); if(!state||!Array.isArray(state.tasks)) return json({error:"Operations state not initialized"},404);
+    const deal=(state.deals||[]).find(d=>d.id===body.dealId); if(!deal||!deal.closing) return json({error:"Closing tracker not found"},404);
+    deal.closing.targetDate=String(body.targetDate||"").slice(0,20); deal.closing.titleStatus=String(body.titleStatus||"Not started").slice(0,100);
+    deal.closing.assignmentFeeActual=body.assignmentFeeActual===null||body.assignmentFeeActual===""?null:Number(body.assignmentFeeActual);
+    deal.closing.assignmentFeeReceived=body.assignmentFeeReceived===true; deal.closing.closingConfirmed=body.closingConfirmed===true; deal.closing.notes=String(body.notes||"").slice(0,2000); deal.closing.updatedAt=new Date().toISOString();
+    const task=state.tasks.find(t=>t.dealId===deal.id&&t.kind==="closing_tracker");
+    if(deal.closing.closingConfirmed&&deal.closing.assignmentFeeReceived) { deal.phase="closed"; if(task){task.status="Completed";task.evidence="Closing independently confirmed and assignment fee receipt confirmed: "+(deal.closing.assignmentFeeActual??"amount not entered");task.completedAt=deal.closing.updatedAt;} }
+    else { deal.phase=deal.closing.closingConfirmed?"closing_fee_pending":"closing"; if(task){task.status="In progress";task.notes="Title status: "+deal.closing.titleStatus+"; target closing: "+(deal.closing.targetDate||"not set")+"; fee expected: "+(deal.closing.assignmentFeeExpected??"unknown")+"; actual fee: "+(deal.closing.assignmentFeeActual??"not entered")+"; fee received: "+deal.closing.assignmentFeeReceived+"; closing confirmed: "+deal.closing.closingConfirmed+". "+deal.closing.notes;} }
+    state.audit.unshift({at:deal.closing.updatedAt,message:"Closing tracker updated for "+deal.id+" · phase "+deal.phase+" · assignment fee received "+deal.closing.assignmentFeeReceived});
+    state.updatedAt=deal.closing.updatedAt; await env.SCOUT_KV.put("ops:state",JSON.stringify(state)); return json({ok:true,phase:deal.phase,closed:deal.phase==="closed"});
+  }
   if(path==="/api/ops/pause" && request.method==="POST") {
     let body={}; try{body=await request.json()}catch{return json({error:"Invalid JSON body"},400)}
     const cfg={paused:!!body.paused,updatedAt:new Date().toISOString()};

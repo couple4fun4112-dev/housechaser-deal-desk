@@ -67,6 +67,76 @@ async function runScout(env) {
   await env.SCOUT_KV.put("last_run",JSON.stringify({at:new Date().toISOString(),scanned,added,feeds:feeds.length,errors}));
   return {ok:true,scanned,added,feeds:feeds.length,errors};
 }
+
+function agentText(response) {
+  for (const item of (response.output||[])) {
+    if(item.type==="message" && Array.isArray(item.content)) {
+      const part=item.content.find(x=>x.type==="output_text"&&x.text);
+      if(part) return part.text;
+    }
+  }
+  return "";
+}
+async function runOpsAgentTask(env,state,task) {
+  if(!env.OPENAI_API_KEY) throw new Error("OPENAI_API_KEY secret is missing. Add it in Cloudflare Worker settings.");
+  const deal=(state.deals||[]).find(d=>d.id===task.dealId);
+  if(!deal) throw new Error("Linked deal record is missing.");
+  const step=task.agentStep||"qualification";
+  const role={
+    qualification:"You are HouseChaser's property qualification analyst. Verify the supplied candidate using public web research where useful. Distinguish verified facts from estimates and unknowns. Do not claim ownership, vacancy, distress, seller motivation, or availability unless a source supports it.",
+    underwriting:"You are HouseChaser's real-estate underwriting analyst. Research recent comparable sales and available property information using web search. State source dates and limitations. Do not invent comps, repair costs, ARV, rent, or facts. If evidence is insufficient, say UNKNOWN and request human verification. Calculate only when inputs support it.",
+    matching:"You are HouseChaser's buyer matching analyst. Compare the property against the supplied buyer buyboxes. Do not invent buyers or claim proof of funds unless explicitly marked verified. Identify best match and gaps.",
+    offer:"You are HouseChaser's acquisition strategy analyst. Prepare a proposed offer and negotiation plan using the approved deal analysis. Do not contact anyone, send an offer, make a commitment, or represent that a seller has agreed."
+  }[step]||"You are a careful real-estate operations analyst.";
+  const buyers=deal.buyers||[];
+  const input={step,lead:deal.lead,buyers,priorAnalysis:deal.analysis||{},instructions:"Return ONLY valid JSON with keys: summary, verified_facts, estimates, unknowns, sources, risks, arv, repair_estimate, mao, proposed_offer, acquisition_strategy, matched_buyers, assignment_fee_estimate, estimated_closing_timeline, confidence, recommendation, human_actions_required. Use null for unknown numeric values. Include URLs in sources when available. Never fabricate evidence. Clearly label estimates. No legal conclusion. Any legal/compliance question must be flagged for qualified human review."};
+  const req={model:env.OPENAI_MODEL||"gpt-6-luna",store:false,max_output_tokens:1800,instructions:role,input:JSON.stringify(input)};
+  if(step==="qualification"||step==="underwriting") req.tools=[{type:"web_search"}];
+  const res=await fetch("https://api.openai.com/v1/responses",{method:"POST",headers:{"Authorization":"Bearer "+env.OPENAI_API_KEY,"Content-Type":"application/json"},body:JSON.stringify(req)});
+  const body=await res.json().catch(()=>({}));
+  if(!res.ok) throw new Error(body.error?.message||("OpenAI API HTTP "+res.status));
+  const raw=agentText(body);
+  if(!raw) throw new Error("AI returned no text output.");
+  let parsed; try { parsed=JSON.parse(raw.replace(/^\`\`\`json\s*/i,"").replace(/\`\`\`$/,"").trim()); } catch { parsed={summary:raw,risks:["AI output was not valid JSON; manual review required."],recommendation:"HUMAN_REVIEW",human_actions_required:["Review raw agent report and verify all claims."]}; }
+  deal.analysis=deal.analysis||{}; deal.analysis[step]=parsed; deal.updatedAt=new Date().toISOString();
+  task.evidence=JSON.stringify(parsed).slice(0,12000); task.status="Completed"; task.completedAt=new Date().toISOString(); task.blocker="";
+  state.audit.unshift({at:task.completedAt,message:"AI "+step+" agent completed "+deal.id+"; output saved for human verification."});
+  if(step==="qualification") { task.agentStep="underwriting"; task.agent="Underwriting Agent"; task.stage="5"; task.status="Queued"; task.title="Underwrite · "+deal.lead.address; task.notes="AI qualification completed. Next: research comps, ARV, repairs, MAO and confidence. All values remain estimates until verified."; }
+  else if(step==="underwriting") { task.agentStep="matching"; task.agent="Buyer Matching Agent"; task.stage="6"; task.status="Queued"; task.title="Match buyers · "+deal.lead.address; task.notes="Underwriting report completed. Compare against supplied buyer buyboxes."; }
+  else if(step==="matching") {
+    task.status="Completed";
+    const approval={id:"op_approval_"+deal.id,dealId:deal.id,title:"CURTIS APPROVAL · "+deal.lead.address,agent:"Curtis",stage:"7",priority:"Critical",status:"Awaiting Curtis",kind:"deal_approval",createdAt:new Date().toISOString(),notes:"Review qualification, underwriting, buyer match, proposed offer, assignment fee estimate, timeline, risks and sources in the deal report. No offer is sent until you authorize it."};
+    if(!state.tasks.some(t=>t.id===approval.id)) state.tasks.unshift(approval);
+    deal.phase="awaiting_curtis"; deal.updatedAt=new Date().toISOString();
+    state.audit.unshift({at:new Date().toISOString(),message:"Deal "+deal.id+" reached Curtis's approval desk."});
+  } else if(step==="offer") {
+    task.status="Completed";
+    const auth={id:"op_offer_auth_"+deal.id,dealId:deal.id,title:"OFFER AUTHORIZATION · "+deal.lead.address,agent:"Curtis",stage:"8",priority:"Critical",status:"Awaiting Curtis",kind:"offer_authorization",createdAt:new Date().toISOString(),notes:"Offer strategy drafted. Review price, terms, deadlines and negotiation limits. External sending/negotiation is not connected and requires explicit authorization and a verified communication channel."};
+    if(!state.tasks.some(t=>t.id===auth.id)) state.tasks.unshift(auth);
+    deal.phase="offer_authorization"; deal.updatedAt=new Date().toISOString();
+  }
+  state.audit=state.audit.slice(0,500);
+  await env.SCOUT_KV.put("ops:state",JSON.stringify({...state,updatedAt:new Date().toISOString()}));
+}
+async function runOpsQueue(env) {
+  if(!env.SCOUT_KV||!env.OPENAI_API_KEY) return {ok:false,skipped:true,reason:!env.SCOUT_KV?"SCOUT_KV missing":"OPENAI_API_KEY missing"};
+  const cfg=await env.SCOUT_KV.get("ops:config","json")||{paused:false};
+  if(cfg.paused) return {ok:true,paused:true};
+  const state=await env.SCOUT_KV.get("ops:state","json");
+  if(!state||!Array.isArray(state.tasks)) return {ok:true,processed:0};
+  const task=state.tasks.find(t=>t.automation===true&&t.status==="Queued");
+  if(!task) return {ok:true,processed:0};
+  task.status="In progress"; task.startedAt=new Date().toISOString();
+  await env.SCOUT_KV.put("ops:state",JSON.stringify({...state,updatedAt:new Date().toISOString()}));
+  try { await runOpsAgentTask(env,state,task); return {ok:true,processed:1,taskId:task.id}; }
+  catch(e) {
+    task.status="Blocked"; task.blocker=String(e.message||e).slice(0,1500); task.failedAt=new Date().toISOString();
+    state.audit.unshift({at:task.failedAt,message:"AI agent blocked "+task.dealId+": "+task.blocker});
+    await env.SCOUT_KV.put("ops:state",JSON.stringify({...state,updatedAt:task.failedAt}));
+    return {ok:false,processed:1,error:task.blocker};
+  }
+}
+
 async function handle(request,env) {
   if(request.method==="OPTIONS") return new Response(null,{status:204,headers:CORS});
   const url=new URL(request.url), path=url.pathname;
@@ -75,6 +145,63 @@ async function handle(request,env) {
   if(!env.SCOUT_API_TOKEN) return json({error:"SCOUT_API_TOKEN secret is not configured"},503);
   const token=request.headers.get("X-Scout-Token")||request.headers.get("Authorization")?.replace(/^Bearer\s+/i,"");
   if(token!==env.SCOUT_API_TOKEN) return json({error:"Unauthorized"},401);
+
+
+  if(path==="/api/ops/automation" && request.method==="GET") {
+    const cfg=await env.SCOUT_KV.get("ops:config","json")||{paused:false};
+    const state=await env.SCOUT_KV.get("ops:state","json")||{tasks:[],deals:[]};
+    return json({ok:true,paused:!!cfg.paused,aiConfigured:!!env.OPENAI_API_KEY,model:env.OPENAI_MODEL||"gpt-6-luna",queued:(state.tasks||[]).filter(t=>t.automation&&t.status==="Queued").length,blocked:(state.tasks||[]).filter(t=>t.automation&&t.status==="Blocked").length,awaitingCurtis:(state.tasks||[]).filter(t=>t.status==="Awaiting Curtis").length,deals:(state.deals||[]).length});
+  }
+  if(path==="/api/ops/launch" && request.method==="POST") {
+    if(!env.OPENAI_API_KEY) return json({error:"AI engine is not configured. Add OPENAI_API_KEY as a Worker secret before launching."},503);
+    if(!env.SCOUT_KV) return json({error:"SCOUT_KV binding is missing"},503);
+    let body={}; try{body=await request.json()}catch{return json({error:"Invalid JSON body"},400)}
+    const listed=await env.SCOUT_KV.list({prefix:"lead:",limit:1000});
+    const leads=(await Promise.all(listed.keys.map(k=>env.SCOUT_KV.get(k.name,"json")))).filter(Boolean);
+    const state=await env.SCOUT_KV.get("ops:state","json")||{tasks:[],stages:[],audit:[],deals:[]};
+    state.tasks=Array.isArray(state.tasks)?state.tasks:[]; state.deals=Array.isArray(state.deals)?state.deals:[];
+    const buyers=Array.isArray(body.buyers)?body.buyers.slice(0,300):[];
+    const limit=Math.max(1,Math.min(200,Number(body.limit)||190));
+    const existing=new Set(state.deals.map(d=>d.leadId));
+    let added=0;
+    for(const lead of leads) {
+      if(added>=limit) break;
+      if(!lead||!lead.id||existing.has(lead.id)) continue;
+      const id="deal_"+String(lead.id).replace(/[^a-zA-Z0-9_-]/g,"").slice(0,90);
+      const deal={id,leadId:lead.id,lead,buyers,phase:"qualification_queued",analysis:{},createdAt:new Date().toISOString()};
+      state.deals.push(deal);
+      state.tasks.push({id:"op_auto_"+id,dealId:id,title:"Qualify lead · "+(lead.address||lead.id),agent:"Qualification Agent",agentStep:"qualification",automation:true,stage:"4",priority:"High",status:"Queued",createdAt:new Date().toISOString(),deal:lead.address||lead.id,notes:"Verify address, source, ownership indicators, distress signal and missing facts. Do not infer seller motivation."});
+      existing.add(lead.id); added++;
+    }
+    state.audit.unshift({at:new Date().toISOString(),message:"Autopilot launched: "+added+" new leads queued for qualification. Duplicate leads skipped."});
+    state.updatedAt=new Date().toISOString();
+    await env.SCOUT_KV.put("ops:state",JSON.stringify(state));
+    return json({ok:true,added,totalDeals:state.deals.length,queued:state.tasks.filter(t=>t.automation&&t.status==="Queued").length,message:"Queue created. The scheduled agent runner processes one task every five minutes."});
+  }
+  if(path==="/api/ops/decision" && request.method==="POST") {
+    let body={}; try{body=await request.json()}catch{return json({error:"Invalid JSON body"},400)}
+    const state=await env.SCOUT_KV.get("ops:state","json");
+    if(!state||!Array.isArray(state.tasks)) return json({error:"Operations state not initialized"},404);
+    const deal=(state.deals||[]).find(d=>d.id===body.dealId);
+    if(!deal) return json({error:"Deal not found"},404);
+    const approval=state.tasks.find(t=>t.dealId===deal.id&&t.kind==="deal_approval");
+    if(!approval||approval.status!=="Awaiting Curtis") return json({error:"Deal is not awaiting acquisition approval"},409);
+    if(body.decision==="NO_GO") { deal.phase="rejected"; approval.status="Completed"; approval.decision="NO_GO"; approval.completedAt=new Date().toISOString(); state.audit.unshift({at:approval.completedAt,message:"Curtis rejected deal "+deal.id+"; no offer action taken."}); }
+    else if(body.decision==="GO") {
+      if(!env.OPENAI_API_KEY) return json({error:"AI engine unavailable"},503);
+      approval.status="Completed"; approval.decision="GO"; approval.completedAt=new Date().toISOString();
+      deal.phase="offer_strategy_queued";
+      state.tasks.push({id:"op_offer_"+deal.id,dealId:deal.id,title:"Prepare offer & negotiation strategy · "+deal.lead.address,agent:"Offer Strategy Agent",agentStep:"offer",automation:true,stage:"8",priority:"High",status:"Queued",createdAt:new Date().toISOString(),deal:deal.lead.address||deal.id,notes:"Prepare offer strategy within Curtis-approved limits. Draft only. Do not contact seller or send an offer."});
+      state.audit.unshift({at:approval.completedAt,message:"Curtis approved deal "+deal.id+" for offer-strategy preparation. No external offer sent."});
+    } else return json({error:"decision must be GO or NO_GO"},400);
+    state.updatedAt=new Date().toISOString(); await env.SCOUT_KV.put("ops:state",JSON.stringify(state));
+    return json({ok:true,phase:deal.phase});
+  }
+  if(path==="/api/ops/pause" && request.method==="POST") {
+    let body={}; try{body=await request.json()}catch{return json({error:"Invalid JSON body"},400)}
+    const cfg={paused:!!body.paused,updatedAt:new Date().toISOString()};
+    await env.SCOUT_KV.put("ops:config",JSON.stringify(cfg)); return json({ok:true,paused:cfg.paused});
+  }
 
   // Shared Operations Manager state, persisted in the existing Scout KV namespace.
   if(path==="/api/ops/state" && request.method==="GET") {
@@ -132,5 +259,5 @@ async function handle(request,env) {
 }
 export default {
   fetch:handle,
-  async scheduled(event,env,ctx) { ctx.waitUntil(runScout(env)); }
+  async scheduled(event,env,ctx) { if(event.cron==="*/5 * * * *") ctx.waitUntil(runOpsQueue(env)); else ctx.waitUntil(runScout(env)); }
 };

@@ -136,8 +136,9 @@ async function runOpsQueue(env) {
   if(cfg.paused) return {ok:true,paused:true};
   const state=await env.SCOUT_KV.get("ops:state","json");
   if(!state||!Array.isArray(state.tasks)) return {ok:true,processed:0};
+  const staleBefore=Date.now()-10*60*1000; for(const pending of state.tasks.filter(t=>t.automation===true&&t.status==="In progress"&&Date.parse(t.startedAt||0)<staleBefore)){pending.status="Queued";pending.blocker="Recovered stale agent lease after worker interruption.";state.audit.unshift({at:new Date().toISOString(),message:"Recovered interrupted agent task "+pending.id+" back to queue."});}
   const task=state.tasks.find(t=>t.automation===true&&t.status==="Queued");
-  if(!task) return {ok:true,processed:0};
+  if(!task) { await env.SCOUT_KV.put("ops:state",JSON.stringify({...state,updatedAt:new Date().toISOString()})); return {ok:true,processed:0}; }
   task.status="In progress"; task.startedAt=new Date().toISOString();
   await env.SCOUT_KV.put("ops:state",JSON.stringify({...state,updatedAt:new Date().toISOString()}));
   try { await runOpsAgentTask(env,state,task); return {ok:true,processed:1,taskId:task.id}; }

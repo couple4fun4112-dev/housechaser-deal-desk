@@ -11,4 +11,4 @@ id = "0379383c409f4dedb41e4d03386f10a0"
 SCOUT_FEEDS = "[]"
 
 [triggers]
-crons = ["0 */6 * * *"]
+crons = ["0 */6 * * *", "* * * * *"]

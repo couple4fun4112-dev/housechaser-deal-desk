@@ -1363,7 +1363,7 @@ const UW_DEFAULT={arv:'',repairs:'',costs:'',fee:String(DEFAULT_ASSIGNMENT_FEE),
 const RENTCAST_WORKER='https://housechaserapi.couple4fun4112.workers.dev';
 let rentcastCache={};let rentcastCurrent=null;let currentComps=[];
 let editingCompId='';
-function setUWFields(o){$('arv').value=o.arv??'';$('repairs').value=o.repairs??'';$('costs').value=o.costs??'';$('fee').value=o.fee??'';$('arvSource').value=o.arvSource||'';const b=o.costBreakdown||{};[['uwBuyerClosing','uwBuyerClosing'],['uwTitleEscrow','uwTitleEscrow'],['uwRecording','uwRecording'],['uwProrations','uwProrations'],['uwOtherCosts','uwOtherCosts']].forEach(([id,key])=>{if($(id))$(id).value=b[key]??0})};setRehabFields(o.rehabItems||{},o.rehabContingency??12,o.rehabGeneral??0)
+function setUWFields(o){$('arv').value=o.arv??'';$('repairs').value=o.repairs??'';$('costs').value=o.costs??'';$('fee').value=o.fee??'';$('arvSource').value=o.arvSource||'';const b=o.costBreakdown||{};[['uwBuyerClosing','uwBuyerClosing'],['uwTitleEscrow','uwTitleEscrow'],['uwRecording','uwRecording'],['uwProrations','uwProrations'],['uwOtherCosts','uwOtherCosts']].forEach(([id,key])=>{if($(id))$(id).value=b[key]??0});setRehabFields(o.rehabItems||{},o.rehabContingency??12,o.rehabGeneral??0)}
 function resetCompForm(){
  editingCompId='';
  $('c_address').value='';$('c_price').value='';$('c_distance').value='';$('c_sqft').value='';

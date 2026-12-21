@@ -91,7 +91,7 @@ async function runOpsAgentTask(env,state,task) {
     disposition:"You are HouseChaser's disposition analyst. Prepare a buyer-facing assignment summary and checklist using only approved deal facts. Do not send it, market it, promise access, or represent buyer interest as verified unless explicitly documented.",
     offer:"You are HouseChaser's acquisition strategy analyst. Prepare a proposed offer and negotiation plan using the approved deal analysis. Do not contact anyone, send an offer, make a commitment, or represent that a seller has agreed."
   }[step]||"You are a careful real-estate operations analyst.";
-  const buyers=deal.buyers||[];
+  const buyers=deal.buyers||state.buyerBuyboxes||[];
   const input={step,lead:deal.lead,buyers,priorAnalysis:deal.analysis||{},instructions:"Return ONLY valid JSON with keys: summary, verified_facts, estimates, unknowns, sources, risks, arv, repair_estimate, mao, proposed_offer, acquisition_strategy, matched_buyers, assignment_fee_estimate, estimated_closing_timeline, confidence, recommendation, human_actions_required. Use null for unknown numeric values. Include URLs in sources when available. Never fabricate evidence. Clearly label estimates. No legal conclusion. Any legal/compliance question must be flagged for qualified human review."};
   const req={model:env.OPENAI_MODEL||"gpt-6-luna",store:false,max_output_tokens:1800,instructions:role,input:JSON.stringify(input)};
   if(["qualification","underwriting","compliance","assignment_compliance"].includes(step)) req.tools=[{type:"web_search"}];
@@ -173,7 +173,7 @@ async function handle(request,env) {
     const remoteLeads=(await Promise.all(listed.keys.map(k=>env.SCOUT_KV.get(k.name,"json")))).filter(Boolean); const leads=Array.isArray(body.leads)&&body.leads.length?body.leads.slice(0,200):remoteLeads;
     const state=await env.SCOUT_KV.get("ops:state","json")||{tasks:[],stages:[],audit:[],deals:[]};
     state.tasks=Array.isArray(state.tasks)?state.tasks:[]; state.deals=Array.isArray(state.deals)?state.deals:[];
-    const buyers=Array.isArray(body.buyers)?body.buyers.slice(0,300):[];
+    const buyers=Array.isArray(body.buyers)?body.buyers.slice(0,300):[]; state.buyerBuyboxes=buyers;
     const limit=Math.max(1,Math.min(200,Number(body.limit)||190));
     const existing=new Set(state.deals.map(d=>d.leadId));
     let added=0;
@@ -181,7 +181,7 @@ async function handle(request,env) {
       if(added>=limit) break;
       if(!lead||!lead.id||existing.has(lead.id)) continue;
       const id="deal_"+String(lead.id).replace(/[^a-zA-Z0-9_-]/g,"").slice(0,90);
-      const deal={id,leadId:lead.id,lead,buyers,phase:"qualification_queued",analysis:{},createdAt:new Date().toISOString()};
+      const deal={id,leadId:lead.id,lead,phase:"qualification_queued",analysis:{},createdAt:new Date().toISOString()};
       state.deals.push(deal);
       state.tasks.push({id:"op_auto_"+id,dealId:id,title:"Qualify lead · "+(lead.address||lead.id),agent:"Qualification Agent",agentStep:"qualification",automation:true,stage:"4",priority:"High",status:"Queued",createdAt:new Date().toISOString(),deal:lead.address||lead.id,notes:"Verify address, source, ownership indicators, distress signal and missing facts. Do not infer seller motivation."});
       existing.add(lead.id); added++;

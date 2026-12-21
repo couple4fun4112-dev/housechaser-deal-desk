@@ -210,6 +210,19 @@ async function handle(request,env) {
     state.updatedAt=new Date().toISOString(); await env.SCOUT_KV.put("ops:state",JSON.stringify(state));
     return json({ok:true,phase:deal.phase});
   }
+  if(path==="/api/ops/contract-signed" && request.method==="POST") {
+    let body={}; try{body=await request.json()}catch{return json({error:"Invalid JSON body"},400)}
+    if(body.confirmed!==true||!String(body.contractReference||"").trim()) return json({error:"Curtis must confirm the seller contract is signed and enter a contract reference."},400);
+    const state=await env.SCOUT_KV.get("ops:state","json"); if(!state||!Array.isArray(state.tasks)) return json({error:"Operations state not initialized"},404);
+    const deal=(state.deals||[]).find(d=>d.id===body.dealId); if(!deal) return json({error:"Deal not found"},404);
+    const offer=state.tasks.find(t=>t.dealId===deal.id&&t.kind==="offer_authorization"&&t.status==="Awaiting Curtis");
+    if(!offer) return json({error:"Deal is not awaiting offer/contract review"},409);
+    offer.status="Completed"; offer.contractReference=String(body.contractReference).slice(0,200); offer.completedAt=new Date().toISOString();
+    deal.phase="seller_contract_signed"; deal.contract={reference:offer.contractReference,effectiveDate:String(body.effectiveDate||"").slice(0,30),confirmedByCurtis:true,confirmedAt:offer.completedAt};
+    state.tasks.push({id:"op_assignment_compliance_"+deal.id,dealId:deal.id,title:"Assignment compliance review · "+deal.lead.address,agent:"Assignment Compliance Agent",agentStep:"assignment_compliance",automation:true,stage:"9",priority:"Critical",status:"Queued",createdAt:new Date().toISOString(),deal:deal.lead.address||deal.id,notes:"Review seller contract rights, assignability, disclosures and title-company requirements. AI checklist only; legal/title approval remains required."});
+    state.audit.unshift({at:offer.completedAt,message:"Curtis recorded seller contract as signed for "+deal.id+"; assignment compliance review queued."});
+    state.updatedAt=new Date().toISOString(); await env.SCOUT_KV.put("ops:state",JSON.stringify(state)); return json({ok:true,phase:deal.phase});
+  }
   if(path==="/api/ops/pause" && request.method==="POST") {
     let body={}; try{body=await request.json()}catch{return json({error:"Invalid JSON body"},400)}
     const cfg={paused:!!body.paused,updatedAt:new Date().toISOString()};

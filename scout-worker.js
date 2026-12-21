@@ -71,10 +71,53 @@ async function handle(request,env) {
   if(request.method==="OPTIONS") return new Response(null,{status:204,headers:CORS});
   const url=new URL(request.url), path=url.pathname;
   if(path==="/health") return json({ok:true,service:"HouseChaser Scout Engine",version:"1.0.0",kv:!!env.SCOUT_KV,feedsConfigured:!!(env.SCOUT_FEEDS&&env.SCOUT_FEEDS!=="[]")});
-  if(!path.startsWith("/api/scout/")) return json({error:"Not found"},404);
+  if(!path.startsWith("/api/scout/") && !path.startsWith("/api/ops/")) return json({error:"Not found"},404);
   if(!env.SCOUT_API_TOKEN) return json({error:"SCOUT_API_TOKEN secret is not configured"},503);
   const token=request.headers.get("X-Scout-Token")||request.headers.get("Authorization")?.replace(/^Bearer\s+/i,"");
   if(token!==env.SCOUT_API_TOKEN) return json({error:"Unauthorized"},401);
+
+  // Shared Operations Manager state, persisted in the existing Scout KV namespace.
+  if(path==="/api/ops/state" && request.method==="GET") {
+    if(!env.SCOUT_KV) return json({error:"SCOUT_KV binding is missing"},503);
+    const state=await env.SCOUT_KV.get("ops:state","json");
+    return json({ok:true,state:state||null,updatedAt:state?.updatedAt||null});
+  }
+  if(path==="/api/ops/state" && request.method==="PUT") {
+    if(!env.SCOUT_KV) return json({error:"SCOUT_KV binding is missing"},503);
+    let body; try{body=await request.json()}catch{return json({error:"Request body must be valid JSON"},400)}
+    if(!body||!Array.isArray(body.tasks)||!Array.isArray(body.stages)||!Array.isArray(body.audit)) return json({error:"State must contain tasks, stages and audit arrays"},400);
+    if(body.tasks.length>2000||body.stages.length>30||body.audit.length>500) return json({error:"Operations state exceeds allowed record limits"},413);
+    const state={tasks:body.tasks,stages:body.stages,audit:body.audit.slice(0,500),updatedAt:new Date().toISOString(),updatedBy:"operations-dashboard"};
+    const serialized=JSON.stringify(state);
+    if(serialized.length>900000) return json({error:"Operations state is too large for one KV record"},413);
+    await env.SCOUT_KV.put("ops:state",serialized);
+    return json({ok:true,saved:true,updatedAt:state.updatedAt,taskCount:state.tasks.length});
+  }
+  if(path==="/api/ops/report" && request.method==="POST") {
+    if(!env.SCOUT_KV) return json({error:"SCOUT_KV binding is missing"},503);
+    let report; try{report=await request.json()}catch{return json({error:"Request body must be valid JSON"},400)}
+    if(!report||typeof report.taskId!=="string"||!report.taskId) return json({error:"taskId is required"},400);
+    const allowed=["Queued","In progress","Blocked","Awaiting Curtis","Completed"];
+    if(!allowed.includes(report.status)) return json({error:"Unsupported task status"},400);
+    if(report.status==="Completed"&&!String(report.evidence||"").trim()) return json({error:"Completion evidence is required"},400);
+    const state=await env.SCOUT_KV.get("ops:state","json");
+    if(!state||!Array.isArray(state.tasks)) return json({error:"Operations state has not been initialized"},404);
+    const task=state.tasks.find(t=>t.id===report.taskId);
+    if(!task) return json({error:"Task not found"},404);
+    task.status=report.status;
+    if(report.blocker!==undefined) task.blocker=String(report.blocker).slice(0,2000);
+    if(report.evidence!==undefined) task.evidence=String(report.evidence).slice(0,4000);
+    if(report.agent) task.reportedBy=String(report.agent).slice(0,120);
+    task.reportedAt=new Date().toISOString();
+    if(report.status==="Blocked"&&!task.blocker) task.blocker="Agent reported a blocker without details.";
+    if(report.status==="Awaiting Curtis") task.priority="Critical";
+    state.audit=Array.isArray(state.audit)?state.audit:[];
+    state.audit.unshift({at:task.reportedAt,message:"Agent report: "+task.title+" → "+report.status+(task.blocker?" · "+task.blocker:"")});
+    state.audit=state.audit.slice(0,500);
+    state.updatedAt=task.reportedAt;
+    await env.SCOUT_KV.put("ops:state",JSON.stringify(state));
+    return json({ok:true,task,updatedAt:state.updatedAt});
+  }
   if(path==="/api/scout/run" && request.method==="POST") {
     try { return json(await runScout(env)); } catch(e) { return json({ok:false,error:e.message},500); }
   }

@@ -157,7 +157,7 @@ async function handle(request,env) {
     if(!env.SCOUT_KV) return json({error:"SCOUT_KV binding is missing"},503);
     let body={}; try{body=await request.json()}catch{return json({error:"Invalid JSON body"},400)}
     const listed=await env.SCOUT_KV.list({prefix:"lead:",limit:1000});
-    const leads=(await Promise.all(listed.keys.map(k=>env.SCOUT_KV.get(k.name,"json")))).filter(Boolean);
+    const remoteLeads=(await Promise.all(listed.keys.map(k=>env.SCOUT_KV.get(k.name,"json")))).filter(Boolean); const leads=Array.isArray(body.leads)&&body.leads.length?body.leads.slice(0,200):remoteLeads;
     const state=await env.SCOUT_KV.get("ops:state","json")||{tasks:[],stages:[],audit:[],deals:[]};
     state.tasks=Array.isArray(state.tasks)?state.tasks:[]; state.deals=Array.isArray(state.deals)?state.deals:[];
     const buyers=Array.isArray(body.buyers)?body.buyers.slice(0,300):[];

@@ -27,7 +27,8 @@ For each lead, the scheduled runner works one queued task per minute:
 6. After GO, the offer strategy agent prepares a draft and negotiation limits. It does not contact a seller or send an offer.
 7. After Curtis records the seller-signed contract reference, assignment-compliance review is queued.
 8. Curtis authorizes disposition preparation. The disposition agent drafts a buyer packet but does not distribute it.
-9. Curtis separately authorizes buyer-packet release.
+9. Curtis separately authorizes buyer-packet release. After the buyer actually signs, Curtis records the executed assignment reference.
+10. The closing tracker records title status, target closing date, assignment fee expected/actual, closing confirmation and fee receipt. The deal is marked closed only when both closing and fee receipt are confirmed.
 
 ## API routes
 
@@ -39,6 +40,8 @@ All `/api/ops/*` routes require `X-Scout-Token`.
 - `POST /api/ops/launch`: create unique queued jobs from supplied browser leads (or Worker Scout leads).
 - `POST /api/ops/decision`: record Curtis GO / NO-GO decisions at approval gates.
 - `POST /api/ops/contract-signed`: record Curtis confirmation and queue assignment compliance.
+- `POST /api/ops/buyer-signed`: record an executed buyer assignment agreement and open the closing tracker.
+- `POST /api/ops/closing-update`: update title, closing and assignment-fee milestones; close only when closing and fee receipt are confirmed.
 - `POST /api/ops/pause`: pause or resume the scheduled agent runner.
 - `POST /api/ops/report`: submit an external agent report for an existing task.
 

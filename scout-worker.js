@@ -285,5 +285,5 @@ async function handle(request,env) {
 }
 export default {
   fetch:handle,
-  async scheduled(event,env,ctx) { if(event.cron==="*/5 * * * *") ctx.waitUntil(runOpsQueue(env)); else ctx.waitUntil(runScout(env)); }
+  async scheduled(event,env,ctx) { if(event.cron==="* * * * *") ctx.waitUntil(runOpsQueue(env)); else ctx.waitUntil(runScout(env)); }
 };

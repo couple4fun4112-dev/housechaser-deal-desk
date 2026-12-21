@@ -7,6 +7,28 @@
 <main>
 <nav><a class="btn" href="index.html">← Deal Desk</a><button id="newTaskBtn" class="primary">＋ Create task</button><button id="exportBtn">Export operations backup</button><button id="importBtn">Import backup</button><input id="importFile" type="file" accept="application/json" hidden></nav>
 <section class="card" id="connectionPanel"><h2>Cloud sync & agent gateway</h2><p class="small">Connect to the HouseChaser Scout Worker. Operations tasks then persist in Cloudflare KV and sync between devices. Use the Worker URL and SCOUT_API_TOKEN already configured in Cloudflare. The token stays in this browser only.</p><div class="row"><div><label for="workerUrl">Worker base URL</label><input id="workerUrl" type="url" placeholder="https://your-housechaser-scout.workers.dev"></div><div><label for="workerToken">SCOUT_API_TOKEN</label><input id="workerToken" type="password" autocomplete="off" placeholder="Paste Worker secret"></div></div><div class="actions"><button class="primary" id="connectBtn">Connect & sync</button><button id="disconnectBtn">Disconnect</button><span class="pill attention" id="connectionStatus">LOCAL ONLY</span></div><div class="small" id="connectionMessage" role="status">Until connected, changes remain in this browser and do not sync to other devices.</div></section>
+<section class="card" id="autopilotDesk">
+<h2>⚡ AUTOPILOT · AI DEAL OPERATIONS</h2>
+<div class="notice warning" id="autopilotNotice">Connect the Scout Worker and configure the AI key before launching. Autopilot analyzes saved Deal Desk leads and stops at Curtis's approval desk.</div>
+<div class="grid">
+<div class="card"><div class="muted">Deals in engine</div><div class="metric" id="autoDeals">0</div></div>
+<div class="card"><div class="muted">AI tasks queued</div><div class="metric" id="autoQueued">0</div></div>
+<div class="card"><div class="muted">Agent blockers</div><div class="metric" id="autoBlocked">0</div></div>
+<div class="card"><div class="muted">Awaiting Curtis</div><div class="metric" id="autoApproval">0</div></div>
+</div>
+<div class="actions">
+<button class="primary" id="startAutopilotBtn">🚀 START AUTOPILOT · PROCESS SAVED LEADS</button>
+<button id="pauseAutopilotBtn">Pause automation</button>
+<button id="refreshAutopilotBtn">Refresh status</button>
+<span class="pill attention" id="autopilotState">NOT CONNECTED</span>
+</div>
+<p class="small" id="autopilotMessage">The runner processes one AI task every five minutes. You can pause it at any time. Each lead passes qualification, underwriting and buyer matching before appearing for your decision.</p>
+</section>
+<section class="card" id="approvalDesk">
+<h2>🧑‍✈️ CURTIS APPROVAL DESK</h2>
+<p class="small">Only completed analysis packages appear here. GO authorizes preparation of the offer strategy, not an automatic offer transmission or contract signature.</p>
+<div id="approvalList"><p class="muted">No deals awaiting approval.</p></div>
+</section>
 <div id="topAlert"></div>
 <div class="grid">
 <div class="card"><div class="muted">Open tasks</div><div class="metric" id="openCount">0</div></div>
@@ -109,7 +131,61 @@ document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)r
 document.getElementById('taskList').addEventListener('click',e=>{const b=e.target.closest('button[data-status]');if(!b)return});
 document.addEventListener('click',e=>{if(e.target.closest('#refreshVaultBtn'))render()});window.addEventListener('storage',e=>{if(e.key==='hcBuyers')render()});
 document.getElementById('exportBtn').onclick=()=>{const blob=new Blob([JSON.stringify(state,null,2)],{type:'application/json'}),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='housechaser-operations-backup.json';a.click();URL.revokeObjectURL(a.href)};
-document.getElementById('importBtn').onclick=()=>document.getElementById('importFile').click();document.getElementById('importFile').onchange=async e=>{const file=e.target.files[0];if(!file)return;try{const x=JSON.parse(await file.text());if(!Array.isArray(x.tasks)||!Array.isArray(x.stages))throw Error('Invalid operations backup');state=x;save();document.getElementById("workerUrl").value=connection.url||"";document.getElementById("connectBtn").onclick=connectWorker;document.getElementById("disconnectBtn").onclick=()=>{connection={url:"",token:""};localStorage.removeItem("hc_ops_connection_v1");document.getElementById("workerToken").value="";setConnectionStatus("LOCAL ONLY","attention","Disconnected. This device keeps its local copy.")};if(connection.url&&connection.token){document.getElementById("workerToken").value=connection.token;connectWorker()}setInterval(pullState,20000);editorOptions();render();toast('Backup imported')}catch(err){alert('Could not import: '+err.message)}e.target.value=''};
+document.getElementById('importBtn').onclick=()=>document.getElementById('importFile').click();document.getElementById('importFile').onchange=async e=>{const file=e.target.files[0];if(!file)return;try{const x=JSON.parse(await file.text());if(!Array.isArray(x.tasks)||!Array.isArray(x.stages))throw Error('Invalid operations backup');state=x;save();document.getElementById("workerUrl").value=connection.url||"";document.getElementById("connectBtn").onclick=connectWorker;document.getElementById("disconnectBtn").onclick=()=>{connection={url:"",token:""};localStorage.removeItem("hc_ops_connection_v1");document.getElementById("workerToken").value="";setConnectionStatus("LOCAL ONLY","attention","Disconnected. This device keeps its local copy.")};if(connection.url&&connection.token){document.getElementById("workerToken").value=connection.token;connectWorker()}setInterval(pullState,20000);
+function renderAutopilot(){
+ const deals=Array.isArray(state.deals)?state.deals:[];
+ const auto=state.tasks.filter(t=>t.automation);
+ const queued=auto.filter(t=>t.status==="Queued").length;
+ const blocked=auto.filter(t=>t.status==="Blocked").length;
+ const waiting=state.tasks.filter(t=>t.status==="Awaiting Curtis").length;
+ document.getElementById("autoDeals").textContent=deals.length;
+ document.getElementById("autoQueued").textContent=queued;
+ document.getElementById("autoBlocked").textContent=blocked;
+ document.getElementById("autoApproval").textContent=waiting;
+ const approvals=state.tasks.filter(t=>t.kind==="deal_approval"&&t.status==="Awaiting Curtis");
+ const offers=state.tasks.filter(t=>t.kind==="offer_authorization"&&t.status==="Awaiting Curtis");
+ const card=t=>{
+  const d=deals.find(x=>x.id===t.dealId)||{};
+  const a=d.analysis||{},u=a.underwriting||{},q=a.qualification||{},m=a.matching||{};
+  const money=v=>v===null||v===undefined||v===""?"Not established":(typeof v==="number"?"$"+v.toLocaleString():String(v));
+  return '<div class="task"><div class="taskTop"><b>'+esc(t.title)+'</b><span class="pill critical">CURTIS DECISION</span></div><div class="small">'+esc(d.lead?.location||"Location unknown")+' · '+esc(d.lead?.county||"County not verified")+'</div><p>'+esc(u.summary||q.summary||"Analysis package ready for review.")+'</p><div class="grid"><div><div class="small">ARV estimate</div><b>'+esc(money(u.arv))+'</b></div><div><div class="small">Repair estimate</div><b>'+esc(money(u.repair_estimate))+'</b></div><div><div class="small">MAO</div><b>'+esc(money(u.mao))+'</b></div><div><div class="small">Proposed offer</div><b>'+esc(money(u.proposed_offer))+'</b></div><div><div class="small">Assignment fee estimate</div><b>'+esc(money(u.assignment_fee_estimate))+'</b></div><div><div class="small">Closing timeline</div><b>'+esc(u.estimated_closing_timeline||"Not established")+'</b></div></div><p class="small"><b>Buyer match:</b> '+esc(m.summary||"No verified buyer match established.")+'</p><p class="small"><b>Risks / unknowns:</b> '+esc([...(q.risks||[]),...(u.risks||[]),...(u.unknowns||[])].join(" · ")||"See source report; verify independently.")+'</p><div class="actions"><button class="primary" data-decision="GO" data-deal="'+esc(t.dealId)+'">GO · PREPARE OFFER STRATEGY</button><button class="danger" data-decision="NO_GO" data-deal="'+esc(t.dealId)+'">NO-GO</button></div><details><summary>View agent evidence and sources</summary><pre style="white-space:pre-wrap;overflow-wrap:anywhere;font-size:12px">'+esc(JSON.stringify(a,null,2))+'</pre></details></div>';
+ };
+ document.getElementById("approvalList").innerHTML=approvals.map(card).join("")+(offers.length?offers.map(t=>'<div class="task"><b>'+esc(t.title)+'</b><span class="pill critical">OFFER REVIEW</span><p class="small">'+esc(t.notes)+'</p><p class="small">The offer packet is a draft only. Verify the recipient, contract terms and communication method before any external action.</p></div>').join(""):"")||'<p class="muted">No deals awaiting approval. The agent runner will place completed packages here.</p>';
+}
+async function refreshAutopilot(){
+ if(!connection.url||!connection.token){document.getElementById("autopilotState").textContent="NOT CONNECTED";return}
+ try{
+  const x=await opsRequest("/api/ops/automation");
+  document.getElementById("autopilotState").textContent=x.paused?"PAUSED":x.aiConfigured?"AI ENGINE READY":"AI KEY MISSING";
+  document.getElementById("autopilotState").className="pill "+(x.aiConfigured&&!x.paused?"done":"blocked");
+  document.getElementById("pauseAutopilotBtn").textContent=x.paused?"Resume automation":"Pause automation";
+  document.getElementById("autopilotNotice").textContent=x.aiConfigured?"AI engine configured · model "+x.model+". One queued task is processed every five minutes. AI research is preliminary and every critical fact requires independent verification.":"Add OPENAI_API_KEY as a secret on the housechaser-scout Worker, then refresh.";
+  document.getElementById("autopilotMessage").textContent=x.queued+" queued · "+x.blocked+" blocked · "+x.awaitingCurtis+" awaiting Curtis · "+x.deals+" deals in engine.";
+ }catch(e){document.getElementById("autopilotState").textContent="CONNECTION ERROR";document.getElementById("autopilotMessage").textContent=e.message}
+}
+document.getElementById("startAutopilotBtn").onclick=async()=>{
+ if(!connection.url||!connection.token){alert("Connect the Scout Worker first.");return}
+ const raw=JSON.parse(localStorage.getItem("hcDeals")||"[]");
+ const leads=raw.filter(d=>d&&!d.sample).map(d=>({id:String(d.id||""),address:d.address||"",location:d.location||"",county:d.county||"",price:d.ask??d.price??null,type:d.type||"",acres:d.acres??null,notes:d.notes||"",source:d.source||"",sourceUrl:d.sourceUrl||d.url||"",status:d.status||"Unverified candidate",underwriting:d.uw||d.underwriting||null})).filter(d=>d.id&&d.address);
+ if(!leads.length){alert("No real saved leads were found in this browser. Open Deal Desk and confirm the 190 leads are saved as non-sample records.");return}
+ if(!confirm("Launch AI processing for up to "+leads.length+" saved real leads? The engine will qualify, underwrite and match buyers, then stop for your approval. It will not contact sellers, send offers or sign contracts."))return;
+ const rawBuyers=JSON.parse(localStorage.getItem("hcBuyers")||"[]");
+ const buyers=rawBuyers.map(b=>({id:b.id||"",name:b.name||b.buyerName||"",market:b.market||"",type:b.type||"",min:b.min??null,max:b.max??null,areas:b.areas||"",strategy:b.strategy||"",buyerStatus:b.buyerStatus||"",verified:b.verified===true,pofVerified:b.pof==="Verified",decisionMaker:b.decisionMaker||""}));
+ try{const r=await opsRequest("/api/ops/launch","POST",{limit:190,leads,buyers});await pullState();render();await refreshAutopilot();alert("Autopilot queue created. "+r.added+" new leads added; "+r.queued+" AI tasks queued. The scheduled runner starts within five minutes.");}
+ catch(e){alert("Autopilot could not launch: "+e.message)}
+};
+document.getElementById("pauseAutopilotBtn").onclick=async()=>{try{const x=await opsRequest("/api/ops/automation");await opsRequest("/api/ops/pause","POST",{paused:!x.paused});await refreshAutopilot()}catch(e){alert(e.message)}};
+document.getElementById("refreshAutopilotBtn").onclick=async()=>{await pullState();render();await refreshAutopilot()};
+document.addEventListener("click",async e=>{
+ const b=e.target.closest("button[data-decision]");if(!b)return;
+ const decision=b.dataset.decision,dealId=b.dataset.deal;
+ if(!confirm(decision==="GO"?"Authorize HouseChaser to prepare the offer and negotiation strategy for this deal? No offer will be sent.":"Reject this deal and stop its acquisition workflow?"))return;
+ b.disabled=true;
+ try{await opsRequest("/api/ops/decision","POST",{dealId,decision});await pullState();render();await refreshAutopilot();alert(decision==="GO"?"Approved. The offer-strategy agent has been queued.":"Deal rejected. No offer action will be taken.");}
+ catch(err){b.disabled=false;alert(err.message)}
+});
+
+editorOptions();render();renderAutopilot();toast('Backup imported')}catch(err){alert('Could not import: '+err.message)}e.target.value=''};
 
 document.getElementById('createTitleFile').onclick=()=>{
  const deal=document.getElementById('titleDeal').value.trim(),county=document.getElementById('titleCounty').value.trim();

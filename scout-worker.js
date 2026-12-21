@@ -5,7 +5,7 @@
  */
 const CORS = {
   "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Methods": "GET,POST,OPTIONS",
+  "Access-Control-Allow-Methods": "GET,POST,PUT,OPTIONS",
   "Access-Control-Allow-Headers": "Content-Type, Authorization, X-Scout-Token",
 };
 const json = (data, status=200) => new Response(JSON.stringify(data,null,2), {

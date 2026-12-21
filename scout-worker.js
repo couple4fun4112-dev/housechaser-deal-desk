@@ -266,7 +266,7 @@ async function handle(request,env) {
     let body; try{body=await request.json()}catch{return json({error:"Request body must be valid JSON"},400)}
     if(!body||!Array.isArray(body.tasks)||!Array.isArray(body.stages)||!Array.isArray(body.audit)) return json({error:"State must contain tasks, stages and audit arrays"},400);
     if(body.tasks.length>2000||body.stages.length>30||body.audit.length>500) return json({error:"Operations state exceeds allowed record limits"},413);
-    const prior=await env.SCOUT_KV.get("ops:state","json"); const state={tasks:body.tasks,stages:body.stages,audit:body.audit.slice(0,500),deals:Array.isArray(body.deals)?body.deals:(prior?.deals||[]),titleFiles:Array.isArray(body.titleFiles)?body.titleFiles:(prior?.titleFiles||[]),updatedAt:new Date().toISOString(),updatedBy:"operations-dashboard"};
+    const prior=await env.SCOUT_KV.get("ops:state","json"); const state={tasks:body.tasks,stages:body.stages,audit:body.audit.slice(0,500),deals:Array.isArray(body.deals)?body.deals:(prior?.deals||[]),titleFiles:Array.isArray(body.titleFiles)?body.titleFiles:(prior?.titleFiles||[]),buyerBuyboxes:Array.isArray(body.buyerBuyboxes)?body.buyerBuyboxes:(prior?.buyerBuyboxes||[]),updatedAt:new Date().toISOString(),updatedBy:"operations-dashboard"};
     const serialized=JSON.stringify(state);
     if(serialized.length>900000) return json({error:"Operations state is too large for one KV record"},413);
     await env.SCOUT_KV.put("ops:state",serialized);

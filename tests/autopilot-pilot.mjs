@@ -1,0 +1,53 @@
+import assert from "node:assert/strict";
+import worker from "../scout-worker.js";
+
+const storage = new Map();
+const env = {
+  SCOUT_API_TOKEN: "fixture-token",
+  OPENAI_API_KEY: "fixture-model-key",
+  SCOUT_KV: {
+    get: async (key, kind) => kind === "json" ? JSON.parse(storage.get(key) ?? "null") : storage.get(key),
+    put: async (key, value) => storage.set(key, value),
+    list: async () => ({keys: []})
+  }
+};
+const buyer = {id:"fixture-buyer",name:"Verified in fixture",verified:true,pofVerified:true};
+const other = {id:"fixture-new", name:"Unverified in fixture"};
+await env.SCOUT_KV.put("ops:state", JSON.stringify({tasks:[],stages:[],audit:[],deals:[],buyerBuyboxes:[buyer]}));
+const call = async (path, body) => {
+  const r=await worker.fetch(new Request("https://housechaser.test/api/ops/"+path, {
+    method:body===undefined?"GET":"POST", headers:{"Content-Type":"application/json","X-Scout-Token":env.SCOUT_API_TOKEN},
+    body:body===undefined?undefined:JSON.stringify(body)
+  }),env);
+  return [r.status,await r.json()];
+};
+const selected={id:"pilot-fixture",address:"Synthetic pilot lead"};
+assert.equal((await call("launch",{limit:1,leads:[]}))[0],400);
+assert.equal((await call("launch",{limit:0,leads:[selected]}))[0],400);
+const [status, result]=await call("launch",{limit:1,leads:[selected],buyers:[{...buyer,verified:false},other]});
+assert.equal(status,200); assert.equal(result.added,1);
+assert.equal((await call("launch",{limit:1,leads:[selected],buyers:[]}))[1].added,0);
+let state=(await call("state"))[1].state;
+assert.deepEqual(state.buyerBuyboxes,[buyer,other]); assert.equal(state.deals.length,1);
+assert.equal(state.tasks.filter(t=>t.status==="Queued").length,1);
+const outside=[];
+globalThis.fetch = async(url, init)=>{
+  outside.push(url);
+  const input=JSON.parse(JSON.parse(init.body).input);
+  assert.equal(input.lead.id, selected.id);
+  assert.deepEqual(input.buyers,[buyer,other]);
+  return Response.json({output:[{type:"message",content:[{type:"output_text",text:JSON.stringify({summary:"Synthetic fixture "+input.step})}]}]});
+};
+assert.equal((await call("decision",{dealId:state.deals[0].id,decision:"GO"}))[0],409);
+for(let i=0;i<4;i++){
+  let pending;
+  await worker.scheduled({cron:"* * * * *"},env,{waitUntil(p){pending=p}});
+  const run=await pending; assert.equal(run.ok,true, JSON.stringify(run));
+}
+state=(await call("state"))[1].state;
+assert.equal(state.deals[0].phase,"awaiting_curtis");
+assert.deepEqual(Object.keys(state.deals[0].analysis),["qualification","underwriting","matching","compliance"]);
+assert.equal(state.tasks.filter(t=>t.status==="Awaiting Curtis").length,1);
+assert.equal(state.tasks.filter(t=>t.status==="Queued").length,0);
+assert.deepEqual(outside,Array(4).fill("https://api.openai.com/v1/responses"));
+console.log("PASS: selected pilot, duplicate prevention, preserved shared buyers, four mocked steps, stops at approval.");

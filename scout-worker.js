@@ -169,12 +169,27 @@ async function handle(request,env) {
     if(!env.OPENAI_API_KEY) return json({error:"AI engine is not configured. Add OPENAI_API_KEY as a Worker secret before launching."},503);
     if(!env.SCOUT_KV) return json({error:"SCOUT_KV binding is missing"},503);
     let body={}; try{body=await request.json()}catch{return json({error:"Invalid JSON body"},400)}
-    const listed=await env.SCOUT_KV.list({prefix:"lead:",limit:1000});
-    const remoteLeads=(await Promise.all(listed.keys.map(k=>env.SCOUT_KV.get(k.name,"json")))).filter(Boolean); const leads=Array.isArray(body.leads)&&body.leads.length?body.leads.slice(0,200):remoteLeads;
+    let leads;
+    if(Array.isArray(body.leads)){
+      if(!body.leads.length) return json({error:"No leads selected"},400);
+      leads=body.leads.slice(0,200);
+    }else{
+      const listed=await env.SCOUT_KV.list({prefix:"lead:",limit:1000});
+      leads=(await Promise.all(listed.keys.map(k=>env.SCOUT_KV.get(k.name,"json")))).filter(Boolean);
+    }
     const state=await env.SCOUT_KV.get("ops:state","json")||{tasks:[],stages:[],audit:[],deals:[]};
     state.tasks=Array.isArray(state.tasks)?state.tasks:[]; state.deals=Array.isArray(state.deals)?state.deals:[];
-    const buyers=Array.isArray(body.buyers)?body.buyers.slice(0,300):[]; state.buyerBuyboxes=buyers;
-    const limit=Math.max(1,Math.min(200,Number(body.limit)||190));
+    // A launch from a different browser must not erase or downgrade a shared buyer.
+    const buyers=Array.isArray(state.buyerBuyboxes)?state.buyerBuyboxes.slice():[];
+    const ids=new Set(buyers.map(b=>String(b?.id??"")));
+    for(const buyer of (Array.isArray(body.buyers)?body.buyers:[]).slice(0,300)){
+      const id=String(buyer?.id??"").trim();
+      if(!id||ids.has(id)||buyers.length>=300) continue;
+      ids.add(id); buyers.push(buyer);
+    }
+    const limit=body.limit===undefined?1:Number(body.limit);
+    if(!Number.isInteger(limit)||limit<1||limit>200) return json({error:"limit must be an integer from 1 to 200"},400);
+    state.buyerBuyboxes=buyers;
     const existing=new Set(state.deals.map(d=>d.leadId));
     let added=0;
     for(const lead of leads) {

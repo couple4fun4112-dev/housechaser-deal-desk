@@ -145,13 +145,17 @@ function renderAutopilot(){
  document.getElementById("autoApproval").textContent=waiting;
  const approvals=state.tasks.filter(t=>["deal_approval","disposition_authorization","buyer_release_authorization"].includes(t.kind)&&t.status==="Awaiting Curtis");
  const offers=state.tasks.filter(t=>t.kind==="offer_authorization"&&t.status==="Awaiting Curtis");
+ const buyerReady=deals.filter(d=>d.phase==="buyer_packet_authorized");
+ const closings=deals.filter(d=>["closing","closing_fee_pending"].includes(d.phase));
  const card=t=>{
   const d=deals.find(x=>x.id===t.dealId)||{};
   const a=d.analysis||{},u=a.underwriting||{},q=a.qualification||{},m=a.matching||{};
   const money=v=>v===null||v===undefined||v===""?"Not established":(typeof v==="number"?"$"+v.toLocaleString():String(v));
   return '<div class="task"><div class="taskTop"><b>'+esc(t.title)+'</b><span class="pill critical">CURTIS DECISION</span></div><div class="small">'+esc(d.lead?.location||"Location unknown")+' · '+esc(d.lead?.county||"County not verified")+'</div><p>'+esc(u.summary||q.summary||"Analysis package ready for review.")+'</p><div class="grid"><div><div class="small">ARV estimate</div><b>'+esc(money(u.arv))+'</b></div><div><div class="small">Repair estimate</div><b>'+esc(money(u.repair_estimate))+'</b></div><div><div class="small">MAO</div><b>'+esc(money(u.mao))+'</b></div><div><div class="small">Proposed offer</div><b>'+esc(money(u.proposed_offer))+'</b></div><div><div class="small">Assignment fee estimate</div><b>'+esc(money(u.assignment_fee_estimate))+'</b></div><div><div class="small">Closing timeline</div><b>'+esc(u.estimated_closing_timeline||"Not established")+'</b></div></div><p class="small"><b>Buyer match:</b> '+esc(m.summary||"No verified buyer match established.")+'</p><p class="small"><b>Risks / unknowns:</b> '+esc([...(q.risks||[]),...(u.risks||[]),...(u.unknowns||[])].join(" · ")||"See source report; verify independently.")+'</p><div class="actions"><button class="primary" data-decision="GO" data-deal="'+esc(t.dealId)+'">'+(t.kind==="deal_approval"?"GO · PREPARE OFFER STRATEGY":t.kind==="disposition_authorization"?"GO · AUTHORIZE DISPOSITION AGENT":"GO · AUTHORIZE BUYER PACKET RELEASE")+'</button><button class="danger" data-decision="NO_GO" data-deal="'+esc(t.dealId)+'">NO-GO</button></div><details><summary>View agent evidence and sources</summary><pre style="white-space:pre-wrap;overflow-wrap:anywhere;font-size:12px">'+esc(JSON.stringify(a,null,2))+'</pre></details></div>';
  };
- document.getElementById("approvalList").innerHTML=approvals.map(card).join("")+(offers.length?offers.map(t=>'<div class="task"><b>'+esc(t.title)+'</b><span class="pill critical">OFFER REVIEW</span><p class="small">'+esc(t.notes)+'</p><p class="small">The offer packet is a draft only. Verify the recipient, contract terms and communication method before any external action.</p><div class="actions"><button data-contract-signed="'+esc(t.dealId)+'">Record seller contract signed</button></div></div>').join(""):"")||'<p class="muted">No deals awaiting approval. The agent runner will place completed packages here.</p>';
+ const buyerCards=buyerReady.map(d=>'<div class="task"><b>BUYER SIGNATURE NEEDED · '+esc(d.lead?.address||d.id)+'</b><p class="small">Buyer packet release was authorized. After the buyer actually signs, record the executed assignment here.</p><button class="primary" data-buyer-signed="'+esc(d.id)+'">Record buyer signed</button></div>').join("");
+ const closingCards=closings.map(d=>{const x=d.closing||{};return '<div class="task"><div class="taskTop"><b>CLOSING TRACKER · '+esc(d.lead?.address||d.id)+'</b><span class="pill attention">'+esc(d.phase)+'</span></div><div class="small">Expected assignment fee: '+esc(x.assignmentFeeExpected??"Not established")+'</div><div class="row"><div><label>Target closing date</label><input type="date" data-closing-date="'+esc(d.id)+'" value="'+esc(x.targetDate||"")+'"></div><div><label>Title status</label><select data-closing-title="'+esc(d.id)+'">'+["Not started","Title ordered","Title search in progress","Curative / issues","Clear to close","Closing scheduled","Closed"].map(v=>'<option '+(x.titleStatus===v?'selected':'')+'>'+v+'</option>').join("")+'</select></div><div><label>Actual assignment fee ($)</label><input type="number" min="0" step="0.01" data-closing-fee="'+esc(d.id)+'" value="'+esc(x.assignmentFeeActual??"")+'"></div></div><label><input type="checkbox" data-closing-received="'+esc(d.id)+'" '+(x.assignmentFeeReceived?'checked':'')+'> Assignment fee received and verified</label><label><input type="checkbox" data-closing-confirmed="'+esc(d.id)+'" '+(x.closingConfirmed?'checked':'')+'> Closing confirmed by title / escrow</label><label>Closing notes</label><textarea data-closing-notes="'+esc(d.id)+'" rows="2">'+esc(x.notes||"")+'</textarea><button class="primary" data-closing-save="'+esc(d.id)+'">Save closing update</button></div>'}).join("");
+ document.getElementById("approvalList").innerHTML=approvals.map(card).join("")+(offers.length?offers.map(t=>'<div class="task"><b>'+esc(t.title)+'</b><span class="pill critical">OFFER REVIEW</span><p class="small">'+esc(t.notes)+'</p><p class="small">The offer packet is a draft only. Verify the recipient, contract terms and communication method before any external action.</p><div class="actions"><button data-contract-signed="'+esc(t.dealId)+'">Record seller contract signed</button></div></div>').join(""):"")+buyerCards+closingCards||'<p class="muted">No deals awaiting approval. The agent runner will place completed packages here.</p>';
 }
 async function refreshAutopilot(){
  if(!connection.url||!connection.token){document.getElementById("autopilotState").textContent="NOT CONNECTED";return}
@@ -184,6 +188,27 @@ document.addEventListener("click",async e=>{
  if(!confirm("Confirm the seller has signed and Curtis has access to the executed agreement? This starts assignment compliance review."))return;
  b.disabled=true;
  try{await opsRequest("/api/ops/contract-signed","POST",{dealId,contractReference:reference,effectiveDate,confirmed:true});await pullState();render();await refreshAutopilot();alert("Seller contract recorded. Assignment compliance review has been queued.");}
+ catch(err){b.disabled=false;alert(err.message)}
+});
+document.addEventListener("click",async e=>{
+ const b=e.target.closest("button[data-buyer-signed]");if(!b)return;
+ const dealId=b.dataset.buyerSigned,buyerName=prompt("Enter the buyer's legal name:");
+ if(!buyerName)return;const contractReference=prompt("Enter the executed assignment agreement reference or file name:");
+ if(!contractReference)return;
+ if(!confirm("Confirm the buyer has actually signed the assignment agreement and you have the executed copy?"))return;
+ b.disabled=true;
+ try{await opsRequest("/api/ops/buyer-signed","POST",{dealId,buyerName,contractReference,confirmed:true});await pullState();render();await refreshAutopilot();alert("Buyer signature recorded. Closing and assignment-fee tracking is now open.");}
+ catch(err){b.disabled=false;alert(err.message)}
+});
+document.addEventListener("click",async e=>{
+ const b=e.target.closest("button[data-closing-save]");if(!b)return;
+ const id=b.dataset.closingSave;
+ const value=s=>document.querySelector('[data-'+s+'="'+id+'"]');
+ const payload={dealId:id,targetDate:value("closing-date").value,titleStatus:value("closing-title").value,assignmentFeeActual:value("closing-fee").value===""?null:Number(value("closing-fee").value),assignmentFeeReceived:value("closing-received").checked,closingConfirmed:value("closing-confirmed").checked,notes:value("closing-notes").value};
+ if(payload.assignmentFeeReceived&&!confirm("Confirm the assignment fee has actually cleared and is received?"))return;
+ if(payload.closingConfirmed&&!confirm("Confirm title/escrow has confirmed the transaction closed?"))return;
+ b.disabled=true;
+ try{const r=await opsRequest("/api/ops/closing-update","POST",payload);await pullState();render();await refreshAutopilot();alert(r.closed?"DEAL CLOSED. Closing and assignment-fee receipt are both recorded.":"Closing tracker saved.");}
  catch(err){b.disabled=false;alert(err.message)}
 });
 document.getElementById("pauseAutopilotBtn").onclick=async()=>{try{const x=await opsRequest("/api/ops/automation");await opsRequest("/api/ops/pause","POST",{paused:!x.paused});await refreshAutopilot()}catch(e){alert(e.message)}};

@@ -28,7 +28,7 @@
 </section>
 <section class="card" id="approvalDesk">
 <h2>🧑‍✈️ CURTIS APPROVAL DESK</h2>
-<p class="small">Only completed analysis packages appear here. GO authorizes preparation of the offer strategy, not an automatic offer transmission or contract signature.</p>
+<p class="small">Analysis is review only. To prepare a draft, select a qualified buyer and record independently verified underwriting and local counsel review. AI analysis does not clear legality. GO authorizes preparation of the offer strategy, not an automatic offer transmission or contract signature.</p>
 <div id="approvalList"><p class="muted">No deals awaiting approval.</p></div>
 </section>
 <div id="topAlert"></div>
@@ -154,7 +154,7 @@ function renderAutopilot(){
   const d=deals.find(x=>x.id===t.dealId)||{};
   const a=d.analysis||{},u=a.underwriting||{},q=a.qualification||{},m=a.matching||{};
   const money=v=>v===null||v===undefined||v===""?"Not established":(typeof v==="number"?"$"+v.toLocaleString():String(v));
-  return '<div class="task"><div class="taskTop"><b>'+esc(t.title)+'</b><span class="pill critical">CURTIS DECISION</span></div><div class="small">'+esc(d.lead?.location||"Location unknown")+' · '+esc(d.lead?.county||"County not verified")+'</div><p>'+esc(u.summary||q.summary||"Analysis package ready for review.")+'</p><div class="grid"><div><div class="small">ARV estimate</div><b>'+esc(money(u.arv))+'</b></div><div><div class="small">Repair estimate</div><b>'+esc(money(u.repair_estimate))+'</b></div><div><div class="small">MAO</div><b>'+esc(money(u.mao))+'</b></div><div><div class="small">Proposed offer</div><b>'+esc(money(u.proposed_offer))+'</b></div><div><div class="small">Assignment fee estimate</div><b>'+esc(money(u.assignment_fee_estimate))+'</b></div><div><div class="small">Closing timeline</div><b>'+esc(u.estimated_closing_timeline||"Not established")+'</b></div></div><p class="small"><b>Buyer match:</b> '+esc(m.summary||"No verified buyer match established.")+'</p><p class="small"><b>Risks / unknowns:</b> '+esc([...(q.risks||[]),...(u.risks||[]),...(u.unknowns||[])].join(" · ")||"See source report; verify independently.")+'</p><div class="actions"><button class="primary" data-decision="GO" data-deal="'+esc(t.dealId)+'">'+(t.kind==="deal_approval"?"GO · PREPARE OFFER STRATEGY":t.kind==="disposition_authorization"?"GO · AUTHORIZE DISPOSITION AGENT":"GO · AUTHORIZE BUYER PACKET RELEASE")+'</button><button class="danger" data-decision="NO_GO" data-deal="'+esc(t.dealId)+'">NO-GO</button></div><details><summary>View agent evidence and sources</summary><pre style="white-space:pre-wrap;overflow-wrap:anywhere;font-size:12px">'+esc(JSON.stringify(a,null,2))+'</pre></details></div>';
+  return '<div class="task"><div class="taskTop"><b>'+esc(t.title)+'</b><span class="pill critical">CURTIS DECISION</span></div><div class="small">'+esc(d.lead?.location||"Location unknown")+' · '+esc(d.lead?.county||"County not verified")+'</div><p>'+esc(u.summary||q.summary||"Analysis package ready for review.")+'</p><div class="grid"><div><div class="small">ARV estimate</div><b>'+esc(money(u.arv))+'</b></div><div><div class="small">Repair estimate</div><b>'+esc(money(u.repair_estimate))+'</b></div><div><div class="small">MAO</div><b>'+esc(money(u.mao))+'</b></div><div><div class="small">Proposed offer</div><b>'+esc(money(u.proposed_offer))+'</b></div><div><div class="small">Assignment fee estimate</div><b>'+esc(money(u.assignment_fee_estimate))+'</b></div><div><div class="small">Closing timeline</div><b>'+esc(u.estimated_closing_timeline||"Not established")+'</b></div></div><p class="small"><b>Buyer match:</b> '+esc(m.summary||"No verified buyer match established.")+'</p><p class="small"><b>Risks / unknowns:</b> '+esc([...(q.risks||[]),...(u.risks||[]),...(u.unknowns||[])].join(" · ")||"See source report; verify independently.")+'</p><div class="actions"><button class="primary" data-decision="GO" data-kind="'+esc(t.kind)+'" data-deal="'+esc(t.dealId)+'">'+(t.kind==="deal_approval"?"REVIEW EVIDENCE · PREPARE DRAFT":t.kind==="disposition_authorization"?"GO · AUTHORIZE DISPOSITION AGENT":"GO · AUTHORIZE BUYER PACKET RELEASE")+'</button><button class="danger" data-decision="NO_GO" data-deal="'+esc(t.dealId)+'">NO-GO</button></div><details><summary>View agent evidence and sources</summary><pre style="white-space:pre-wrap;overflow-wrap:anywhere;font-size:12px">'+esc(JSON.stringify(a,null,2))+'</pre></details></div>';
  };
  const buyerCards=buyerReady.map(d=>'<div class="task"><b>BUYER SIGNATURE NEEDED · '+esc(d.lead?.address||d.id)+'</b><p class="small">Buyer packet release was authorized. After the buyer actually signs, record the executed assignment here.</p><button class="primary" data-buyer-signed="'+esc(d.id)+'">Record buyer signed</button></div>').join("");
  const closingCards=closings.map(d=>{const x=d.closing||{};return '<div class="task"><div class="taskTop"><b>CLOSING TRACKER · '+esc(d.lead?.address||d.id)+'</b><span class="pill attention">'+esc(d.phase)+'</span></div><div class="small">Expected assignment fee: '+esc(x.assignmentFeeExpected??"Not established")+'</div><div class="row"><div><label>Target closing date</label><input type="date" data-closing-date="'+esc(d.id)+'" value="'+esc(x.targetDate||"")+'"></div><div><label>Title status</label><select data-closing-title="'+esc(d.id)+'">'+["Not started","Title ordered","Title search in progress","Curative / issues","Clear to close","Closing scheduled","Closed"].map(v=>'<option '+(x.titleStatus===v?'selected':'')+'>'+v+'</option>').join("")+'</select></div><div><label>Actual assignment fee ($)</label><input type="number" min="0" step="0.01" data-closing-fee="'+esc(d.id)+'" value="'+esc(x.assignmentFeeActual??"")+'"></div></div><label><input type="checkbox" data-closing-received="'+esc(d.id)+'" '+(x.assignmentFeeReceived?'checked':'')+'> Assignment fee received and verified</label><label><input type="checkbox" data-closing-confirmed="'+esc(d.id)+'" '+(x.closingConfirmed?'checked':'')+'> Closing confirmed by title / escrow</label><label>Closing notes</label><textarea data-closing-notes="'+esc(d.id)+'" rows="2">'+esc(x.notes||"")+'</textarea><button class="primary" data-closing-save="'+esc(d.id)+'">Save closing update</button></div>'}).join("");
@@ -205,7 +205,7 @@ async function launchAutopilot(batch){
   const target=batch?requested+" saved leads":selected[0].address;
   if(!confirm("Queue "+target+" for review-only analysis? This will not contact sellers, send offers or sign contracts."))return;
   const rawBuyers=JSON.parse(localStorage.getItem("hcBuyers")||"[]");
- const buyers=rawBuyers.map(b=>({id:b.id||"",name:b.name||b.buyerName||"",market:b.market||"",type:b.type||"",min:b.min??null,max:b.max??null,areas:b.areas||"",strategy:b.strategy||"",buyerStatus:b.buyerStatus||"",verified:b.verified===true,pofVerified:b.pof==="Verified",decisionMaker:b.decisionMaker||""}));
+ const buyers=rawBuyers.map(b=>({id:b.id||"",name:b.name||b.buyerName||"",market:b.market||"",type:b.type||"",min:b.min??null,max:b.max??null,areas:b.areas||"",strategy:b.strategy||"",buyerStatus:b.buyerStatus||"",verified:b.verified===true,pofVerified:b.pof==="Verified",decisionMaker:b.decisionMaker||"",lastVerified:b.lastVerified||""}));
   const r=await opsRequest("/api/ops/launch","POST",{limit:requested,leads:selected,buyers});
   await pullState();render();await refreshAutopilot();
   alert(r.added?r.added+" new lead(s) queued. Refresh status to check progress.":"No new leads queued. Check whether the lead is already in the engine.");
@@ -250,9 +250,22 @@ document.getElementById("refreshAutopilotBtn").onclick=async()=>{await pullState
 document.addEventListener("click",async e=>{
  const b=e.target.closest("button[data-decision]");if(!b)return;
  const decision=b.dataset.decision,dealId=b.dataset.deal;
+ let evidence;
+ if(decision==="GO"&&b.dataset.kind==="deal_approval"){
+  const list=(state.buyerBuyboxes||[]).filter(b=>b?.buyerStatus==="Active"&&b.verified===true&&(b.pof==="Verified"||b.pofVerified===true)&&[b.id,b.decisionMaker,b.lastVerified,b.market,b.type].every(v=>String(v??"").trim())&&Number(b.max)>0);
+  if(!list.length){alert("Hold: no qualified buyer with verified funds in the shared Buyer Vault.");return}
+  const i=prompt("Select the qualified buyer by number:\n"+list.map((b,i)=>(i+1)+". "+(b.name||b.buyerName||b.id)).join("\n"));
+  const buyer=list[Number(i)-1];if(!buyer)return;
+  const underwritingReference=prompt("Reference for independently checked sold comps, repair scope, offer ceiling and fee:");if(!underwritingReference?.trim())return;
+  const costs=prompt("Verified closing and transaction costs, in dollars:");if(!costs?.trim())return;
+  const closingCosts=Number(costs);if(!Number.isFinite(closingCosts)||closingCosts<0){alert("Enter nonnegative closing costs.");return}
+  const counselReference=prompt("Local counsel review reference covering structure, assignability and disclosures:");if(!counselReference?.trim())return;
+  if(!confirm("Confirm the buyer fits this property and all-in cost, the underwriting includes closing costs, and local counsel reviewed the deal structure?"))return;
+  evidence={buyerId:String(buyer.id),underwritingReference,closingCosts,counselReference,confirmed:true};
+ }
  if(!confirm(decision==="GO"?"Authorize HouseChaser to prepare the offer and negotiation strategy for this deal? No offer will be sent.":"Reject this deal and stop its acquisition workflow?"))return;
  b.disabled=true;
- try{await opsRequest("/api/ops/decision","POST",{dealId,decision});await pullState();render();await refreshAutopilot();alert(decision==="GO"?"Approved. The offer-strategy agent has been queued.":"Deal rejected. No offer action will be taken.");}
+ try{await opsRequest("/api/ops/decision","POST",{dealId,decision,evidence});await pullState();render();await refreshAutopilot();alert(decision==="GO"?"Approved. The offer-strategy agent has been queued.":"Deal rejected. No offer action will be taken.");}
  catch(err){b.disabled=false;alert(err.message)}
 });
 

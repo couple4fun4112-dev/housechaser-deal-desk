@@ -22,9 +22,9 @@ For each lead, the scheduled runner works one queued task per minute:
 2. Underwriting: research comps where available and estimate ARV, repairs, MAO and offer range. Unknown values must remain unknown.
 3. Buyer matching: compare saved buyboxes without treating unverified prospects as committed buyers.
 4. Pre-offer compliance checklist: identify jurisdiction-specific legal questions and source material. This is not legal advice or a legal approval.
-5. Curtis approval: the deal packet waits for a GO / NO-GO decision.
+5. Human review: incomplete evidence holds the deal. GO requires recorded numeric underwriting and offer within MAO, qualified buyer selection, closing costs, independently checked underwriting reference, and local counsel review reference; this evidence is human-attested, not independently validated by code.
 6. After GO, the offer strategy agent prepares a draft and negotiation limits. It does not contact a seller or send an offer.
-7. After Curtis records the seller-signed contract reference, assignment-compliance review is queued.
+7. Before the signed-contract handoff, record the executed contract reference, written pre-signature seller disclosure reference, counsel-reviewed assignable form reference and timezone-qualified timestamps showing disclosure preceded signature. Missing evidence holds the workflow; it does not determine whether a contract is signed. A successful record only queues assignment-compliance review.
 8. Curtis authorizes disposition preparation. The disposition agent drafts a buyer packet but does not distribute it.
 9. Curtis separately authorizes buyer-packet release. After the buyer actually signs, Curtis records the executed assignment reference.
 10. The closing tracker records title status, target closing date, assignment fee expected/actual, closing confirmation and fee receipt. The deal is marked closed only when both closing and fee receipt are confirmed.
@@ -37,8 +37,8 @@ All `/api/ops/*` routes require `X-Scout-Token`.
 - `PUT /api/ops/state`: sync tasks, stages, audit, deal records and title files.
 - `GET /api/ops/automation`: engine readiness and queue counts.
 - `POST /api/ops/launch`: create unique queued jobs from supplied browser leads (or Worker Scout leads).
-- `POST /api/ops/decision`: record Curtis GO / NO-GO decisions at approval gates.
-- `POST /api/ops/contract-signed`: record Curtis confirmation and queue assignment compliance.
+- `POST /api/ops/decision`: record Curtis GO / NO-GO decisions; a deal-approval GO requires `evidence` with buyer ID, underwriting and counsel references, closing costs, and explicit confirmation.
+- `POST /api/ops/contract-signed`: record Curtis confirmation and queue assignment compliance only with `handoffEvidence` documenting disclosure and form references, ordered disclosure/signature timestamps, and explicit confirmation.
 - `POST /api/ops/buyer-signed`: record an executed buyer assignment agreement and open the closing tracker.
 - `POST /api/ops/closing-update`: update title, closing and assignment-fee milestones; close only when closing and fee receipt are confirmed.
 - `POST /api/ops/pause`: pause or resume the scheduled agent runner.
@@ -59,5 +59,5 @@ Source: [Tennessee General Assembly, SB0909 / Public Chapter 72](https://wapp.ca
 - Compliance agents prepare checklists only. They cannot determine legality or replace Tennessee/local counsel or title-company review.
 - No agent sends texts/emails, makes calls, submits offers, signs contracts, advertises a property, or distributes buyer packets. Those external actions require an approved communication/transaction integration and explicit authorization.
 - The seller contract must be signed by the parties; the Worker only records Curtis's confirmation and queues the next review.
-- The current KV state uses last-write-wins updates and is eventually consistent. Avoid editing the same deal from multiple devices at the same time.
+- **Release hold:** the current KV state uses last-write-wins updates and is eventually consistent. Shared buyer updates/revocation are not yet reliable across stale browser sessions, and the buyer-fit check is human-attested, not a deterministic property match. Do not release to production or assume concurrent-safe use until the buyer registry and fit checks are verified.
 - Rotate the dedicated `SCOUT_API_TOKEN` if a browser profile is shared or compromised.

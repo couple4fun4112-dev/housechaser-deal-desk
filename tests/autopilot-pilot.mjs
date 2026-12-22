@@ -11,7 +11,7 @@ const env = {
     list: async () => ({keys: []})
   }
 };
-const buyer = {id:"fixture-buyer",name:"Verified in fixture",verified:true,pofVerified:true};
+const buyer = {id:"fixture-buyer",name:"Verified in fixture",verified:true,pofVerified:true,buyerStatus:"Active",decisionMaker:"Fixture",lastVerified:"2026-12-21",market:"Fixture",type:"SFR",max:150000};
 const other = {id:"fixture-new", name:"Unverified in fixture"};
 await env.SCOUT_KV.put("ops:state", JSON.stringify({tasks:[],stages:[],audit:[],deals:[],buyerBuyboxes:[buyer]}));
 const call = async (path, body) => {
@@ -36,7 +36,7 @@ globalThis.fetch = async(url, init)=>{
   const input=JSON.parse(JSON.parse(init.body).input);
   assert.equal(input.lead.id, selected.id);
   assert.deepEqual(input.buyers,[buyer,other]);
-  return Response.json({output:[{type:"message",content:[{type:"output_text",text:JSON.stringify({summary:"Synthetic fixture "+input.step})}]}]});
+  return Response.json({output:[{type:"message",content:[{type:"output_text",text:JSON.stringify({summary:"Synthetic fixture "+input.step,...(input.step==="underwriting"?{arv:200000,repair_estimate:20000,mao:100000,proposed_offer:90000,assignment_fee_estimate:10000}:{})})}]}]});
 };
 assert.equal((await call("decision",{dealId:state.deals[0].id,decision:"GO"}))[0],409);
 for(let i=0;i<4;i++){
@@ -51,3 +51,15 @@ assert.equal(state.tasks.filter(t=>t.status==="Awaiting Curtis").length,1);
 assert.equal(state.tasks.filter(t=>t.status==="Queued").length,0);
 assert.deepEqual(outside,Array(4).fill("https://api.openai.com/v1/responses"));
 console.log("PASS: selected pilot, duplicate prevention, preserved shared buyers, four mocked steps, stops at approval.");
+
+const dealId=state.deals[0].id;
+const evidence={buyerId:buyer.id,underwritingReference:"fixture comps and scope",counselReference:"fixture counsel",closingCosts:5000,confirmed:true};
+assert.equal((await call("decision",{dealId,decision:"GO"}))[0],409);
+assert.equal((await call("decision",{dealId,decision:"GO",evidence:{...evidence,buyerId:other.id}}))[0],409);
+assert.equal((await call("decision",{dealId,decision:"GO",evidence:{...evidence,counselReference:""}}))[0],409);
+assert.equal((await call("decision",{dealId,decision:"GO",evidence:{...evidence,closingCosts:-1}}))[0],409);
+const yes=await call("decision",{dealId,decision:"GO",evidence});
+assert.equal(yes[1].phase,"offer_strategy_queued");
+assert.equal((await call("state"))[1].state.tasks.find(t=>t.kind==="deal_approval").offerClearance.buyerId,buyer.id);
+assert.equal(outside.length,4);
+console.log("PASS: decision holds for missing proof, buyer, counsel or costs; only queues a draft after explicit review.");

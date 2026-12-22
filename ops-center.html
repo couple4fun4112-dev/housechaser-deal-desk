@@ -80,12 +80,31 @@ const KEY='hc_operations_v1';let state=load(),editing=null;
 function uid(){return 'op_'+Date.now().toString(36)+'_'+Math.random().toString(36).slice(2,7)}
 function load(){const starter=()=>({id:"hc_step2_buybox",title:"Finish and test the first Tennessee buyer buybox in Buyer Vault",agent:"Buyer Agent",stage:"2",priority:"Critical",due:"",deal:"Buyer Vault · Tennessee",notes:"Create/save a real buyer profile, verify required counties/property types/price/condition/strategy fields, then run a matching test. Do not mark complete until the saved profile and matching result are verified.",status:"In progress",createdAt:new Date().toISOString(),blocker:""});try{const x=JSON.parse(localStorage.getItem(KEY));if(x&&Array.isArray(x.tasks)&&Array.isArray(x.stages)){if(!Array.isArray(x.titleFiles))x.titleFiles=[];if(!x.tasks.length){x.tasks.push(starter());const s=x.stages.find(v=>v.id==="2");if(s&&s.status!=="Completed")s.status="In progress";x.audit=x.audit||[];x.audit.unshift({at:new Date().toISOString(),message:"Migration: Step 2 buyer buybox task added to the operations queue."})}return x}}catch(e){}return {titleFiles:[],tasks:[starter()],stages:stages.map(s=>({id:s[0],name:s[1],desc:s[2],status:s[0]==="2"?"In progress":"Not started",owner:"Operations Manager"})),audit:[{at:new Date().toISOString(),message:"Operations Center initialized. Step 2 buyer buybox completion is the first tracked priority."}]}}
 let connection={url:"",token:""};let syncTimer=null;let syncingRemote=false;let lastRemoteUpdate="";
-try{connection=JSON.parse(localStorage.getItem("hc_ops_connection_v1")||'{"url":"","token":""}')||connection}catch(e){}
+let savedConnection={url:"",token:""};try{const saved=JSON.parse(localStorage.getItem("hc_ops_connection_v1")||"null");if(typeof saved?.url==="string"&&typeof saved?.token==="string")savedConnection=saved}catch(e){}
 function setConnectionStatus(label,kind,message){const el=document.getElementById("connectionStatus");if(el){el.textContent=label;el.className="pill "+(kind||"attention")}const m=document.getElementById("connectionMessage");if(m)m.textContent=message||""}
 async function opsRequest(path,method="GET",body){if(!connection.url||!connection.token)throw new Error("Connect the Worker URL and token first.");let base=connection.url.trim();while(base.endsWith("/"))base=base.slice(0,-1);const res=await fetch(base+path,{method,headers:{"Content-Type":"application/json","X-Scout-Token":connection.token},body:body?JSON.stringify(body):undefined,cache:"no-store"});const data=await res.json().catch(()=>({}));if(!res.ok)throw new Error(data.error||("HTTP "+res.status));return data}
 async function pushState(){if(syncingRemote||!connection.url||!connection.token)return;try{const result=await opsRequest("/api/ops/state","PUT",state);lastRemoteUpdate=result.updatedAt||"";setConnectionStatus("CLOUD SYNCED","done","Saved to Cloudflare KV · "+new Date().toLocaleTimeString())}catch(e){setConnectionStatus("SYNC ERROR","critical",e.message)}}
 function save(){localStorage.setItem(KEY,JSON.stringify(state));if(connection.url&&connection.token){clearTimeout(syncTimer);syncTimer=setTimeout(pushState,500)}}
-async function connectWorker(){let url=document.getElementById("workerUrl").value.trim();while(url.endsWith("/"))url=url.slice(0,-1);const token=document.getElementById("workerToken").value.trim();if(!url.startsWith("https://")||!token){setConnectionStatus("NEEDS DETAILS","blocked","Enter the HTTPS Worker URL and SCOUT_API_TOKEN.");return}connection={url,token};localStorage.setItem("hc_ops_connection_v1",JSON.stringify(connection));setConnectionStatus("CONNECTING","attention","Checking Worker authentication and shared storage…");try{const remote=await opsRequest("/api/ops/state");if(remote.state&&Array.isArray(remote.state.tasks)&&Array.isArray(remote.state.stages)){if(remote.state.updatedAt&&(!state.updatedAt||remote.state.updatedAt>=state.updatedAt)){syncingRemote=true;state=remote.state;localStorage.setItem(KEY,JSON.stringify(state));syncingRemote=false;lastRemoteUpdate=remote.state.updatedAt;render()}else{await pushState()}}else{await pushState()}setConnectionStatus("CLOUD CONNECTED","done","Shared Operations Manager storage is connected. Changes sync to Cloudflare KV.");await refreshAutopilot()}catch(e){setConnectionStatus("CONNECTION FAILED","critical",e.message);alert("Operations Manager could not connect: "+e.message)}}
+async function connectWorker(){
+ const url=document.getElementById("workerUrl").value.trim().replace(/\/+$/,"");
+ const token=document.getElementById("workerToken").value.trim();
+ try{const parsed=new URL(url);if(parsed.protocol!=="https:"||parsed.username||parsed.password||parsed.search||parsed.hash||!token)throw Error("details")}catch(e){setConnectionStatus("NEEDS DETAILS","blocked","Enter the HTTPS Worker URL and SCOUT_API_TOKEN.");return}
+ const attempt={url,token}; connection={url:"",token:""}; clearTimeout(syncTimer); lastRemoteUpdate="";
+ const button=document.getElementById("connectBtn"),disconnect=document.getElementById("disconnectBtn");button.disabled=disconnect.disabled=true;
+ setConnectionStatus("CONNECTING","attention","Checking Worker authentication and shared storage…");
+ try{
+  const res=await fetch(url+"/api/ops/state",{method:"GET",headers:{"X-Scout-Token":token},cache:"no-store"});
+  if(!res.ok)throw Error(res.status===401||res.status===403?"Worker rejected the token. Check the saved token and try again.":"Worker returned HTTP "+res.status);
+  const remote=await res.json();
+  if(remote?.ok!==true||!("state" in remote))throw Error("The URL did not return an Operations Worker response.");
+  if(remote.state&&(!Array.isArray(remote.state.tasks)||!Array.isArray(remote.state.stages)||!Array.isArray(remote.state.audit)))throw Error("The Worker returned an invalid Operations snapshot.");
+  connection=attempt;
+  let stored=true;try{localStorage.setItem("hc_ops_connection_v1",JSON.stringify(attempt))}catch(e){stored=false}
+  if(remote.state){state=remote.state;lastRemoteUpdate=remote.state.updatedAt||"";try{localStorage.setItem(KEY,JSON.stringify(state))}catch(e){stored=false}render()}
+  setConnectionStatus("CLOUD CONNECTED","done",(remote.state?"Shared Operations state loaded.":"No shared state yet. Connect did not upload your local data.")+(stored?"":" Browser storage is unavailable; enter details again after reload."));
+  await refreshAutopilot();
+ }catch(e){connection={url:"",token:""};setConnectionStatus("CONNECTION FAILED","critical",e.message)}finally{button.disabled=disconnect.disabled=false}
+}
 async function pullState(){if(!connection.url||!connection.token||document.hidden)return;try{const remote=await opsRequest("/api/ops/state");if(remote.state&&remote.state.updatedAt&&remote.state.updatedAt!==lastRemoteUpdate){syncingRemote=true;state=remote.state;localStorage.setItem(KEY,JSON.stringify(state));lastRemoteUpdate=remote.state.updatedAt;syncingRemote=false;render();setConnectionStatus("CLOUD SYNCED","done","Latest shared updates loaded · "+new Date().toLocaleTimeString())}}catch(e){setConnectionStatus("SYNC INTERRUPTED","critical",e.message)}}
 
 function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
@@ -153,7 +172,8 @@ document.addEventListener("click",async e=>{
 });
 document.addEventListener('click',e=>{if(e.target.closest('#refreshVaultBtn'))render()});window.addEventListener('storage',e=>{if(e.key==='hcBuyers'||e.key==='hcDeals')render()});
 document.getElementById('exportBtn').onclick=()=>{const blob=new Blob([JSON.stringify(state,null,2)],{type:'application/json'}),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='housechaser-operations-backup.json';a.click();URL.revokeObjectURL(a.href)};
-document.getElementById('importBtn').onclick=()=>document.getElementById('importFile').click();document.getElementById('importFile').onchange=async e=>{const file=e.target.files[0];if(!file)return;try{const x=JSON.parse(await file.text());if(!Array.isArray(x.tasks)||!Array.isArray(x.stages))throw Error('Invalid operations backup');state=x;save();document.getElementById("workerUrl").value=connection.url||"";document.getElementById("connectBtn").onclick=connectWorker;document.getElementById("disconnectBtn").onclick=()=>{connection={url:"",token:""};localStorage.removeItem("hc_ops_connection_v1");document.getElementById("workerToken").value="";setConnectionStatus("LOCAL ONLY","attention","Disconnected. This device keeps its local copy.")};if(connection.url&&connection.token){document.getElementById("workerToken").value=connection.token;connectWorker()}setInterval(pullState,20000);
+document.getElementById('importBtn').onclick=()=>document.getElementById('importFile').click();document.getElementById('importFile').onchange=async e=>{const file=e.target.files[0];if(!file)return;try{const x=JSON.parse(await file.text());if(!Array.isArray(x.tasks)||!Array.isArray(x.stages))throw Error('Invalid operations backup');state=x;save();editorOptions();render();renderAutopilot();toast('Backup imported')}catch(err){alert('Could not import: '+err.message)}e.target.value=''};
+document.getElementById("workerUrl").value=savedConnection.url||"";document.getElementById("workerToken").value=savedConnection.token||"";document.getElementById("connectBtn").onclick=connectWorker;document.getElementById("disconnectBtn").onclick=()=>{connection={url:"",token:""};try{localStorage.removeItem("hc_ops_connection_v1")}catch(e){};clearTimeout(syncTimer);lastRemoteUpdate="";document.getElementById("workerToken").value="";setConnectionStatus("LOCAL ONLY","attention","Disconnected. This device keeps its local copy.")};setInterval(pullState,20000);
 function renderAutopilot(){
  const deals=Array.isArray(state.deals)?state.deals:[];
  const auto=state.tasks.filter(t=>t.automation);
@@ -294,7 +314,7 @@ document.addEventListener("click",async e=>{
  catch(err){b.disabled=false;alert(err.message)}
 });
 
-editorOptions();render();renderAutopilot();toast('Backup imported')}catch(err){alert('Could not import: '+err.message)}e.target.value=''};
+
 
 document.getElementById('createTitleFile').onclick=()=>{
  const deal=document.getElementById('titleDeal').value.trim(),county=document.getElementById('titleCounty').value.trim();

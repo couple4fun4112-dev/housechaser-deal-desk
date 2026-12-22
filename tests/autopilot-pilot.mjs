@@ -30,10 +30,10 @@ assert.equal((await call("launch",{limit:1,leads:[selected],buyers:[]}))[1].adde
 let state=(await call("state"))[1].state;
 assert.deepEqual(state.buyerBuyboxes,[buyer,other]); assert.equal(state.deals.length,1);
 assert.equal(state.tasks.filter(t=>t.status==="Queued").length,1);
-const outside=[];
+const outside=[], modelInputs=[];
 globalThis.fetch = async(url, init)=>{
   outside.push(url);
-  const input=JSON.parse(JSON.parse(init.body).input);
+  const input=JSON.parse(JSON.parse(init.body).input); modelInputs.push(input);
   assert.equal(input.lead.id, selected.id);
   assert.deepEqual(input.buyers,[buyer,other]);
   return Response.json({output:[{type:"message",content:[{type:"output_text",text:JSON.stringify({summary:"Synthetic fixture "+input.step,...(input.step==="underwriting"?{arv:200000,repair_estimate:20000,mao:100000,proposed_offer:90000,assignment_fee_estimate:10000}:{})})}]}]});
@@ -63,3 +63,25 @@ assert.equal(yes[1].phase,"offer_strategy_queued");
 assert.equal((await call("state"))[1].state.tasks.find(t=>t.kind==="deal_approval").offerClearance.buyerId,buyer.id);
 assert.equal(outside.length,4);
 console.log("PASS: decision holds for missing proof, buyer, counsel or costs; only queues a draft after explicit review.");
+
+let offerPending;
+await worker.scheduled({cron:"* * * * *"},env,{waitUntil(p){offerPending=p}});
+assert.equal((await offerPending).ok,true);
+assert.equal(modelInputs.at(-1).step,"offer");
+assert.equal(modelInputs.at(-1).offerClearance.closingCosts,5000);
+assert.equal(modelInputs.at(-1).offerClearance.counselReference,"fixture counsel");
+const signed={dealId,confirmed:true,contractReference:"fixture-signature",effectiveDate:"2026-12-21"};
+assert.equal((await call("contract-signed",signed))[0],409);
+const handoffEvidence={sellerDisclosureReference:"fixture disclosure",assignableFormReference:"fixture counsel form",sellerDisclosedAt:"2026-12-21T10:30-06:00",sellerSignedAt:"2026-12-21T11:30-06:00",confirmed:true};
+assert.equal((await call("contract-signed",{...signed,handoffEvidence:{...handoffEvidence,sellerDisclosedAt:"2026-12-21T18:30Z"}}))[0],409);
+assert.equal((await call("contract-signed",{...signed,handoffEvidence:{...handoffEvidence,sellerDisclosedAt:"2026-11-31T10:30-06:00"}}))[0],409);
+assert.equal((await call("contract-signed",{...signed,handoffEvidence:{...handoffEvidence,assignableFormReference:" "}}))[0],409);
+state=(await call("state"))[1].state;
+assert.equal(state.deals[0].phase,"offer_authorization");
+assert.equal(state.tasks.some(t=>t.agentStep==="assignment_compliance"),false);
+assert.equal((await call("contract-signed",{...signed,handoffEvidence}))[1].phase,"seller_contract_signed");
+state=(await call("state"))[1].state;
+assert.equal(state.deals[0].contract.handoffEvidence.sellerDisclosureReference,"fixture disclosure");
+assert.equal(state.tasks.filter(t=>t.agentStep==="assignment_compliance"&&t.status==="Queued").length,1);
+assert.equal(outside.length,5);
+console.log("PASS: offer input carries clearance; missing/invalid/reversed disclosure evidence holds; valid human handoff queues only assignment compliance.");

@@ -1,19 +1,18 @@
 # HouseChaser Operations Manager & AI Autopilot
 
-The Operations Center uses the existing `housechaser-scout` Cloudflare Worker and `SCOUT_KV` namespace. No second database is required.
+The Operations Center uses the account's verified Autopilot Worker and existing `SCOUT_KV` namespace. No second database is required. **Release hold:** the repository manifest still targets `housechaser-scout`, while the December 21 operational handoff identified `housechaser-deal-desk` as live and `housechaser-scout` as an inactive stub. The current dashboard configuration has not been independently reverified. Do not deploy this branch using the default manifest.
 
-## One-time Cloudflare setup
+## Deployment and controlled activation
 
-1. Open Cloudflare Dashboard → Workers & Pages → `housechaser-scout`.
-2. Replace the Worker code with `scout-worker.js` from this branch and deploy.
-3. Confirm the existing `SCOUT_KV` binding and `SCOUT_API_TOKEN` secret are present.
-4. Add a Worker secret named `OPENAI_API_KEY` containing an OpenAI API key. ChatGPT subscriptions and API billing are separate; API usage may incur charges.
-5. Optional: set a Worker variable named `OPENAI_MODEL`. The default is `gpt-6-luna`.
-6. Confirm the Worker has the two cron triggers from `wrangler.toml`: every six hours for Scout feed intake and every minute for one AI queue task.
-7. Open `ops-center.html`, enter the Worker URL and `SCOUT_API_TOKEN`, then click **Connect & sync**.
-8. Click **START AUTOPILOT**. The browser sends the non-sample leads saved in its `hcDeals` list and a limited buyer-buybox summary to the Worker.
+1. In Cloudflare, verify which Worker the current Operations Center actually calls. Confirm the active revision, deployment source (manual or Git build), Workers.dev routes, current bindings and schedules. Record names/status only, never values of secrets.
+2. Confirm the live `SCOUT_KV` binding and secret names `SCOUT_API_TOKEN` and `OPENAI_API_KEY`, plus the configured `OPENAI_MODEL`. Do not create, rotate, overwrite or move those resources simply to match the repository. API usage is billed separately from ChatGPT subscriptions.
+3. The checked-in `wrangler.toml` is **not approved for production deployment**: it targets `housechaser-scout`, includes two crons, and sets an empty `SCOUT_FEEDS`. Reconcile the target, storage binding, variables and triggers with the actual live account before any Wrangler deployment; don't apply the default config blindly or revive the dormant stub. Keep the separate RentCast Worker untouched.
+4. Verify that the intended live Worker alone owns the one-minute operations cron and, if enabled, the six-hour Scout feed cron. Record the previous production version for rollback. Do not change schedules simply to match this doc.
+5. Run the isolated fixture tests with a fake model and non-production storage. Prove one selected non-sample lead is queued exactly once, shared buyer criteria persist, and an incomplete deal cannot be treated as offer-ready. Keep test records separate from production.
+6. Deploy the matching Worker and Operations Center frontend deliberately, backend first; verify `/health`, then authenticated `/api/ops/automation` and state read from the authorized browser. `/health` alone does not prove the model, queue or secret values are correct. Do not expose any token in the public frontend, source, logs, or chat.
+7. After the live connection and model readiness are confirmed, queue one specifically selected real lead for review only and inspect its persisted status across refresh. Do not batch-launch until the single-real-lead run and hold/approval handoff have been validated.
 
-Do not create a new KV namespace if the existing binding is already working.
+Deployment reference: [Cloudflare Wrangler configuration](https://developers.cloudflare.com/workers/wrangler/configuration/).
 
 ## Autopilot stages
 
@@ -44,6 +43,12 @@ All `/api/ops/*` routes require `X-Scout-Token`.
 - `POST /api/ops/closing-update`: update title, closing and assignment-fee milestones; close only when closing and fee receipt are confirmed.
 - `POST /api/ops/pause`: pause or resume the scheduled agent runner.
 - `POST /api/ops/report`: submit an external agent report for an existing task.
+
+## Tennessee contract and assignment readiness (counsel checklist)
+
+Research only; this is not legal clearance. Before a Tennessee seller purchase contract is executed, obtain a qualified Tennessee attorney's review of the transaction structure, licensing, assignability, approved contract form and required seller disclosure of the intended marketing of the equitable interest. Record the relevant review and disclosure evidence and timing. Before marketing or assignment, confirm the permissible scope, the assignee's required disclosure, and seller notice of the effective assignment date at least three business days in advance where the contract permits assignment. Counsel should confirm the required written-agreement formatting and how business days are calculated. Never treat AI output as approval or rely on the later assignment review for a pre-signature requirement.
+
+Source: [Tennessee General Assembly, SB0909 / Public Chapter 72](https://wapp.capitol.tn.gov/apps/BillInfo/Default?BillNumber=SB0909&ga=114), effective March 25, 2025; [2026 codification](https://capitol.tn.gov/Archives/Joint/publications/TNCodeBills/2026/TNCodeBill_Volume2_2026.pdf#page=813), Tenn. Code §§ 66-4-401–403. Confirm current application with counsel. A seller signature, buyer assignment, actual closing and fee received are four separate milestones.
 
 ## Guardrails and limitations
 

@@ -8,7 +8,7 @@ const env = {
   SCOUT_KV: {
     get: async (key, kind) => kind === "json" ? JSON.parse(storage.get(key) ?? "null") : storage.get(key),
     put: async (key, value) => storage.set(key, value),
-    list: async () => ({keys: []})
+    list: async ({prefix}) => ({keys:[...storage.keys()].filter(name=>name.startsWith(prefix)).map(name=>({name})),list_complete:true})
   }
 };
 const buyer = {id:"fixture-buyer",name:"Verified in fixture",verified:true,pofVerified:true,buyerStatus:"Active",decisionMaker:"Fixture",lastVerified:"2026-12-21",market:"Fixture",type:"SFR",max:150000};
@@ -16,11 +16,12 @@ const other = {id:"fixture-new", name:"Unverified in fixture"};
 await env.SCOUT_KV.put("ops:state", JSON.stringify({tasks:[],stages:[],audit:[],deals:[],buyerBuyboxes:[buyer]}));
 const call = async (path, body) => {
   const r=await worker.fetch(new Request("https://housechaser.test/api/ops/"+path, {
-    method:body===undefined?"GET":"POST", headers:{"Content-Type":"application/json","X-Scout-Token":env.SCOUT_API_TOKEN},
+    method:body===undefined?"GET":path==="state"?"PUT":"POST", headers:{"Content-Type":"application/json","X-Scout-Token":env.SCOUT_API_TOKEN},
     body:body===undefined?undefined:JSON.stringify(body)
   }),env);
   return [r.status,await r.json()];
 };
+const publish=(buyer,expectedVersion=0)=>call("buyers",{id:buyer.id,buyer,expectedVersion,action:"publish",confirmed:true});
 const selected={id:"pilot-fixture",address:"Synthetic pilot lead"};
 assert.equal((await call("launch",{limit:1,leads:[]}))[0],400);
 assert.equal((await call("launch",{limit:0,leads:[selected]}))[0],400);
@@ -28,7 +29,13 @@ const [status, result]=await call("launch",{limit:1,leads:[selected],buyers:[{..
 assert.equal(status,200); assert.equal(result.added,1);
 assert.equal((await call("launch",{limit:1,leads:[selected],buyers:[]}))[1].added,0);
 let state=(await call("state"))[1].state;
-assert.deepEqual(state.buyerBuyboxes,[buyer,other]); assert.equal(state.deals.length,1);
+assert.equal((await call("buyers"))[1].buyers.length,0);
+assert.equal((await publish(buyer))[0],200);
+assert.equal((await publish(other))[0],200);
+assert.equal((await publish({...buyer,verified:false}))[0],409);
+assert.equal((await call("state",{...state,buyerBuyboxes:[{...buyer,verified:false}]}))[0],200);
+assert.equal((await call("buyers"))[1].buyers.find(r=>r.id===buyer.id).buyer.verified,true);
+assert.equal(state.deals.length,1);
 assert.equal(state.tasks.filter(t=>t.status==="Queued").length,1);
 const outside=[], modelInputs=[];
 globalThis.fetch = async(url, init)=>{
@@ -53,12 +60,17 @@ assert.deepEqual(outside,Array(4).fill("https://api.openai.com/v1/responses"));
 console.log("PASS: selected pilot, duplicate prevention, preserved shared buyers, four mocked steps, stops at approval.");
 
 const dealId=state.deals[0].id;
-const evidence={buyerId:buyer.id,underwritingReference:"fixture comps and scope",counselReference:"fixture counsel",closingCosts:5000,confirmed:true};
+const evidence={buyerId:buyer.id,buyerVersion:1,underwritingReference:"fixture comps and scope",counselReference:"fixture counsel",closingCosts:5000,confirmed:true};
 assert.equal((await call("decision",{dealId,decision:"GO"}))[0],409);
 assert.equal((await call("decision",{dealId,decision:"GO",evidence:{...evidence,buyerId:other.id}}))[0],409);
 assert.equal((await call("decision",{dealId,decision:"GO",evidence:{...evidence,counselReference:""}}))[0],409);
 assert.equal((await call("decision",{dealId,decision:"GO",evidence:{...evidence,closingCosts:-1}}))[0],409);
-const yes=await call("decision",{dealId,decision:"GO",evidence});
+assert.equal((await call("buyers",{id:buyer.id,action:"revoke",expectedVersion:1,confirmed:true}))[0],200);
+assert.equal((await publish(buyer,1))[0],409);
+assert.equal((await call("decision",{dealId,decision:"GO",evidence}))[0],409);
+assert.equal((await publish(buyer,2))[0],200);
+assert.equal((await call("decision",{dealId,decision:"GO",evidence}))[0],409);
+const yes=await call("decision",{dealId,decision:"GO",evidence:{...evidence,buyerVersion:3}});
 assert.equal(yes[1].phase,"offer_strategy_queued");
 assert.equal((await call("state"))[1].state.tasks.find(t=>t.kind==="deal_approval").offerClearance.buyerId,buyer.id);
 assert.equal(outside.length,4);

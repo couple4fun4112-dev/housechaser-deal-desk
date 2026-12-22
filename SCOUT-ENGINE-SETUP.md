@@ -10,7 +10,11 @@ The Scout Engine is a separate Cloudflare Worker. It does not replace or modify 
 - Returns candidate records in the JSON format accepted by HouseChaser's existing lead importer.
 - Marks every record UNVERIFIED. Feed text is a research lead, not proof of current foreclosure status, ownership, title, condition, occupancy, value, or profitability.
 
-## Cloudflare deployment
+## Historical first-time Scout setup (not the current production release procedure)
+
+**Existing installations:** Do not deploy from these historical instructions or run the default `wrangler.toml` unverified. The December 21 operational handoff identified `housechaser-deal-desk` as the active Autopilot and `housechaser-scout` as an inactive stub. Verify the current dashboard configuration and follow [Operations release checks](OPS-MANAGER-API.md). Do not recreate storage or restore schedules on a dormant Worker.
+
+## First-time Cloudflare setup
 1. In Cloudflare, create a new Worker named `housechaser-scout`. Do not edit the existing RentCast Worker.
 2. Create a KV namespace named `HOUSECHASER_SCOUT`.
 3. In the new Worker settings, add a KV namespace binding:

@@ -17,7 +17,9 @@
 <div class="card"><div class="muted">Awaiting Curtis</div><div class="metric" id="autoApproval">0</div></div>
 </div>
 <div class="actions">
-<button class="primary" id="startAutopilotBtn">🚀 START AUTOPILOT</button>
+<label for="pilotLead">Pilot lead <select id="pilotLead"><option value="">Choose a saved lead</option></select></label>
+<button class="primary" id="startAutopilotBtn">Queue selected lead</button>
+<button id="startAutopilotBatchBtn">Queue a batch</button>
 <button id="pauseAutopilotBtn">Pause automation</button>
 <button id="refreshAutopilotBtn">Refresh status</button>
 <span class="pill attention" id="autopilotState">NOT CONNECTED</span>
@@ -26,7 +28,7 @@
 </section>
 <section class="card" id="approvalDesk">
 <h2>🧑‍✈️ CURTIS APPROVAL DESK</h2>
-<p class="small">Only completed analysis packages appear here. GO authorizes preparation of the offer strategy, not an automatic offer transmission or contract signature.</p>
+<p class="small">Analysis is review only. To prepare a draft, select a qualified buyer and record independently verified underwriting and local counsel review. AI analysis does not clear legality. GO authorizes preparation of the offer strategy, not an automatic offer transmission or contract signature.</p>
 <div id="approvalList"><p class="muted">No deals awaiting approval.</p></div>
 </section>
 <div id="topAlert"></div>
@@ -112,11 +114,12 @@ function statusClass(s){return s==='Blocked'?'blocked':s==='Awaiting Curtis'?'cr
 function overdue(t){return t.due&&t.due<new Date().toISOString().slice(0,10)&&t.status!=='Completed'}
 function qualifiedBuyerCount(){try{const list=JSON.parse(localStorage.getItem("hcBuyers")||"[]");return Array.isArray(list)?list.filter(b=>b&&b.buyerStatus==="Active"&&b.verified===true&&b.pof==="Verified"&&String(b.decisionMaker||"").trim()&&String(b.lastVerified||"").trim()&&String(b.market||"").trim()&&String(b.type||"").trim()&&Number(b.max)>0).length:0}catch(e){return 0}}
 function render(){
+ renderPilotLeads();
  const open=state.tasks.filter(t=>t.status!=='Completed'),blocked=open.filter(t=>t.status==='Blocked'),critical=open.filter(t=>t.priority==='Critical'||t.status==='Awaiting Curtis'||t.kind==='signature'),done=state.tasks.filter(t=>t.status==='Completed');
  document.getElementById('openCount').textContent=open.length;document.getElementById('blockedCount').textContent=blocked.length;document.getElementById('criticalCount').textContent=critical.length;document.getElementById('doneCount').textContent=done.length;
  const rawBuyers=localStorage.getItem("hcBuyers");let vaultBuyers=[];try{const parsed=JSON.parse(rawBuyers||"[]");if(Array.isArray(parsed))vaultBuyers=parsed}catch(e){}
  const qualifiedBuyers=vaultBuyers.filter(b=>b&&b.buyerStatus==="Active"&&b.verified===true&&b.pof==="Verified"&&String(b.decisionMaker||"").trim()&&String(b.lastVerified||"").trim()&&String(b.market||"").trim()&&String(b.type||"").trim()&&Number(b.max)>0);
- const vaultEl=document.getElementById("buyerVaultStatus");if(vaultEl)vaultEl.innerHTML='<div class="task"><div class="taskTop"><b>BUYER VAULT · STEP 2 CHECK</b><span class="pill '+(qualifiedBuyers.length?'done':'blocked')+'">'+qualifiedBuyers.length+' fully qualified</span></div><p class="small">'+vaultBuyers.length+' saved profile(s) on this browser · '+qualifiedBuyers.length+' meet active status, verified buybox, verified funds, decision-maker, market, type, price ceiling and last-verification requirements.</p><div class="actions"><a class="btn" href="index.html">Open Deal Desk → Buyer Vault</a><button id="refreshVaultBtn" type="button">Refresh buyer check</button></div></div>';
+ const vaultEl=document.getElementById("buyerVaultStatus");if(vaultEl)vaultEl.innerHTML='<div class="task"><div class="taskTop"><b>BUYER VAULT · STEP 2 CHECK</b><span class="pill '+(qualifiedBuyers.length?'done':'blocked')+'">'+qualifiedBuyers.length+' fully qualified</span></div><p class="small">'+vaultBuyers.length+' saved profile(s) on this browser · '+qualifiedBuyers.length+' meet active status, verified buybox, verified funds, decision-maker, market, type, price ceiling and last-verification requirements.</p><div class="actions"><a class="btn" href="index.html">Open Deal Desk → Buyer Vault</a><button id="refreshVaultBtn" type="button">Refresh buyer check</button><button id="publishBuyerBtn" type="button">Publish or revoke shared buyer</button></div></div>';
  const accepted=state.stages.filter(s=>s.status==='Completed').length;document.getElementById('overallProgress').style.width=(accepted/10*100)+'%';document.getElementById('progressText').textContent=accepted+' of 10 stages accepted · stage completion must be confirmed with evidence';
  document.getElementById('stageBoard').innerHTML=state.stages.map(s=>{const related=state.tasks.filter(t=>t.stage===s.id&&t.status!=='Completed');const cl=s.status==='Completed'?'doneStage':related.some(t=>t.status==='Blocked'||t.status==='Awaiting Curtis')?'blockedStage':s.status==='In progress'?'current':'';return '<div class="card stage '+cl+'"><div class="stageTop"><b>STEP '+esc(s.id)+': '+esc(s.name)+'</b><span class="pill '+(s.status==='Completed'?'done':related.length?'attention':'')+'">'+esc(s.status)+'</span></div><p class="small">'+esc(s.desc)+'</p><div class="small">'+related.length+' open task(s)</div><div class="actions" style="margin-top:9px"><button data-stage="'+esc(s.id)+'" data-setstage="In progress">Start</button><button data-stage="'+esc(s.id)+'" data-setstage="Completed">Accept</button></div></div>'}).join('');
  const alerts=state.tasks.filter(t=>t.status!=='Completed'&&(t.status==='Blocked'||t.status==='Awaiting Curtis'||t.priority==='Critical'||overdue(t))).sort((a,b)=>rank(b)-rank(a));
@@ -149,7 +152,25 @@ document.getElementById('newTaskBtn').onclick=()=>openEditor();document.getEleme
 document.getElementById('filterStatus').onchange=render;document.getElementById('filterAgent').onchange=render;document.getElementById('filterDeal').oninput=render;
 document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.edit){editTask(b.dataset.edit);return}if(b.dataset.status){const t=state.tasks.find(x=>x.id===b.dataset.id);if(!t)return;if(b.dataset.status==='Completed'){if(t.stage==='2'&&qualifiedBuyerCount()<1){alert('Step 2 cannot be completed yet. Buyer Vault must contain at least one fully qualified buyer with an active buybox, verified funds, decision-maker, market, property type, price ceiling and verification date.');return}const evidence=prompt('Enter completion evidence (required). What was verified, and where is the proof?');if(!evidence||!evidence.trim()){alert('Completion evidence is required. Task remains open.');return}t.evidence=evidence.trim();if(!confirm('Accept this task as completed with the evidence entered?'))return;t.status='Completed';log('Task completed: '+t.title+' · Evidence: '+t.evidence)}else{t.status='In progress';log('Task resumed: '+t.title)}save();render();return}if(b.dataset.block){const t=state.tasks.find(x=>x.id===b.dataset.block);if(t){const reason=prompt('What is blocking this task?');if(reason===null)return;t.blocker=reason.trim()||'Blocker details not supplied';t.status='Blocked';log('Blocked: '+t.title+' · '+t.blocker);const fix=confirm('Can Operations Manager resolve this by retrying or reassigning? OK = keep with Operations for resolution. Cancel = escalate to Curtis.');if(!fix){t.status='Awaiting Curtis';t.priority='Critical';log('Escalated to Curtis: '+t.title)}save();render();toast(t.status==='Blocked'?'Blocker logged':'Escalated to Curtis')}return}if(b.dataset.manager){const t=state.tasks.find(x=>x.id===b.dataset.manager);if(!t)return;t.managerAttempts=(t.managerAttempts||0)+1;if(t.managerAttempts>=2){t.status='Awaiting Curtis';t.priority='Critical';log('Operations Manager exhausted two reassignment attempts and escalated: '+t.title);save();render();toast('Escalated to Curtis')}else{const target=prompt('Operations Manager retry: enter the agent to reassign this task to. Available: '+agents.join(', '),t.agent);if(target===null)return;if(!agents.includes(target.trim())){alert('Choose an exact agent name from the list.');return}t.agent=target.trim();t.status='In progress';t.blocker='';log('Operations Manager reassigned '+t.title+' to '+t.agent+' for retry '+t.managerAttempts);save();render();toast('Task reassigned for retry')}return}if(b.dataset.escalate){const t=state.tasks.find(x=>x.id===b.dataset.escalate);if(t){t.status='Awaiting Curtis';t.priority='Critical';log('Escalated to Curtis: '+t.title);save();render();toast('Task escalated')}return}if(b.dataset.setstage){const s=state.stages.find(x=>x.id===b.dataset.stage);if(s){if(b.dataset.setstage==='Completed'&&s.id==='2'&&qualifiedBuyerCount()<1){alert('Step 2 is not ready to accept. Complete and verify at least one buyer profile in Buyer Vault first.');return}if(b.dataset.setstage==='Completed'&&!confirm('Accept this stage as complete? Confirm all required evidence is recorded.'))return;s.status=b.dataset.setstage;log('Stage '+s.id+' set to '+s.status);save();render()}return}});
 document.getElementById('taskList').addEventListener('click',e=>{const b=e.target.closest('button[data-status]');if(!b)return});
-document.addEventListener('click',e=>{if(e.target.closest('#refreshVaultBtn'))render()});window.addEventListener('storage',e=>{if(e.key==='hcBuyers')render()});
+
+document.addEventListener("click",async e=>{
+ const button=e.target.closest("#publishBuyerBtn");if(!button)return;
+ button.disabled=true;
+ try{
+  const {buyers}=await opsRequest("/api/ops/buyers");
+  const action=prompt("Enter publish to update one local record, or revoke to remove one from eligibility:","publish");if(!["publish","revoke"].includes(action))return;
+  const raw=JSON.parse(localStorage.getItem("hcBuyers")||"[]");
+  const list=action==="publish"?raw:buyers.filter(x=>!x.revoked).map(x=>x.buyer);
+  if(!list.length){alert("No matching buyer records.");return}
+  const ix=prompt(list.map((b,i)=>(i+1)+". "+(b.name||b.buyerName||b.id)).join("\n")+"\nChoose a buyer by number:");
+  const buyer=list[Number(ix)-1];if(!buyer?.id)return;
+  const id=String(buyer.id), shared=buyers.find(x=>x.id===id);
+  if(!confirm("Confirm "+action+" for "+(buyer.name||buyer.buyerName||id)+" (shared version "+(shared?.version||0)+"). Check that this is the current record and no other browser is editing it."))return;
+  await opsRequest("/api/ops/buyers","POST",{id,action,expectedVersion:shared?.version||0,confirmed:true,...(action==="publish"?{buyer:Object.fromEntries(["id","name","buyerName","market","type","min","max","areas","strategy","buyerStatus","verified","pof","decisionMaker","lastVerified"].map(k=>[k,k==="id"?id:buyer[k]]))}:{})});
+  alert("Buyer registry updated. Refresh before approving an offer.");
+ }catch(err){alert(err.message)}finally{button.disabled=false}
+});
+document.addEventListener('click',e=>{if(e.target.closest('#refreshVaultBtn'))render()});window.addEventListener('storage',e=>{if(e.key==='hcBuyers'||e.key==='hcDeals')render()});
 document.getElementById('exportBtn').onclick=()=>{const blob=new Blob([JSON.stringify(state,null,2)],{type:'application/json'}),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='housechaser-operations-backup.json';a.click();URL.revokeObjectURL(a.href)};
 document.getElementById('importBtn').onclick=()=>document.getElementById('importFile').click();document.getElementById('importFile').onchange=async e=>{const file=e.target.files[0];if(!file)return;try{const x=JSON.parse(await file.text());if(!Array.isArray(x.tasks)||!Array.isArray(x.stages))throw Error('Invalid operations backup');state=x;save();editorOptions();render();renderAutopilot();toast('Backup imported')}catch(err){alert('Could not import: '+err.message)}e.target.value=''};
 document.getElementById("workerUrl").value=savedConnection.url||"";document.getElementById("workerToken").value=savedConnection.token||"";document.getElementById("connectBtn").onclick=connectWorker;document.getElementById("disconnectBtn").onclick=()=>{connection={url:"",token:""};try{localStorage.removeItem("hc_ops_connection_v1")}catch(e){};clearTimeout(syncTimer);lastRemoteUpdate="";document.getElementById("workerToken").value="";setConnectionStatus("LOCAL ONLY","attention","Disconnected. This device keeps its local copy.")};setInterval(pullState,20000);
@@ -171,11 +192,11 @@ function renderAutopilot(){
   const d=deals.find(x=>x.id===t.dealId)||{};
   const a=d.analysis||{},u=a.underwriting||{},q=a.qualification||{},m=a.matching||{};
   const money=v=>v===null||v===undefined||v===""?"Not established":(typeof v==="number"?"$"+v.toLocaleString():String(v));
-  return '<div class="task"><div class="taskTop"><b>'+esc(t.title)+'</b><span class="pill critical">CURTIS DECISION</span></div><div class="small">'+esc(d.lead?.location||"Location unknown")+' · '+esc(d.lead?.county||"County not verified")+'</div><p>'+esc(u.summary||q.summary||"Analysis package ready for review.")+'</p><div class="grid"><div><div class="small">ARV estimate</div><b>'+esc(money(u.arv))+'</b></div><div><div class="small">Repair estimate</div><b>'+esc(money(u.repair_estimate))+'</b></div><div><div class="small">MAO</div><b>'+esc(money(u.mao))+'</b></div><div><div class="small">Proposed offer</div><b>'+esc(money(u.proposed_offer))+'</b></div><div><div class="small">Assignment fee estimate</div><b>'+esc(money(u.assignment_fee_estimate))+'</b></div><div><div class="small">Closing timeline</div><b>'+esc(u.estimated_closing_timeline||"Not established")+'</b></div></div><p class="small"><b>Buyer match:</b> '+esc(m.summary||"No verified buyer match established.")+'</p><p class="small"><b>Risks / unknowns:</b> '+esc([...(q.risks||[]),...(u.risks||[]),...(u.unknowns||[])].join(" · ")||"See source report; verify independently.")+'</p><div class="actions"><button class="primary" data-decision="GO" data-deal="'+esc(t.dealId)+'">'+(t.kind==="deal_approval"?"GO · PREPARE OFFER STRATEGY":t.kind==="disposition_authorization"?"GO · AUTHORIZE DISPOSITION AGENT":"GO · AUTHORIZE BUYER PACKET RELEASE")+'</button><button class="danger" data-decision="NO_GO" data-deal="'+esc(t.dealId)+'">NO-GO</button></div><details><summary>View agent evidence and sources</summary><pre style="white-space:pre-wrap;overflow-wrap:anywhere;font-size:12px">'+esc(JSON.stringify(a,null,2))+'</pre></details></div>';
+  return '<div class="task"><div class="taskTop"><b>'+esc(t.title)+'</b><span class="pill critical">CURTIS DECISION</span></div><div class="small">'+esc(d.lead?.location||"Location unknown")+' · '+esc(d.lead?.county||"County not verified")+'</div><p>'+esc(u.summary||q.summary||"Analysis package ready for review.")+'</p><div class="grid"><div><div class="small">ARV estimate</div><b>'+esc(money(u.arv))+'</b></div><div><div class="small">Repair estimate</div><b>'+esc(money(u.repair_estimate))+'</b></div><div><div class="small">MAO</div><b>'+esc(money(u.mao))+'</b></div><div><div class="small">Proposed offer</div><b>'+esc(money(u.proposed_offer))+'</b></div><div><div class="small">Assignment fee estimate</div><b>'+esc(money(u.assignment_fee_estimate))+'</b></div><div><div class="small">Closing timeline</div><b>'+esc(u.estimated_closing_timeline||"Not established")+'</b></div></div><p class="small"><b>Buyer match:</b> '+esc(m.summary||"No verified buyer match established.")+'</p><p class="small"><b>Risks / unknowns:</b> '+esc([...(q.risks||[]),...(u.risks||[]),...(u.unknowns||[])].join(" · ")||"See source report; verify independently.")+'</p><div class="actions"><button class="primary" data-decision="GO" data-kind="'+esc(t.kind)+'" data-deal="'+esc(t.dealId)+'">'+(t.kind==="deal_approval"?"REVIEW EVIDENCE · PREPARE DRAFT":t.kind==="disposition_authorization"?"GO · AUTHORIZE DISPOSITION AGENT":"GO · AUTHORIZE BUYER PACKET RELEASE")+'</button><button class="danger" data-decision="NO_GO" data-deal="'+esc(t.dealId)+'">NO-GO</button></div><details><summary>View agent evidence and sources</summary><pre style="white-space:pre-wrap;overflow-wrap:anywhere;font-size:12px">'+esc(JSON.stringify(a,null,2))+'</pre></details></div>';
  };
  const buyerCards=buyerReady.map(d=>'<div class="task"><b>BUYER SIGNATURE NEEDED · '+esc(d.lead?.address||d.id)+'</b><p class="small">Buyer packet release was authorized. After the buyer actually signs, record the executed assignment here.</p><button class="primary" data-buyer-signed="'+esc(d.id)+'">Record buyer signed</button></div>').join("");
  const closingCards=closings.map(d=>{const x=d.closing||{};return '<div class="task"><div class="taskTop"><b>CLOSING TRACKER · '+esc(d.lead?.address||d.id)+'</b><span class="pill attention">'+esc(d.phase)+'</span></div><div class="small">Expected assignment fee: '+esc(x.assignmentFeeExpected??"Not established")+'</div><div class="row"><div><label>Target closing date</label><input type="date" data-closing-date="'+esc(d.id)+'" value="'+esc(x.targetDate||"")+'"></div><div><label>Title status</label><select data-closing-title="'+esc(d.id)+'">'+["Not started","Title ordered","Title search in progress","Curative / issues","Clear to close","Closing scheduled","Closed"].map(v=>'<option '+(x.titleStatus===v?'selected':'')+'>'+v+'</option>').join("")+'</select></div><div><label>Actual assignment fee ($)</label><input type="number" min="0" step="0.01" data-closing-fee="'+esc(d.id)+'" value="'+esc(x.assignmentFeeActual??"")+'"></div></div><label><input type="checkbox" data-closing-received="'+esc(d.id)+'" '+(x.assignmentFeeReceived?'checked':'')+'> Assignment fee received and verified</label><label><input type="checkbox" data-closing-confirmed="'+esc(d.id)+'" '+(x.closingConfirmed?'checked':'')+'> Closing confirmed by title / escrow</label><label>Closing notes</label><textarea data-closing-notes="'+esc(d.id)+'" rows="2">'+esc(x.notes||"")+'</textarea><button class="primary" data-closing-save="'+esc(d.id)+'">Save closing update</button></div>'}).join("");
- document.getElementById("approvalList").innerHTML=approvals.map(card).join("")+(offers.length?offers.map(t=>'<div class="task"><b>'+esc(t.title)+'</b><span class="pill critical">OFFER REVIEW</span><p class="small">'+esc(t.notes)+'</p><p class="small">The offer packet is a draft only. Verify the recipient, contract terms and communication method before any external action.</p><div class="actions"><button data-contract-signed="'+esc(t.dealId)+'">Record seller contract signed</button></div></div>').join(""):"")+buyerCards+closingCards||'<p class="muted">No deals awaiting approval. The agent runner will place completed packages here.</p>';
+ document.getElementById("approvalList").innerHTML=approvals.map(card).join("")+(offers.length?offers.map(t=>'<div class="task"><b>'+esc(t.title)+'</b><span class="pill critical">OFFER REVIEW</span><p class="small">'+esc(t.notes)+'</p><p class="small">The offer packet is a draft only. To record a signature and hand off the deal, have the executed agreement, written pre-signing disclosure and counsel-reviewed form references ready.</p><div class="actions"><button data-contract-signed="'+esc(t.dealId)+'">Record seller contract signed</button></div></div>').join(""):"")+buyerCards+closingCards||'<p class="muted">No deals awaiting approval. The agent runner will place completed packages here.</p>';
 }
 async function refreshAutopilot(){
  if(!connection.url||!connection.token){document.getElementById("autopilotState").textContent="NOT CONNECTED";return}
@@ -188,28 +209,63 @@ async function refreshAutopilot(){
   document.getElementById("autopilotMessage").textContent=x.queued+" queued · "+x.blocked+" blocked · "+x.awaitingCurtis+" awaiting Curtis · "+x.deals+" deals in engine.";
  }catch(e){document.getElementById("autopilotState").textContent="CONNECTION ERROR";document.getElementById("autopilotMessage").textContent=e.message}
 }
-document.getElementById("startAutopilotBtn").onclick=async()=>{
- if(!connection.url||!connection.token){alert("Connect the Scout Worker first.");return}
+function savedAutopilotLeads(){
  const raw=JSON.parse(localStorage.getItem("hcDeals")||"[]");
+ if(!Array.isArray(raw))return [];
  const leads=raw.filter(d=>d&&!d.sample).map(d=>({id:String(d.id||""),address:d.address||"",location:d.location||"",county:d.county||"",price:d.ask??d.price??null,type:d.type||"",acres:d.acres??null,notes:d.notes||"",source:d.source||"",sourceUrl:d.sourceUrl||d.url||"",status:d.status||"Unverified candidate",underwriting:d.uw||d.underwriting||null})).filter(d=>d.id&&d.address);
- if(!leads.length){alert("No real saved leads were found in this browser. Open Deal Desk and confirm the 190 leads are saved as non-sample records.");return}
- const requested=Number(prompt("How many of the "+leads.length+" saved leads should Autopilot process? Start with 5 to test quality and API cost. You can enter up to 190.","5"));
- if(!Number.isInteger(requested)||requested<1||requested>Math.min(190,leads.length)){alert("Enter a whole number from 1 to "+Math.min(190,leads.length)+".");return}
- if(!confirm("Launch AI processing for "+requested+" saved real leads? The engine will qualify, underwrite, run a compliance checklist and match buyers, then stop for your approval. It will not contact sellers, send offers or sign contracts."))return;
- const rawBuyers=JSON.parse(localStorage.getItem("hcBuyers")||"[]");
- const buyers=rawBuyers.map(b=>({id:b.id||"",name:b.name||b.buyerName||"",market:b.market||"",type:b.type||"",min:b.min??null,max:b.max??null,areas:b.areas||"",strategy:b.strategy||"",buyerStatus:b.buyerStatus||"",verified:b.verified===true,pofVerified:b.pof==="Verified",decisionMaker:b.decisionMaker||""}));
- try{const r=await opsRequest("/api/ops/launch","POST",{limit:requested,leads,buyers});await pullState();render();await refreshAutopilot();alert("Autopilot queue created. "+r.added+" new leads added; "+r.queued+" AI tasks queued. The scheduled runner starts within five minutes.");}
- catch(e){alert("Autopilot could not launch: "+e.message)}
-};
+ return leads;
+}
+function renderPilotLeads(){
+ const select=document.getElementById("pilotLead"), selected=select.value;
+ select.replaceChildren(new Option("Choose a saved lead",""));
+ let leads=[];try{leads=savedAutopilotLeads()}catch{}
+ const queued=new Set((state.deals||[]).map(d=>String(d.leadId)));
+ for(const lead of leads){if(!queued.has(lead.id))select.add(new Option(lead.address,lead.id))}
+ if(Array.from(select.options).some(o=>o.value===selected))select.value=selected;
+}
+async function launchAutopilot(batch){
+ if(!connection.url||!connection.token){alert("Connect the Scout Worker first.");return}
+ try{
+  const leads=savedAutopilotLeads();
+  let selected=leads, requested;
+  if(batch){
+   if(!leads.length){alert("No real saved leads were found in this browser.");return}
+   const amount=prompt("How many saved leads should Autopilot process? Start with one to check quality and API cost.","1");
+   if(amount===null)return;
+   requested=Number(amount);
+   if(!Number.isInteger(requested)||requested<1||requested>Math.min(190,leads.length)){alert("Enter a whole number from 1 to "+Math.min(190,leads.length)+".");return}
+  }else{
+   const id=document.getElementById("pilotLead").value;
+   selected=leads.filter(d=>d.id===id).slice(0,1);
+   if(!selected.length){alert("Choose the saved lead you want to test first.");return}
+   requested=1;
+  }
+  const target=batch?requested+" saved leads":selected[0].address;
+  if(!confirm("Queue "+target+" for review-only analysis? This will not contact sellers, send offers or sign contracts."))return;
+  const rawBuyers=JSON.parse(localStorage.getItem("hcBuyers")||"[]");
+ const buyers=rawBuyers.map(b=>({id:b.id||"",name:b.name||b.buyerName||"",market:b.market||"",type:b.type||"",min:b.min??null,max:b.max??null,areas:b.areas||"",strategy:b.strategy||"",buyerStatus:b.buyerStatus||"",verified:b.verified===true,pofVerified:b.pof==="Verified",decisionMaker:b.decisionMaker||"",lastVerified:b.lastVerified||""}));
+  const r=await opsRequest("/api/ops/launch","POST",{limit:requested,leads:selected,buyers});
+  await pullState();render();await refreshAutopilot();
+  alert(r.added?r.added+" new lead(s) queued. Refresh status to check progress.":"No new leads queued. Check whether the lead is already in the engine.");
+ }catch(e){alert("Autopilot could not launch: "+e.message)}
+}
+document.getElementById("startAutopilotBtn").onclick=()=>launchAutopilot(false);
+document.getElementById("startAutopilotBatchBtn").onclick=()=>launchAutopilot(true);
 document.addEventListener("click",async e=>{
  const b=e.target.closest("button[data-contract-signed]");if(!b)return;
  const dealId=b.dataset.contractSigned;
  const reference=prompt("Enter the executed purchase agreement / contract reference or file name:");
  if(!reference)return;
  const effectiveDate=prompt("Enter the contract effective date (YYYY-MM-DD), if known:","")||"";
- if(!confirm("Confirm the seller has signed and Curtis has access to the executed agreement? This starts assignment compliance review."))return;
+ const sellerDisclosureReference=prompt("Reference for the seller’s written pre-signing disclosure (document name or internal ID only):");if(!sellerDisclosureReference?.trim())return;
+ const assignableFormReference=prompt("Reference for the exact assignable form reviewed by counsel (version or internal ID only):");if(!assignableFormReference?.trim())return;
+ const example=" Example: 2026-12-21T10:30-06:00";
+ const sellerDisclosedAt=prompt("When was the written disclosure provided? Include date, time and UTC offset."+example);if(!sellerDisclosedAt?.trim())return;
+ const sellerSignedAt=prompt("When did the seller sign? Include date, time and UTC offset."+example);if(!sellerSignedAt?.trim())return;
+ if(!confirm("Confirm you have the executed agreement, the seller received the written disclosure before signing, and the signed form is the assignable one reviewed by counsel. This records a handoff check, not a legal determination."))return;
+ const handoffEvidence={sellerDisclosureReference,assignableFormReference,sellerDisclosedAt:sellerDisclosedAt.trim(),sellerSignedAt:sellerSignedAt.trim(),confirmed:true};
  b.disabled=true;
- try{await opsRequest("/api/ops/contract-signed","POST",{dealId,contractReference:reference,effectiveDate,confirmed:true});await pullState();render();await refreshAutopilot();alert("Seller contract recorded. Assignment compliance review has been queued.");}
+ try{await opsRequest("/api/ops/contract-signed","POST",{dealId,contractReference:reference,effectiveDate,confirmed:true,handoffEvidence});await pullState();render();await refreshAutopilot();alert("Seller contract recorded. Assignment compliance review has been queued.");}
  catch(err){b.disabled=false;alert(err.message)}
 });
 document.addEventListener("click",async e=>{
@@ -238,9 +294,23 @@ document.getElementById("refreshAutopilotBtn").onclick=async()=>{await pullState
 document.addEventListener("click",async e=>{
  const b=e.target.closest("button[data-decision]");if(!b)return;
  const decision=b.dataset.decision,dealId=b.dataset.deal;
+ let evidence;
+ if(decision==="GO"&&b.dataset.kind==="deal_approval"){
+  let shared;try{shared=await opsRequest("/api/ops/buyers")}catch(err){alert(err.message);return}
+  const list=(shared.buyers||[]).filter(r=>!r.revoked&&r.buyer).map(r=>({...r.buyer,buyerVersion:r.version})).filter(b=>b?.buyerStatus==="Active"&&b.verified===true&&(b.pof==="Verified"||b.pofVerified===true)&&[b.id,b.decisionMaker,b.lastVerified,b.market,b.type].every(v=>String(v??"").trim())&&Number(b.max)>0);
+  if(!list.length){alert("Hold: no qualified buyer with verified funds in the shared Buyer Vault.");return}
+  const i=prompt("Select the qualified buyer by number:\n"+list.map((b,i)=>(i+1)+". "+(b.name||b.buyerName||b.id)).join("\n"));
+  const buyer=list[Number(i)-1];if(!buyer)return;
+  const underwritingReference=prompt("Reference for independently checked sold comps, repair scope, offer ceiling and fee:");if(!underwritingReference?.trim())return;
+  const costs=prompt("Verified closing and transaction costs, in dollars:");if(!costs?.trim())return;
+  const closingCosts=Number(costs);if(!Number.isFinite(closingCosts)||closingCosts<0){alert("Enter nonnegative closing costs.");return}
+  const counselReference=prompt("Local counsel review reference covering structure, assignability and disclosures:");if(!counselReference?.trim())return;
+  if(!confirm("Confirm the buyer fits this property and all-in cost, the underwriting includes closing costs, and local counsel reviewed the deal structure?"))return;
+  evidence={buyerId:String(buyer.id),buyerVersion:buyer.buyerVersion,underwritingReference,closingCosts,counselReference,confirmed:true};
+ }
  if(!confirm(decision==="GO"?"Authorize HouseChaser to prepare the offer and negotiation strategy for this deal? No offer will be sent.":"Reject this deal and stop its acquisition workflow?"))return;
  b.disabled=true;
- try{await opsRequest("/api/ops/decision","POST",{dealId,decision});await pullState();render();await refreshAutopilot();alert(decision==="GO"?"Approved. The offer-strategy agent has been queued.":"Deal rejected. No offer action will be taken.");}
+ try{await opsRequest("/api/ops/decision","POST",{dealId,decision,evidence});await pullState();render();await refreshAutopilot();alert(decision==="GO"?"Approved. The offer-strategy agent has been queued.":"Deal rejected. No offer action will be taken.");}
  catch(err){b.disabled=false;alert(err.message)}
 });
 

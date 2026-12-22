@@ -109,7 +109,7 @@ async function runOpsAgentTask(env,state,task) {
   else if(step==="matching") { task.agentStep="compliance"; task.agent="Pre-Offer Compliance Agent"; task.stage="7"; task.status="Queued"; task.title="Pre-offer compliance checklist · "+deal.lead.address; task.notes="Identify jurisdiction-specific rules and legal issues. Checklist only; no AI legal approval."; }
   else if(step==="compliance") {
     task.status="Completed";
-    const approval={id:"op_approval_"+deal.id,dealId:deal.id,title:"CURTIS APPROVAL · "+deal.lead.address,agent:"Curtis",stage:"8",priority:"Critical",status:"Awaiting Curtis",kind:"deal_approval",createdAt:new Date().toISOString(),notes:"Review qualification, underwriting, buyer match, proposed offer, assignment fee estimate, timeline, risks and sources in the deal report. No offer is sent until you authorize it."};
+    const approval={id:"op_approval_"+deal.id,dealId:deal.id,title:"REVIEW ONLY · "+deal.lead.address,agent:"Curtis",stage:"8",priority:"Critical",status:"Awaiting Curtis",kind:"deal_approval",createdAt:new Date().toISOString(),notes:"Review qualification, underwriting, buyer match, proposed offer, assignment fee estimate, timeline, risks and sources in the deal report. No offer is sent until you authorize it."};
     if(!state.tasks.some(t=>t.id===approval.id)) state.tasks.unshift(approval);
     deal.phase="awaiting_curtis"; deal.updatedAt=new Date().toISOString();
     state.audit.unshift({at:new Date().toISOString(),message:"Deal "+deal.id+" reached Curtis's approval desk."});
@@ -217,6 +217,15 @@ async function handle(request,env) {
     if(body.decision==="NO_GO") { deal.phase="rejected"; approval.status="Completed"; approval.decision="NO_GO"; approval.completedAt=new Date().toISOString(); state.audit.unshift({at:approval.completedAt,message:"Curtis rejected/stopped deal "+deal.id+"; no external action taken."}); }
     else if(body.decision==="GO") {
       if(!env.OPENAI_API_KEY) return json({error:"AI engine unavailable"},503);
+      if(approval.kind==="deal_approval"){
+        const e=body.evidence||{}, u=deal.analysis?.underwriting||{};
+        const nums=[u.arv,u.repair_estimate,u.mao,u.proposed_offer,u.assignment_fee_estimate,e.closingCosts];
+        if(!nums.every(v=>typeof v==="number"&&Number.isFinite(v)&&v>=0)||u.arv<=0||u.proposed_offer<=0||u.proposed_offer>u.mao) return json({error:"Hold: underwriting needs ARV, repairs, closing costs, MAO, assignment fee and an offer within MAO."},409);
+        if(e.confirmed!==true||![e.underwritingReference,e.counselReference].every(v=>typeof v==="string"&&v.trim())) return json({error:"Hold: record independently checked underwriting and local counsel review before preparing an offer."},409);
+        const buyer=(state.buyerBuyboxes||[]).find(b=>b&&String(b.id)===e.buyerId&&b.buyerStatus==="Active"&&b.verified===true&&(b.pofVerified===true||b.pof==="Verified")&&[b.decisionMaker,b.lastVerified,b.market,b.type].every(v=>String(v??"").trim())&&Number.isFinite(Number(b.max))&&Number(b.max)>0);
+        if(!buyer)return json({error:"Hold: select a qualified Buyer Vault match with documented funds."},409);
+        approval.offerClearance={buyerId:e.buyerId,closingCosts:e.closingCosts,underwritingReference:e.underwritingReference.trim().slice(0,200),counselReference:e.counselReference.trim().slice(0,200),recordedAt:new Date().toISOString()};
+      }
       approval.status="Completed"; approval.decision="GO"; approval.completedAt=new Date().toISOString();
       if(approval.kind==="deal_approval") { deal.phase="offer_strategy_queued"; state.tasks.push({id:"op_offer_"+deal.id,dealId:deal.id,title:"Prepare offer & negotiation strategy · "+deal.lead.address,agent:"Offer Strategy Agent",agentStep:"offer",automation:true,stage:"8",priority:"High",status:"Queued",createdAt:new Date().toISOString(),deal:deal.lead.address||deal.id,notes:"Prepare offer strategy within Curtis-approved limits. Draft only. Do not contact seller or send an offer."}); }
       else if(approval.kind==="disposition_authorization") { deal.phase="disposition_queued"; state.tasks.push({id:"op_dispo_"+deal.id,dealId:deal.id,title:"Prepare buyer disposition packet · "+deal.lead.address,agent:"Disposition Agent",agentStep:"disposition",automation:true,stage:"10",priority:"High",status:"Queued",createdAt:new Date().toISOString(),deal:deal.lead.address||deal.id,notes:"Prepare buyer packet only. Do not advertise or send without separate approval."}); }

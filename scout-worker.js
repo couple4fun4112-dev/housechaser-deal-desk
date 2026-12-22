@@ -68,6 +68,10 @@ async function runScout(env) {
   return {ok:true,scanned,added,feeds:feeds.length,errors};
 }
 
+function validCalendarDate(v) {
+  const n=Date.parse(v+"T00:00:00Z");
+  return Number.isFinite(n)&&new Date(n).toISOString().slice(0,10)===v;
+}
 function agentText(response) {
   for (const item of (response.output||[])) {
     if(item.type==="message" && Array.isArray(item.content)) {
@@ -89,10 +93,10 @@ async function runOpsAgentTask(env,state,task) {
     compliance:"You are HouseChaser's pre-offer compliance checklist analyst. Research the property jurisdiction and identify relevant real-estate wholesaling, licensing, disclosure, advertising, contract-assignment and consumer-protection issues. Provide cited official sources where possible. You are NOT a lawyer and cannot approve legality. Mark every unresolved legal question for qualified local counsel and block any claim of compliance approval.",
     assignment_compliance:"You are HouseChaser's assignment compliance checklist analyst. Review the supplied seller contract facts and proposed assignment structure for contract rights, assignability, disclosures, marketing/advertising restrictions, buyer disclosures, earnest money, title company acceptance and jurisdiction-specific rules. You are NOT a lawyer and cannot determine legality. Flag every item needing attorney/title confirmation.",
     disposition:"You are HouseChaser's disposition analyst. Prepare a buyer-facing assignment summary and checklist using only approved deal facts. Do not send it, market it, promise access, or represent buyer interest as verified unless explicitly documented.",
-    offer:"You are HouseChaser's acquisition strategy analyst. Prepare a proposed offer and negotiation plan using the approved deal analysis. Do not contact anyone, send an offer, make a commitment, or represent that a seller has agreed."
+    offer:"You are HouseChaser's acquisition strategy analyst. Prepare a proposed offer and negotiation plan using the deal analysis and human-recorded offer clearance. Carry the recorded closing cost total into the calculation; if clearance is absent, flag manual review. Human review records are not a legal opinion or proof of facts. Do not contact anyone, send an offer, make a commitment, or represent that a seller has agreed."
   }[step]||"You are a careful real-estate operations analyst.";
   const buyers=deal.buyers||state.buyerBuyboxes||[];
-  const input={step,lead:deal.lead,buyers,priorAnalysis:deal.analysis||{},instructions:"Return ONLY valid JSON with keys: summary, verified_facts, estimates, unknowns, sources, risks, arv, repair_estimate, mao, proposed_offer, acquisition_strategy, matched_buyers, assignment_fee_estimate, estimated_closing_timeline, confidence, recommendation, human_actions_required. Use null for unknown numeric values. Include URLs in sources when available. Never fabricate evidence. Clearly label estimates. No legal conclusion. Any legal/compliance question must be flagged for qualified human review."};
+  const input={step,lead:deal.lead,buyers,priorAnalysis:deal.analysis||{},offerClearance:step==="offer"?state.tasks.find(t=>t.dealId===deal.id&&t.kind==="deal_approval"&&t.decision==="GO")?.offerClearance??null:undefined,instructions:"Return ONLY valid JSON with keys: summary, verified_facts, estimates, unknowns, sources, risks, arv, repair_estimate, mao, proposed_offer, acquisition_strategy, matched_buyers, assignment_fee_estimate, estimated_closing_timeline, confidence, recommendation, human_actions_required. Use null for unknown numeric values. Include URLs in sources when available. Never fabricate evidence. Clearly label estimates. No legal conclusion. Any legal/compliance question must be flagged for qualified human review."};
   const req={model:env.OPENAI_MODEL||"gpt-6-luna",store:false,max_output_tokens:1800,instructions:role,input:JSON.stringify(input)};
   if(["qualification","underwriting","compliance","assignment_compliance"].includes(step)) req.tools=[{type:"web_search"}];
   const res=await fetch("https://api.openai.com/v1/responses",{method:"POST",headers:{"Authorization":"Bearer "+env.OPENAI_API_KEY,"Content-Type":"application/json"},body:JSON.stringify(req)});
@@ -242,8 +246,15 @@ async function handle(request,env) {
     const deal=(state.deals||[]).find(d=>d.id===body.dealId); if(!deal) return json({error:"Deal not found"},404);
     const offer=state.tasks.find(t=>t.dealId===deal.id&&t.kind==="offer_authorization"&&t.status==="Awaiting Curtis");
     if(!offer) return json({error:"Deal is not awaiting offer/contract review"},409);
+    const e=body.handoffEvidence||{};
+    const refs=[e.sellerDisclosureReference,e.assignableFormReference];
+    const stamp=v=>typeof v==="string"&&/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2})?(?:Z|[+-]\d{2}:\d{2})$/.test(v)&&Number.isFinite(Date.parse(v))&&validCalendarDate(v.slice(0,10));
+    if(e.confirmed!==true||!refs.every(v=>typeof v==="string"&&v.trim())||!stamp(e.sellerDisclosedAt)||!stamp(e.sellerSignedAt)||Date.parse(e.sellerDisclosedAt)>=Date.parse(e.sellerSignedAt)){
+      return json({error:"Handoff held for manual review: record the seller disclosure and counsel-approved assignable form references and a verifiable disclosure time before signing. This does not determine whether a contract was signed."},409);
+    }
+    const handoffEvidence={sellerDisclosureReference:e.sellerDisclosureReference.trim().slice(0,200),assignableFormReference:e.assignableFormReference.trim().slice(0,200),sellerDisclosedAt:e.sellerDisclosedAt,sellerSignedAt:e.sellerSignedAt,confirmed:true};
     offer.status="Completed"; offer.contractReference=String(body.contractReference).slice(0,200); offer.completedAt=new Date().toISOString();
-    deal.phase="seller_contract_signed"; deal.contract={reference:offer.contractReference,effectiveDate:String(body.effectiveDate||"").slice(0,30),confirmedByCurtis:true,confirmedAt:offer.completedAt};
+    deal.phase="seller_contract_signed"; deal.contract={reference:offer.contractReference,effectiveDate:String(body.effectiveDate||"").slice(0,30),handoffEvidence,confirmedByCurtis:true,confirmedAt:offer.completedAt};
     state.tasks.push({id:"op_assignment_compliance_"+deal.id,dealId:deal.id,title:"Assignment compliance review · "+deal.lead.address,agent:"Assignment Compliance Agent",agentStep:"assignment_compliance",automation:true,stage:"9",priority:"Critical",status:"Queued",createdAt:new Date().toISOString(),deal:deal.lead.address||deal.id,notes:"Review seller contract rights, assignability, disclosures and title-company requirements. AI checklist only; legal/title approval remains required."});
     state.audit.unshift({at:offer.completedAt,message:"Curtis recorded seller contract as signed for "+deal.id+"; assignment compliance review queued."});
     state.updatedAt=new Date().toISOString(); await env.SCOUT_KV.put("ops:state",JSON.stringify(state)); return json({ok:true,phase:deal.phase});
